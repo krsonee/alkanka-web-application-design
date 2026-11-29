@@ -149,7 +149,9 @@ function merge<T extends Record<string, unknown>>(base: T, raw: unknown): T {
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!(k in out)) continue
     const b = out[k]
-    if (b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object' && !Array.isArray(v)) out[k] = merge(b as Record<string, unknown>, v)
+    // An empty default object is a map keyed by id (e.g. `starts`), so its saved keys are kept as they are.
+    if (b && typeof b === 'object' && !Array.isArray(b) && !Object.keys(b).length && v && typeof v === 'object' && !Array.isArray(v)) out[k] = v
+    else if (b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object' && !Array.isArray(v)) out[k] = merge(b as Record<string, unknown>, v)
     else if (v !== undefined && (b === null || typeof v === typeof b)) out[k] = v
   }
   return out as T
@@ -344,6 +346,16 @@ export async function dispatchUpdate(botId: number, update: HubUpdate) {
   if (update.channel_post) {
     const { noteChannelPost } = await import('@/lib/tg-post-manual')
     await noteChannelPost(botId, update.channel_post).catch((error) => console.error('[tg-hub] channel post not filed', error))
+  }
+
+  if (m && m.chat.type === 'private' && !update.edited_message) {
+    const { PLAIN_START, sendStartMessage, startOf } = await import('@/lib/tg-start')
+    const start = PLAIN_START.test((m.text ?? '').trim()) ? startOf(hub, botId) : null
+    if (start) {
+      await sendStartMessage(botId, m.chat.id, start).catch((error) => console.error('[tg-start] not sent', error))
+      // The support bot goes on to its menu; other bots have nothing more to say to a bare /start.
+      if (!isSupport) return
+    }
   }
 
   if (m && isSupport) {

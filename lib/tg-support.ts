@@ -82,16 +82,16 @@ function isStaffChat(hub: HubConfig, chatId: number | string) {
 
 // --- Menu --------------------------------------------------------------------
 
-async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: number) {
+async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: number, welcome = hub.support.welcome) {
   await clearState(tgId)
   const sponsors = hub.support.sponsors
-  if (!sponsors.length) return sendCategories(token, hub, chatId, tgId, GENERAL, hub.support.welcome)
+  if (!sponsors.length) return sendCategories(token, hub, chatId, tgId, GENERAL, welcome || undefined)
   const buttons = sponsors.map((s, i) => [{ text: s.name, callback_data: `sp:${i}` }])
   buttons.push([{ text: GENERAL, callback_data: 'sp:-1' }])
   await setState(tgId, { step: 'sponsor' })
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
-    text: `${hub.support.welcome}\n\nSorunun hangi siteyle ilgili?`,
+    text: `${welcome ? `${welcome}\n\n` : ''}Sorunun hangi siteyle ilgili?`,
     reply_markup: { inline_keyboard: buttons },
   })
 }
@@ -345,7 +345,10 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
     return true
   }
   if (/^\/(start|destek|menu|menü)\b/i.test(text)) {
-    await sendMenu(token, hub, m.chat.id, m.from.id)
+    // When the panel's /start message (photo, buttons) already greeted them, the menu skips the plain welcome.
+    const { PLAIN_START, startOf } = await import('@/lib/tg-start')
+    const greeted = PLAIN_START.test(text) && Boolean(startOf(hub, botId))
+    await sendMenu(token, hub, m.chat.id, m.from.id, greeted ? '' : undefined)
     return true
   }
   if (/^\/durum\b/i.test(text)) {

@@ -89,7 +89,7 @@ function buttonsOf(row: Record<string, unknown>): ReplyButton[] {
   return row.button_text && row.button_url ? [{ text: String(row.button_text), url: String(row.button_url) }] : []
 }
 
-async function readPhoto(path: string): Promise<Photo> {
+export async function readPhoto(path: string): Promise<Photo> {
   const { readMedia } = await import('@/lib/tg-posts')
   return readMedia({ kind: 'photo', path, name: path.split('/').pop() ?? 'gorsel.jpg', size: 0 })
 }

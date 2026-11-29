@@ -1,6 +1,7 @@
 'use server'
 
 import { logged } from '@/lib/panel-log'
+import { cleanStarts } from '@/lib/tg-start-shared'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
@@ -302,6 +303,7 @@ function sanitize(input: HubConfig, current: HubConfig): HubConfig {
         .slice(0, CANNED_MAX),
       alertMinutes: limitOrOff(s.alertMinutes, 5, 1440),
     },
+    starts: cleanStarts(input.starts, current.starts ?? {}),
     report: { enabled: Boolean(input.report?.enabled) },
     autoReply: sanitizeAutoReply(input.autoReply ?? DEFAULT_HUB.autoReply),
   }
