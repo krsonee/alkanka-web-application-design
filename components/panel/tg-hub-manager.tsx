@@ -14,6 +14,7 @@ import { HistorySection } from '@/components/panel/tg-history-panel'
 import { LogSection } from '@/components/panel/tg-log-panel'
 import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/tg-member-card'
 import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
+import { StartMessagesCard } from '@/components/panel/tg-start-panel'
 import { ShieldSection } from '@/components/panel/tg-shield-panel'
 import { TicketDesk } from '@/components/panel/tg-support-desk'
 import {
@@ -353,9 +354,10 @@ function SupportSection({ d }: { d: TgHubData }) {
           <p className="text-sm text-muted-foreground">Henüz sponsor grubu yok. Biletlerin hepsi yetkili grubuna düşer.</p>
         )}
       </Card>
+      <StartMessagesCard hub={d.hub} bots={d.bots} />
       <Card title="Bot ayarları">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Karşılama mesajı
+          Karşılama mesajı (düz yazı; görsel ve buton için yukarıdaki /start kartını kullan)
           <textarea className="min-h-16 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={s.welcome} onChange={(e) => set({ welcome: e.target.value })} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">

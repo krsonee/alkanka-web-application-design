@@ -50,6 +50,9 @@ export function inQuietHours(q: QuietConfig | undefined, now = Date.now()) {
 }
 
 export type ReplyButton = { text: string; url: string }
+
+/** What a bot sends when a member opens it with a plain /start (text, optional photo, link buttons). */
+export type StartMessage = { enabled: boolean; text: string; photoPath: string | null; buttons: ReplyButton[] }
 export type ReplyRule = { id: string; enabled: boolean; words: string[]; text: string; buttons: ReplyButton[] }
 export type WelcomeConfig = { enabled: boolean; text: string; buttons: ReplyButton[]; deleteMinutes: number }
 export type CannedReply = { title: string; text: string }
@@ -188,6 +191,8 @@ export type HubConfig = {
     /** Minutes an unclaimed ticket may wait before the staff group is reminded; 0 switches the reminder off. */
     alertMinutes: number
   }
+  /** Keyed by bot id. */
+  starts: Record<string, StartMessage>
   report: { enabled: boolean }
   autoReply: {
     enabled: boolean
@@ -314,6 +319,7 @@ export const DEFAULT_HUB: HubConfig = {
     canned: [],
     alertMinutes: 0,
   },
+  starts: {},
   report: { enabled: true },
   autoReply: {
     enabled: true,
