@@ -150,34 +150,65 @@ export function FreeGrid({ tiles }: { tiles: FreeTile[] }) {
   )
 }
 
-/** Phones: one row that scrolls sideways, bleeding to the screen edges. From tablets up the classes do nothing. */
-const PHONE_RAIL = 'no-scrollbar max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:scroll-px-4 max-sm:gap-2.5 max-sm:overflow-x-auto max-sm:px-4'
-
 export function GamesGrid({ games, compact, covers = {} }: { games: string[]; compact?: boolean; covers?: GameCovers }) {
+  // Phones: two columns, every cover shown whole with the name underneath; an odd count opens with one wide tile so no hole is left.
+  const lead = games.length % 2 === 1
   return (
-    <ul className={cn('grid grid-cols-2 gap-3 lg:grid-cols-4', PHONE_RAIL)}>
-      {games.map((key) => {
+    <ul className="grid grid-cols-2 gap-3 max-sm:gap-2.5 lg:grid-cols-4">
+      {games.map((key, i) => {
         // The cover uploaded in the panel replaces the built-in one; a poster has its own lettering, so nothing is printed over it.
         const cover = covers[key]
+        const wide = lead && i === 0
+        const label = HOME_GAME_LABEL[key] ?? key
         return (
-        <li key={key} className="max-sm:w-[8.5rem] max-sm:shrink-0 max-sm:snap-start">
-          <Link
-            href={`/oyunlar/${key}`}
-            className={cn(
-              'group relative isolate flex flex-col justify-end overflow-hidden rounded-2xl border border-border bg-card transition-[scale] duration-150 active:scale-[0.98] max-sm:aspect-[3/4]',
-              compact ? 'aspect-[4/3]' : 'aspect-[16/12]',
-            )}
-          >
-            <Image src={cover?.src || `/images/games/${key}.png`} alt="" fill sizes="(min-width: 1024px) 280px, 50vw" className="-z-10 object-cover transition-transform duration-500 group-hover:scale-105" />
-            {!cover?.poster && <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-background/90 via-transparent to-transparent" />}
-            <span className={cn('flex items-center justify-between gap-2 p-3.5 max-sm:p-2.5', cover?.poster && 'sr-only')}>
-              <span className="font-display text-lg font-bold text-foreground max-sm:text-base">{HOME_GAME_LABEL[key] ?? key}</span>
-              <span className="flex size-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur transition-colors group-hover:bg-primary group-hover:text-primary-foreground max-sm:hidden">
-                <ArrowRight className="size-4" aria-hidden="true" />
+          <li key={key} className={cn(wide && 'max-sm:col-span-2')}>
+            <Link
+              href={`/oyunlar/${key}`}
+              className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[scale] duration-150 active:scale-[0.98] max-sm:rounded-xl"
+            >
+              <span
+                className={cn(
+                  'relative isolate block overflow-hidden',
+                  compact ? 'aspect-[4/3]' : 'aspect-[16/12]',
+                  wide ? 'max-sm:aspect-[16/9]' : 'max-sm:aspect-[4/3]',
+                )}
+              >
+                {cover?.poster && (
+                  <Image
+                    src={cover.src}
+                    alt=""
+                    fill
+                    sizes="64px"
+                    aria-hidden="true"
+                    className="-z-20 scale-125 object-cover opacity-60 blur-xl"
+                  />
+                )}
+                <Image
+                  src={cover?.src || `/images/games/${key}.png`}
+                  alt=""
+                  fill
+                  sizes={wide ? '(min-width: 1024px) 280px, 92vw' : '(min-width: 1024px) 280px, 46vw'}
+                  className={cn(
+                    '-z-10 transition-transform duration-500 group-hover:scale-105',
+                    cover?.poster ? 'object-contain' : 'object-cover',
+                  )}
+                />
+                {!cover?.poster && (
+                  <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-background/90 via-transparent to-transparent max-sm:hidden" />
+                )}
+                <span className={cn('absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-3.5 max-sm:hidden', cover?.poster && 'sr-only')}>
+                  <span className="font-display text-lg font-bold text-foreground">{label}</span>
+                  <span className="flex size-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </span>
+                </span>
               </span>
-            </span>
-          </Link>
-        </li>
+              <span className="flex min-h-11 items-center justify-between gap-2 border-t border-border px-3 py-2 sm:hidden">
+                <span className="truncate font-display text-sm font-bold text-foreground">{label}</span>
+                <ArrowRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              </span>
+            </Link>
+          </li>
         )
       })}
     </ul>
