@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
 
   try {
     if (retext && parent) {
-      const data = await applyOverlay(await readFile(parent.cleanPathname), brushOf(brand, texts))
+      const data = await applyOverlay(await readFile(parent.cleanPathname), brushOf(brand, texts, body.useLogo !== false))
       const job = await addJob({
         clean: parent.cleanPathname,
         brandId: brand?.id ?? null,
@@ -123,6 +123,7 @@ export async function POST(request: NextRequest) {
       referenceRoles: chosen.map((asset) => asset.role),
       revisionOf,
       mascot: Boolean(mascot),
+      logo: body.useLogo !== false,
       texts: printed,
       size,
       style: brief?.style,
