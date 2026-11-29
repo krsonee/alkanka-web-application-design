@@ -29,6 +29,8 @@ type Input = {
   referenceRoles?: (AssetRole | '')[]
   revisionOf: Buffer | null
   mascot?: boolean
+  /** False leaves the brand logo off the picture; the corner is then not kept clear for it. */
+  logo?: boolean
   /** Copy the server prints afterwards. When set, the model is told to draw no text at all. */
   texts: StudioTexts | null
   size: ImageSize
@@ -125,7 +127,7 @@ function bannerPrompt(input: Input) {
     brand?.font && !texts ? `Typography style should feel similar to the font "${brand.font}".` : '',
     brand?.notes ? `Brand style notes: ${brand.notes}` : '',
     FULL_BLEED_RULE,
-    logoRule(brand),
+    logoRule(input.logo === false ? null : brand),
     mascot ? MASCOT_RULE : '',
     ...referenceLines(input, 'banner'),
   ]
@@ -200,7 +202,7 @@ function revisionPrompt(input: Input) {
       ? input.edged
         ? `Keep the white outline around the sticker exactly as it is. ${GREEN_RULE} ${WHOLE_STICKER_RULE}`
         : `${NO_EDGE_RULE} The image has no white outline now and must not get one. ${asArtwork(GREEN_RULE)} ${WHOLE_STICKER_RULE}`
-      : `${logoRule(input.brand)} ${FULL_BLEED_RULE}`,
+      : `${logoRule(input.logo === false ? null : input.brand)} ${FULL_BLEED_RULE}`,
     !sticker && input.texts ? NO_TEXT_RULE : '',
   ]
     .filter(Boolean)
@@ -289,7 +291,7 @@ export async function runGeneration(input: Input) {
   input.onBilled?.()
 
   if (input.kind !== 'sticker') {
-    return { data: await applyOverlay(raw, brushOf(input.brand, input.texts)), contentType: 'image/png', ext: 'png', clean: raw, calls: 1 }
+    return { data: await applyOverlay(raw, brushOf(input.brand, input.texts, input.logo !== false)), contentType: 'image/png', ext: 'png', clean: raw, calls: 1 }
   }
   let keyed = await keySticker(raw)
   let calls = 1

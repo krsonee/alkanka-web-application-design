@@ -357,6 +357,7 @@ function Creator({
   const [videoRuns, setVideoRuns] = useState(0)
 
   const [mascotOn, setMascotOn] = useState(true)
+  const [logoOn, setLogoOn] = useState(true)
   const [texts, setTexts] = useState<StudioTexts>(EMPTY_TEXTS)
   const [revisedTexts, setRevisedTexts] = useState<StudioTexts>(EMPTY_TEXTS)
   const [size, setSize] = useState<ImageSize>(DEFAULT_IMAGE_SIZE)
@@ -445,7 +446,7 @@ function Creator({
     const baseKind = flow === 'sticker' ? 'sticker' : 'banner'
     await Promise.all(
       runs.map(async (format) => {
-        const made = await generate({ kind: baseKind, format, category, brief, brandId, assetIds: references, useMascot, size, texts, outline })
+        const made = await generate({ kind: baseKind, format, category, brief, brandId, assetIds: references, useMascot, useLogo: logoOn, size, texts, outline })
         if (made && followUp) await animate({ jobId: made.id }, motionOptions(followUp))
       }),
     )
@@ -484,6 +485,7 @@ function Creator({
       brandId: parent.brandId ?? brandId,
       parentId: parent.id,
       useMascot: Boolean(brands.find((b) => b.id === (parent.brandId ?? brandId))?.mascot) && mascotOn,
+      useLogo: logoOn,
       size,
       ...(parent.kind === 'banner' ? { texts: revisedTexts, retext: retextOnly } : {}),
     })
@@ -569,6 +571,21 @@ function Creator({
               ))}
             </div>
           </div>
+        ) : null}
+        {brand?.logoUrl && flow !== 'sticker' ? (
+          <label
+            className={cn(
+              'flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-colors',
+              logoOn ? 'border-primary bg-primary/10' : 'border-border',
+            )}
+          >
+            <img src={brand.logoUrl || '/placeholder.svg'} alt={`${brand.name} logosu`} className="size-12 shrink-0 rounded-lg object-contain" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-bold text-foreground">Logoyu tasarıma ekle</span>
+              <span className="text-xs leading-relaxed text-muted-foreground">Logo ve marka adı sol üstte koyu bir plakada basılır. Kapatırsan görselde logo olmaz.</span>
+            </span>
+            <input type="checkbox" checked={logoOn} onChange={(e) => setLogoOn(e.target.checked)} className="size-4 accent-primary" />
+          </label>
         ) : null}
         {brand?.mascotUrl ? (
           <label

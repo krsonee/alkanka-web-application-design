@@ -7,10 +7,12 @@ import { readFile } from '@/lib/studio'
 import type { StudioBrand, StudioTexts } from '@/lib/studio-types'
 
 /** Everything the server prints on top of the model's picture. */
-export type Brush = { logo: string; texts: StudioTexts | null; colors: string[] }
+export type Brush = { logo: string; name: string; texts: StudioTexts | null; colors: string[] }
 
-export const brushOf = (brand: StudioBrand | null, texts: StudioTexts | null): Brush => ({
-  logo: brand?.logo ?? '',
+/** `withLogo` false leaves the logo off the picture even when the brand kit has one. */
+export const brushOf = (brand: StudioBrand | null, texts: StudioTexts | null, withLogo = true): Brush => ({
+  logo: withLogo ? (brand?.logo ?? '') : '',
+  name: brand?.name ?? '',
   texts,
   colors: brand?.colors ?? [],
 })
@@ -432,6 +434,68 @@ async function asBadge(mark: Buffer, w: number, h: number) {
 
 // A mark darker than this cannot stand on a picture by itself; it is set on a light plate instead.
 const DARK_MARK = 0.3
+const LOCKUP_INK = '#F3EBD8'
+
+function hexLuminance(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return -1
+  const n = Number.parseInt(m[1], 16)
+  return rgbLuminance((n >> 16) & 255, (n >> 8) & 255, n & 255)
+}
+
+/** The brand color the plate's thin border is drawn in: the first one bright enough to show on dark. */
+function rimColor(colors: string[]) {
+  return colors.find((c) => hexLuminance(c) > 0.25 && hexLuminance(c) < 0.9) ?? FALLBACK_ACCENT
+}
+
+/**
+ * A light mark is set the way the site header sets it: the mark and the brand name side by side on a
+ * dark glass plate with a thin brand-colored rim. The mark is resampled once from its full-size file to
+ * twice the printed size, so it stays sharp; a bare mark pasted in the corner read as a stamp.
+ */
+async function lockup(mark: Buffer, name: string, colors: string[], width: number, height: number) {
+  const u = Math.min(width, height)
+  const markH = Math.round(u * (width > height * 1.3 ? 0.085 : 0.075))
+  const pad = Math.round(markH * 0.3)
+  const gap = Math.round(markH * 0.28)
+  const fontSize = Math.round(markH * 0.4)
+  const label = name.trim().toLocaleUpperCase('tr-TR')
+  const textW = Math.round(label.length * fontSize * 1.02)
+  const sharpMark = await sharp(mark).resize({ height: markH * 2, kernel: 'lanczos3', withoutEnlargement: false }).png().toBuffer()
+  const seen = await sharp(sharpMark).metadata()
+  const markW = Math.round(((seen.width ?? markH * 2) / (seen.height ?? markH * 2)) * markH)
+  const withText = Boolean(label) && pad * 2 + markW + gap + textW <= width * 0.5
+  const plateW = pad * 2 + markW + (withText ? gap + textW + Math.round(pad * 0.4) : 0)
+  const plateH = markH + pad * 2
+  const rim = rimColor(colors)
+  const response = new ImageResponse(
+    (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          width: plateW,
+          height: plateH,
+          paddingLeft: pad,
+          paddingRight: pad,
+          gap,
+          borderRadius: plateH / 2,
+          background: 'rgba(8, 11, 20, 0.7)',
+          border: `${Math.max(1, Math.round(u * 0.0022))}px solid ${rim}`,
+        }}
+      >
+        <img src={`data:image/png;base64,${sharpMark.toString('base64')}`} width={markW} height={markH} alt="" />
+        {withText ? (
+          <span style={{ display: 'flex', fontFamily: 'Montserrat', fontWeight: 700, fontSize, letterSpacing: fontSize * 0.2, color: LOCKUP_INK, whiteSpace: 'nowrap' }}>
+            {label}
+          </span>
+        ) : null}
+      </div>
+    ),
+    { width: plateW, height: plateH, fonts: await loadFonts() },
+  )
+  return Buffer.from(await response.arrayBuffer())
+}
 
 /**
  * Sets the brand logo in the top-left corner the way a designer would: cropped to the mark, sized by
@@ -440,7 +504,8 @@ const DARK_MARK = 0.3
  * is calm and bright; a logo saved as a full rectangle becomes a rounded badge. `bottom` tells the copy
  * where the logo ends.
  */
-async function logoLayer(width: number, height: number, logoPath: string, under: Buffer | undefined, ink: Buffer | null) {
+async function logoLayer(width: number, height: number, brush: Brush, under: Buffer | undefined, ink: Buffer | null) {
+  const logoPath = brush.logo
   const mark = await trimClear(await cutOutLogo(await readFile(logoPath)))
   const seen = await readMark(mark)
   const u = Math.min(width, height)
@@ -469,19 +534,16 @@ async function logoLayer(width: number, height: number, logoPath: string, under:
       { input: inner, left: plate.left + airX, top: plate.top + airY },
     )
     bottom = plate.top + plate.height
+  } else if (seen.light >= DARK_MARK) {
+    const plate = await lockup(mark, brush.name, brush.colors, width, height)
+    const shadow = await castShadow(plate, 0.5, u * 0.008)
+    layers.push({ input: shadow.input, left: Math.max(0, pad - shadow.room), top: Math.max(0, pad - shadow.room + depth) }, { input: plate, left: pad, top: pad })
+    bottom = pad + ((await sharp(plate).metadata()).height ?? h)
   } else {
-    const input = await sharp(mark).resize({ width: w, height: h, fit: 'inside' }).png().toBuffer()
+    const input = await sharp(mark).resize({ width: w, height: h, fit: 'inside', kernel: 'lanczos3' }).png().toBuffer()
     const size = await sharp(input).metadata()
-    const [lw, lh] = [size.width ?? w, size.height ?? h]
-    if (seen.light >= DARK_MARK) {
-      const gap = ground ? contrast(seen.light, ground.light) : 2.4
-      const shade = gap < 1.7 ? 0.62 : gap < 3 ? 0.44 : !ground || ground.busy > 44 ? 0.28 : 0
-      if (shade > 0) layers.push({ input: await topScrim(width, Math.round(Math.min(height * 0.5, (pad + lh) * 2.6)), shade), left: 0, top: 0 })
-      const shadow = await castShadow(input, 0.42, u * 0.006)
-      layers.push({ input: shadow.input, left: Math.max(0, pad - shadow.room), top: Math.max(0, pad - shadow.room + depth) })
-    }
     layers.push({ input, left: pad, top: pad })
-    bottom = pad + lh
+    bottom = pad + (size.height ?? h)
   }
 
   // A layer never reaches past the canvas: sharp refuses an overlay larger than what it is printed on.
@@ -504,11 +566,11 @@ async function logoLayer(width: number, height: number, logoPath: string, under:
 export async function buildOverlay(width: number, height: number, brush: Brush, under?: Buffer) {
   if (!hasInk(brush)) return null
   // The logo is measured first, so the wide layout can start its text column under it.
-  let logo = brush.logo ? await logoLayer(width, height, brush.logo, under, null) : null
+  let logo = brush.logo ? await logoLayer(width, height, brush, under, null) : null
   const clearTop = logo && width / height > 1.3 ? logo.bottom + Math.round(Math.min(width, height) * 0.05) : 0
   const ink = brush.texts ? await textLayer(width, height, brush.texts, brush.colors, clearTop) : null
   // With copy on the picture the corner may sit under its scrim; the logo's backing is chosen again on that ground.
-  if (brush.logo && ink && under) logo = await logoLayer(width, height, brush.logo, under, ink)
+  if (brush.logo && ink && under) logo = await logoLayer(width, height, brush, under, ink)
   const layers = [...(ink ? [{ input: ink, top: 0, left: 0 }] : []), ...(logo?.layers ?? [])]
   return sharp({ create: { width, height, channels: 4, background: CLEAR } })
     .composite(layers)
