@@ -23,42 +23,31 @@ type Props = {
   secondary: { label: string; href: string }
 }
 
-function Title({ title, highlight }: { title: string; highlight: string }) {
+// The panel's highlight word is kept in the copy but no longer painted in a second colour: one-word gold headlines read as template work.
+function Title({ title }: { title: string; highlight: string }) {
   const [first, ...rest] = title.split(', ')
   const lines = rest.length ? [`${first},`, rest.join(', ')] : [title]
   return (
-    <h2 className="text-balance font-display text-4xl font-bold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-      {lines.map((line, i) => {
-        const at = highlight ? line.indexOf(highlight) : -1
-        return (
-          <span key={i} className="block">
-            {at < 0 ? (
-              line
-            ) : (
-              <>
-                {line.slice(0, at)}
-                <span className="text-primary">{highlight}</span>
-                {line.slice(at + highlight.length)}
-              </>
-            )}
-          </span>
-        )
-      })}
+    <h2 className="text-balance font-display text-[2.125rem] font-bold leading-[1.04] tracking-[-0.02em] text-foreground sm:text-5xl lg:text-[3.25rem]">
+      {lines.map((line, i) => (
+        <span key={i} className="block">
+          {line}
+        </span>
+      ))}
     </h2>
   )
 }
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-      <span aria-hidden="true" className="h-px w-6 bg-primary" />
+    <p className="inline-flex w-fit items-center gap-2 rounded-md bg-primary/12 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
       {children}
     </p>
   )
 }
 
-const ctaClass = 'inline-flex h-12 items-center rounded-xl px-6 text-sm font-bold max-sm:flex-1 max-sm:justify-center max-sm:whitespace-nowrap max-sm:px-4'
-const primaryClass = 'gap-2 bg-primary text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)] transition-transform hover:-translate-y-0.5 active:scale-[0.97]'
+const ctaClass = 'alk-btn h-12 px-6 max-sm:flex-1 max-sm:px-4'
+const primaryClass = 'alk-btn-primary font-bold'
 const copyClass = 'col-start-1 row-start-1 flex flex-col gap-6 max-sm:gap-4'
 const outside = (href: string) => (href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})
 
@@ -108,7 +97,7 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
         touchX.current = null
         setPaused(false)
       }}
-      className="relative isolate flex min-h-[460px] flex-col justify-end overflow-hidden rounded-2xl border border-border bg-card max-sm:-mx-4 max-sm:min-h-0 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent sm:min-h-[480px]"
+      className="relative isolate flex min-h-[440px] flex-col justify-end overflow-hidden rounded-[1.125rem] border border-border bg-card shadow-[inset_0_1px_0_oklch(1_0_0/0.05)] max-sm:-mx-4 max-sm:min-h-0 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none sm:min-h-[460px]"
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 max-sm:bottom-auto max-sm:h-80">
         {slides.map((slide, i) =>
@@ -129,8 +118,8 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
         )}
         {look !== 'plain' && (
           <>
-            <span className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/10 max-sm:hidden" />
-            <span className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent max-sm:hidden" />
+            <span className="absolute inset-0 bg-[linear-gradient(90deg,var(--card)_0%,color-mix(in_oklch,var(--card)_92%,transparent)_34%,transparent_70%)] max-sm:hidden" />
+            <span className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-card to-transparent max-sm:hidden" />
             <span className="absolute inset-0 bg-gradient-to-b from-background/70 via-transparent via-35% to-background sm:hidden" />
           </>
         )}
@@ -174,7 +163,7 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
                 {primary.label}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
-              <Link href={secondary.href} className={cn(ctaClass, 'border border-border bg-background/60 text-foreground backdrop-blur transition-colors hover:bg-secondary')}>
+              <Link href={secondary.href} className={cn(ctaClass, 'alk-btn-ghost backdrop-blur')}>
                 {secondary.label}
               </Link>
             </div>
@@ -200,8 +189,9 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
           <div
             role="tablist"
             aria-label="Slaytlar"
-            className="flex flex-wrap gap-2 pt-4 max-sm:absolute max-sm:inset-x-4 max-sm:top-0 max-sm:flex-nowrap max-sm:gap-1 max-sm:pt-0"
+            className="flex gap-1 pt-2 max-sm:absolute max-sm:inset-x-4 max-sm:top-0 max-sm:pt-0 sm:max-w-3xl sm:gap-3"
           >
+            {/* One timeline: each slide is a labelled segment, the running one fills while it is up. */}
             {slides.map((slide, i) => (
               <button
                 key={slide.id}
@@ -210,23 +200,21 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
                 aria-selected={i === index}
                 onClick={() => setActive(i)}
                 className={cn(
-                  'relative flex h-11 items-center gap-2.5 overflow-hidden rounded-xl border bg-background/70 py-1 pl-1 pr-4 text-sm font-semibold backdrop-blur transition-colors max-sm:flex-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:backdrop-blur-none',
-                  i === index ? 'border-primary/70 text-foreground' : 'border-border text-muted-foreground hover:text-foreground',
+                  'group relative flex min-w-0 flex-1 flex-col items-start gap-2 pb-1 pt-3 text-left text-[13px] font-semibold transition-colors max-sm:h-6 max-sm:justify-center max-sm:pb-0 max-sm:pt-0',
+                  i === index ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <span className="relative size-9 shrink-0 overflow-hidden rounded-lg max-sm:hidden">
-                  <Image src={slide.thumb || '/placeholder.svg'} alt="" fill sizes="36px" className="object-cover" />
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 overflow-hidden rounded-full bg-foreground/15 max-sm:top-1/2 max-sm:h-[3px] max-sm:-translate-y-1/2 max-sm:bg-foreground/30">
+                  {i === index && (
+                    <span
+                      key={`bar-${index}-${paused}`}
+                      className="block h-full origin-left bg-primary max-sm:bg-foreground"
+                      style={{ animation: paused ? 'none' : `hero-progress ${SLIDE_MS}ms linear forwards` }}
+                    />
+                  )}
+                  {i < index && <span className="block h-full bg-foreground/40" />}
                 </span>
-                <span className="max-sm:sr-only sm:max-w-36 sm:truncate">{slide.label}</span>
-                <span aria-hidden="true" className="h-[3px] w-full rounded-full bg-foreground/30 sm:hidden" />
-                {i === index && (
-                  <span
-                    aria-hidden="true"
-                    key={`bar-${index}-${paused}`}
-                    className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary max-sm:bottom-auto max-sm:top-1/2 max-sm:h-[3px] max-sm:-translate-y-1/2 max-sm:rounded-full max-sm:bg-foreground"
-                    style={{ animation: paused ? 'none' : `hero-progress ${SLIDE_MS}ms linear forwards` }}
-                  />
-                )}
+                <span className="w-full truncate max-sm:sr-only">{slide.label}</span>
               </button>
             ))}
           </div>
