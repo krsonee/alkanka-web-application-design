@@ -315,6 +315,8 @@ export function MarketShop({ items, focus, kind }: { items: MarketProduct[]; foc
             eyebrow: detail.kind === 'sponsor' ? `${detail.sponsorName} · ${detail.type}` : detail.type,
             title: detail.name,
             image: productImage(detail),
+            logo: detail.kind === 'sponsor' && !detail.image && detail.sponsorLogo ? detail.sponsorLogo : undefined,
+            logoAlt: detail.sponsorName ?? undefined,
             description: detail.description,
             facts: [
               { label: 'Fiyat', value: detailPay < detail.price ? `${formatAC(detailPay)} KC (normali ${formatAC(detail.price)} KC)` : `${formatAC(detail.price)} KC` },

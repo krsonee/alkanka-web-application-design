@@ -10,6 +10,8 @@ export type DetailContent = {
   eyebrow: string
   title: string
   image?: string
+  logo?: string
+  logoAlt?: string
   description: string
   facts?: { label: string; value: string }[]
   steps?: string[]
@@ -32,7 +34,12 @@ export function DetailModal({
     <Modal open={!!content} onClose={onClose} title={content?.title ?? 'Detay'}>
       {content && (
         <>
-          {content.image && (
+          {content.logo ? (
+            <div className="flex h-32 shrink-0 items-center justify-center border-b border-border bg-secondary/40 px-8">
+              {/* eslint-disable-next-line @next/next/no-img-element -- sponsor logos are external uploads of unknown size */}
+              <img src={content.logo} alt={content.logoAlt ?? ''} className="max-h-16 w-auto max-w-full object-contain" />
+            </div>
+          ) : content.image && (
             <div className="relative h-40 shrink-0">
               <Image src={content.image} alt="" fill sizes="512px" className="object-cover" />
               <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-card to-transparent" />
