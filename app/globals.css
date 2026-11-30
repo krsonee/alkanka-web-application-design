@@ -3127,15 +3127,13 @@ button.okt-tile { border: 0; padding: 0; font-family: inherit; }
 }
 
 /*
- * Phones: headings, display-font titles, buttons and links on the site's pages read in sentence case, and the wide
- * letter-spacing that goes with capitals is dropped with it. Small labels stay as they are. The ALKANKA wordmark
- * and game pages keep their own lettering; tablets and desktop are untouched.
+ * Headings, display-font titles, buttons and links on the site's pages read in sentence case on every screen size,
+ * and the wide letter-spacing that goes with capitals is dropped with it. Small labels stay as they are. The ALKANKA
+ * wordmark and game pages keep their own lettering.
  */
-@media (width < 40rem) {
-  [data-site-main] :is(h1, h2, h3, h4, button, a, dt, th, legend, summary, .font-display).uppercase:not([data-wordmark], [data-game-page] *) {
-    text-transform: none;
-    letter-spacing: normal;
-  }
+[data-site-main] :is(h1, h2, h3, h4, button, a, dt, th, legend, summary, .font-display).uppercase:not([data-wordmark], [data-game-page] *, [data-game-table] *) {
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 /* Site design language (2026-12 makeover). Shell and site pages only; game tables keep their own surfaces. */
