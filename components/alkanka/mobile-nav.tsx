@@ -15,7 +15,7 @@ const ITEMS = [
   { label: 'Market', href: '/market', icon: ShoppingBag, tour: 'mobile-market' },
 ]
 
-const itemClass = 'group flex h-16 w-full flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors'
+const itemClass = 'group flex h-16 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors'
 const pillClass = 'relative flex h-7 w-12 items-center justify-center rounded-full transition-[background-color,scale] duration-150 group-active:scale-90'
 
 /** Hides while scrolling down so content has room, comes back as soon as the user scrolls up. */
@@ -46,7 +46,7 @@ export function MobileNav() {
     <nav
       aria-label="Hızlı menü"
       className={cn(
-        'fixed inset-x-2.5 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 mx-auto max-w-md rounded-3xl border border-border bg-surface/95 shadow-2xl shadow-background backdrop-blur-xl transition-transform duration-300 lg:hidden',
+        'fixed inset-x-2.5 bottom-[calc(0.5rem+var(--safe-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-foreground/10 bg-surface/95 shadow-[0_12px_32px_-8px_oklch(0_0_0/0.7)] backdrop-blur-xl transition-transform duration-300 lg:hidden',
         hidden && 'translate-y-[calc(100%+3.5rem)]',
       )}
     >
@@ -63,7 +63,7 @@ export function MobileNav() {
                   aria-current={active ? 'page' : undefined}
                   className={cn('group flex h-16 w-full flex-col items-center justify-end gap-1 pb-2 text-xs font-bold', active ? 'text-primary' : 'text-foreground')}
                 >
-                  <span className="flex size-[4.125rem] shrink-0 items-center justify-center rounded-full border-[5px] border-background bg-primary text-primary-foreground glow-gold transition-[scale] duration-150 group-active:scale-95">
+                  <span className="flex size-[4.125rem] shrink-0 items-center justify-center rounded-full border-[5px] border-background bg-primary text-primary-foreground shadow-[0_6px_16px_-4px_oklch(0_0_0/0.6)] transition-[scale] duration-150 group-active:scale-95">
                     <Icon className="size-6" aria-hidden="true" />
                   </span>
                   <span>{item.label}</span>
