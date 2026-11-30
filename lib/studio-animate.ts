@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { experimental_generateVideo as generateVideo } from 'ai'
+import { videoCallFor } from '@/lib/studio-engine-run'
+import type { VideoSettings } from '@/lib/studio-engines'
 import ffmpegPath from 'ffmpeg-static'
 import sharp from 'sharp'
 import { motionText, type Motion } from '@/lib/studio-brief'
@@ -241,7 +243,10 @@ export async function makeVideo({
   hd,
   brush,
   onBilled,
+  engine,
 }: {
+  /** The video model picked in the form and its settings; without it the default Veo Lite renders. */
+  engine?: VideoSettings | null
   /** Called once the model has returned the clip, which is the point the job costs money. */
   onBilled?: () => void
   /** The text-free, logo-free picture when `brush` is set; otherwise the finished banner. */
@@ -254,10 +259,16 @@ export async function makeVideo({
   /** Logo and copy to print over the finished clip. Null animates `image` as it is. */
   brush: Brush | null
 }) {
-  const { frame, width, height, art } = await toVideoFrame(image, format, hd)
+  const call = engine ? await videoCallFor(engine, format) : null
+  const { frame, width, height, art } = await toVideoFrame(image, format, call ? call.hd : hd)
   const padded = art.width < width || art.height < height
+  // The clip comes back at the frame's size so the padding crop and overlay still line up; only a
+  // 2K/4K choice on an unpadded picture asks the model for its own bigger size.
+  const big = call && !padded && Number(call.resolution.split('x')[1]) > 1080
   const { video } = await generateVideo({
-    model: VIDEO_MODEL,
+    model: call?.model ?? VIDEO_MODEL,
+    ...(call?.seed != null ? { seed: call.seed } : {}),
+    ...(call ? { providerOptions: call.providerOptions } : {}),
     prompt: {
       image: new Uint8Array(frame),
       text: [
@@ -273,9 +284,9 @@ export async function makeVideo({
         .filter(Boolean)
         .join('\n'),
     },
-    resolution: hd ? '1920x1080' : '1280x720',
-    duration,
-    generateAudio: audio,
+    resolution: big && call ? call.resolution : call ? (`${width}x${height}` as `${number}x${number}`) : hd ? '1920x1080' : '1280x720',
+    duration: call?.duration ?? duration,
+    generateAudio: audio && (call?.audio ?? true),
   })
   onBilled?.()
   const clip = Buffer.from(video.uint8Array)
@@ -365,9 +376,11 @@ export async function makeLiveVideo({
  * A Telegram video sticker whose character really moves: the cut-out sticker is animated on a green
  * screen by the video model, and the green is removed again afterwards.
  */
-export async function makeMotionSticker(image: Buffer, motion: Motion, onBilled?: () => void) {
+export async function makeMotionSticker(image: Buffer, motion: Motion, onBilled?: () => void, engine?: VideoSettings | null) {
+  const call = engine ? await videoCallFor({ ...engine, resolution: '720p' }, '16:9') : null
   const { video } = await generateVideo({
-    model: VIDEO_MODEL,
+    model: call?.model ?? VIDEO_MODEL,
+    ...(call ? { providerOptions: call.providerOptions } : {}),
     prompt: {
       image: new Uint8Array(await stickerGreenFrame(image)),
       text: [
@@ -383,7 +396,7 @@ export async function makeMotionSticker(image: Buffer, motion: Motion, onBilled?
       ].join('\n'),
     },
     resolution: `${STICKER_FRAME.width}x${STICKER_FRAME.height}`,
-    duration: STICKER_CLIP_SECONDS,
+    duration: call?.duration ?? STICKER_CLIP_SECONDS,
     generateAudio: false,
   })
   onBilled?.()

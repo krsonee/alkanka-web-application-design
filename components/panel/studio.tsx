@@ -1,5 +1,8 @@
 'use client'
 
+import { ImageEnginePicker, ProviderKeys, VideoEnginePicker } from '@/components/panel/studio-engine-picker'
+import type { ImageSettings, VideoSettings } from '@/lib/studio-engines'
+
 
 import { askConfirm, notify } from '@/components/panel/confirm-dialog'
 import { useRouter } from 'next/navigation'
@@ -199,6 +202,7 @@ function BudgetMeter({ spend, budget }: { spend: NonNullable<Props['spend']>; bu
   )
 }
 
+// Model picks live in this form only; the server re-checks each setting against the model's own list.
 export function Studio({ brands, assets, jobs, totals, motionStyles, initialArea, spend, budget, capFull, canSlide }: Props) {
   const [view, setView] = useState<StudioView>(brands.length ? 'create' : 'guide')
   const [picked, setPicked] = useState<StudioArea>(() => startArea(initialArea, brands))
@@ -361,6 +365,8 @@ function Creator({
   const [texts, setTexts] = useState<StudioTexts>(EMPTY_TEXTS)
   const [revisedTexts, setRevisedTexts] = useState<StudioTexts>(EMPTY_TEXTS)
   const [size, setSize] = useState<ImageSize>(DEFAULT_IMAGE_SIZE)
+  const [imageEngine, setImageEngine] = useState<ImageSettings | null>(null)
+  const [videoEngine, setVideoEngine] = useState<VideoSettings | null>(null)
 
   const brand = brands.find((b) => b.id === brandId)
   const useMascot = Boolean(brand?.mascot) && mascotOn
@@ -420,7 +426,7 @@ function Creator({
   async function generate(body: Record<string, unknown>) {
     setRunning((n) => n + 1)
     try {
-      return await post('/api/studio/generate', body)
+      return await post('/api/studio/generate', { ...body, engine: imageEngine })
     } finally {
       setRunning((n) => n - 1)
     }
@@ -431,7 +437,7 @@ function Creator({
     if (isVideo) setVideoRuns((n) => n + 1)
     else setRunning((n) => n + 1)
     try {
-      return await post('/api/studio/animate', { ...source, ...options })
+      return await post('/api/studio/animate', { ...source, ...options, videoEngine })
     } finally {
       if (isVideo) setVideoRuns((n) => n - 1)
       else setRunning((n) => n - 1)
@@ -628,6 +634,9 @@ function Creator({
                 })}
               </div>
             </fieldset>
+            <ImageEnginePicker value={imageEngine} onChange={setImageEngine} />
+            <VideoEnginePicker value={videoEngine} onChange={setVideoEngine} audio />
+            <ProviderKeys />
             <fieldset className={label}>
               <legend className="mb-1.5">Kalite</legend>
               <div className="grid grid-cols-3 gap-2">

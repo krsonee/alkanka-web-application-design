@@ -6,6 +6,7 @@ import { addJob, getAsset, getBrand, getJob, readFile, storeFile } from '@/lib/s
 import { libraryStill, makeGif, makeLiveVideo, makeMotionSticker, makeVideo, videoToGif } from '@/lib/studio-animate'
 import { cleanMotion, motionLabel } from '@/lib/studio-brief'
 import { closeHold, holdBudget } from '@/lib/studio-budget'
+import { cleanVideoSettings, videoSettingsCost } from '@/lib/studio-engines'
 import { faultMessage, studioFault } from '@/lib/studio-fault'
 import { brushOf } from '@/lib/studio-overlay'
 import { makeStickerIcon, makeVideoSticker, videoStickerFacts } from '@/lib/studio-telegram'
@@ -80,9 +81,11 @@ export async function POST(request: NextRequest) {
   const gifSeconds = GIF_DURATIONS.find((d) => d === Number(body?.duration)) ?? GIF_DURATIONS[0]
   // Videos were always 1080p before the quality choice existed.
   const quality = toMotionQuality(body?.quality, mode === 'video' ? 'hd' : 'sd')
-  const hd = quality === 'hd'
-  const paid =
-    mode === 'aigif'
+  const videoEngine = mode === 'aigif' || mode === 'video' || mode === 'tgmotion' ? cleanVideoSettings(body?.videoEngine) : null
+  const hd = videoEngine ? !['480p', '720p', '768p'].includes(videoEngine.resolution) : quality === 'hd'
+  const paid = videoEngine
+    ? videoSettingsCost(videoEngine, mode === 'video' && audio)
+    : mode === 'aigif'
       ? gifCost(gifSeconds, quality)
       : mode === 'video'
         ? videoCost(duration, audio, hd)
@@ -119,7 +122,7 @@ export async function POST(request: NextRequest) {
       const brush = source && clean ? brushOf(source.brandId ? await getBrand(source.brandId) : null, source.texts) : null
       const shot = { image: clean ?? image, format, duration: seconds, hd, brush }
       try {
-        return await makeVideo({ ...shot, motion, audio: sound, onBilled })
+        return await makeVideo({ ...shot, motion, audio: sound, onBilled, engine: videoEngine })
       } catch (error) {
         if (!refused(error)) throw error
         return makeLiveVideo(shot)
@@ -140,7 +143,7 @@ export async function POST(request: NextRequest) {
         return { data, contentType: 'video/webm', ext: 'webm', folder: 'stickers', label: `Telegram hareketli sticker (sallanma) · ${await stickerAbout(data)}` }
       }
       if (mode === 'tgmotion') {
-        const data = await makeMotionSticker(image, motion, onBilled).catch((error) => {
+        const data = await makeMotionSticker(image, motion, onBilled, videoEngine).catch((error) => {
           if (!refused(error)) throw error
           return makeVideoSticker(image)
         })

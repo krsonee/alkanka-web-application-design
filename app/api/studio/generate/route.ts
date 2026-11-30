@@ -5,6 +5,7 @@ import { rejectCrossSite } from '@/lib/same-origin'
 import { addJob, assetsByIds, getBrand, getJob, readFile, storeFile } from '@/lib/studio'
 import { briefLabel, briefProblem, briefText, cleanBrief } from '@/lib/studio-brief'
 import { closeHold, holdBudget, type BudgetHold } from '@/lib/studio-budget'
+import { cleanImageSettings, imageSettingsCost } from '@/lib/studio-engines'
 import { direct } from '@/lib/studio-direct'
 import { faultMessage, studioFault } from '@/lib/studio-fault'
 import { runGeneration } from '@/lib/studio-generate'
@@ -38,6 +39,9 @@ export async function POST(request: NextRequest) {
   const parent = Number.isFinite(parentId) ? await getJob(parentId) : null
   // Stickers are scaled down to 512 px for Telegram, so a larger render would be wasted.
   const size = kind === 'sticker' ? '1K' : toImageSize(body.size)
+  // A model picked in the form, reduced to the settings it really offers. None keeps the default.
+  const engine = cleanImageSettings(body.engine)
+  const unitImageCost = engine ? imageSettingsCost(engine) : imageCost(size)
   // A revision that sends no copy at all keeps the parent's; an explicit empty set removes it.
   const texts = kind === 'sticker' ? null : 'texts' in body ? cleanTexts(body.texts) : (parent?.texts ?? null)
   // Changing only the copy re-prints it on the stored text-free picture, with no model call.
@@ -48,7 +52,7 @@ export async function POST(request: NextRequest) {
   // A revised sticker already carries its edge, so a second one is never drawn on top of it.
   const outline = kind === 'sticker' && !parent && body.outline !== false
   const owner = await isPanelOwner()
-  const held = await holdBudget(retext ? 0 : imageCost(size), owner)
+  const held = await holdBudget(retext ? 0 : unitImageCost, owner)
   if (held.error !== null) return NextResponse.json({ error: held.error }, { status: 409 })
   const hold = held.hold
   // A sticker that comes back cut off is drawn a second time; that call gets its own share of the cap.
@@ -102,7 +106,7 @@ export async function POST(request: NextRequest) {
         kind === 'sticker'
           ? {
               allow: async () => {
-                const more = await holdBudget(imageCost(size), owner)
+                const more = await holdBudget(unitImageCost, owner)
                 second.hold = more.hold
                 return more.error === null
               },
@@ -126,6 +130,7 @@ export async function POST(request: NextRequest) {
       logo: body.useLogo !== false,
       texts: printed,
       size,
+      engine,
       style: brief?.style,
       palette: brief?.colors,
       caption: kind === 'sticker' ? direction?.caption || brief?.caption : '',
@@ -147,7 +152,7 @@ export async function POST(request: NextRequest) {
       prompt: shown,
       pathname,
       parentId: parent?.id ?? null,
-      cost: imageCost(size) * result.calls + (direction ? DIRECTION_COST : 0),
+      cost: unitImageCost * result.calls + (direction ? DIRECTION_COST : 0),
       texts: printed,
     })
     await closeHold(hold, 'recorded')
