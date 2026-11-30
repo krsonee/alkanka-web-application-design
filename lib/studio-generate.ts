@@ -7,6 +7,8 @@ import { fitStaticSticker, stickerMaster } from '@/lib/studio-telegram'
 import { letterNotes, spelledOut } from '@/lib/studio-copy'
 import { referenceRules, type AssetRole } from '@/lib/studio-refs'
 import { imageRender, type ImageSize, type StudioBrand, type StudioKind, type StudioTexts } from '@/lib/studio-types'
+import { drawWithEngine } from '@/lib/studio-engine-run'
+import type { ImageSettings } from '@/lib/studio-engines'
 
 const MODEL = 'google/gemini-3.1-flash-image'
 const PRO_MODEL = 'google/gemini-3-pro-image'
@@ -48,6 +50,8 @@ type Input = {
    * `allow` is asked before that second paid call and `billed` is called when it has answered.
    */
   redraw?: { allow: () => Promise<boolean>; billed: () => void }
+  /** The model picked in the form and its settings; without it the default Gemini model draws. */
+  engine?: ImageSettings | null
 }
 
 /**
@@ -259,7 +263,8 @@ async function keySticker(image: Buffer) {
   return { art, cut }
 }
 
-async function draw(text: string, images: Buffer[], aspectRatio: string, size: ImageSize) {
+async function draw(text: string, images: Buffer[], aspectRatio: string, size: ImageSize, engine?: ImageSettings | null) {
+  if (engine) return drawWithEngine(engine, text, images, aspectRatio)
   const render = imageRender(size)
   const result = await generateText({
     model: render.pro ? PRO_MODEL : MODEL,
@@ -287,7 +292,7 @@ export async function runGeneration(input: Input) {
   const text = input.revisionOf ? revisionPrompt(input) : input.kind === 'sticker' ? stickerPrompt(input) : bannerPrompt(input)
   const images = input.revisionOf ? [input.revisionOf, ...input.references] : input.references
   const aspectRatio = input.kind === 'sticker' ? '1:1' : input.format
-  const raw = await draw(text, images, aspectRatio, input.size)
+  const raw = await draw(text, images, aspectRatio, input.size, input.engine)
   input.onBilled?.()
 
   if (input.kind !== 'sticker') {
@@ -297,7 +302,7 @@ export async function runGeneration(input: Input) {
   let calls = 1
   if (keyed.cut && input.redraw && (await input.redraw.allow())) {
     // A second call that fails leaves the first sticker, cut edge and all; it is still worth having.
-    const again = await draw(REDRAW_PROMPT, [raw], aspectRatio, input.size).catch((error) => {
+    const again = await draw(REDRAW_PROMPT, [raw], aspectRatio, input.size, input.engine).catch((error) => {
       console.error('[studio] kesik sticker yeniden çizilemedi', error)
       return null
     })

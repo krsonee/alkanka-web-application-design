@@ -13,6 +13,8 @@ import { deleteAsset, deleteBrand, deleteJob, getJob, listBrandJobs, pinAsset, r
 import { toRole } from '@/lib/studio-refs'
 import { briefProblem, cleanBrief, type Brief, type Improved, type Motion, type StudioFlow } from '@/lib/studio-brief'
 import { saveStudioCap } from '@/lib/studio-budget'
+import { providerKeyState, saveProviderKey } from '@/lib/studio-engine-run'
+import { ENGINE_PROVIDERS, type EngineProvider } from '@/lib/studio-engines'
 import { improveBrief } from '@/lib/studio-improve'
 import { STUDIO_CAP_RANGE, STUDIO_TEXT_CEILING, usd, type StudioJob } from '@/lib/studio-types'
 
@@ -191,4 +193,22 @@ export async function deleteJobAction(id: number): Promise<Result> {
   revalidatePath('/panel')
   await logPanel('studio', 'Stüdyo üretim kaydı silindi', `Üretim #${id}`)
   return { ok: true }
+}
+
+type KeysResult = { ok: true; keys: Record<EngineProvider, boolean>; message: string } | { ok: false; message: string }
+
+/** Which providers have their own API key saved. The key itself never leaves the server. */
+export async function providerKeysAction(): Promise<KeysResult> {
+  if (!(await isPanelOwner())) return { ok: false, message: 'Sağlayıcı anahtarlarını sadece ana yönetici görür.' }
+  return { ok: true, keys: await providerKeyState(), message: '' }
+}
+
+export async function saveProviderKeyAction(provider: EngineProvider, key: string | null): Promise<KeysResult> {
+  if (!(await isPanelOwner())) return { ok: false, message: 'Sağlayıcı anahtarlarını sadece ana yönetici değiştirebilir.' }
+  if (!ENGINE_PROVIDERS.includes(provider)) return { ok: false, message: 'Bilinmeyen sağlayıcı.' }
+  const clean = typeof key === 'string' ? key.trim() : ''
+  if (key !== null && (clean.length < 8 || clean.length > 500 || /\s/.test(clean))) return { ok: false, message: 'Anahtar geçersiz görünüyor.' }
+  await saveProviderKey(provider, key === null ? null : clean)
+  await logPanel('studio', key === null ? `Sağlayıcı anahtarı kaldırıldı: ${provider}` : `Sağlayıcı anahtarı kaydedildi: ${provider}`).catch(() => {})
+  return { ok: true, keys: await providerKeyState(), message: key === null ? 'Anahtar kaldırıldı, Gateway hesabı kullanılacak.' : 'Anahtar kaydedildi.' }
 }
