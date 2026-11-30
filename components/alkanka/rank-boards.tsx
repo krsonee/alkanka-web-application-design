@@ -524,7 +524,6 @@ function PodiumStage({ leader }: { leader: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 hidden md:block" aria-hidden>
       <div className="stage-rays absolute left-1/2 top-[40%] size-[1150px] -translate-x-1/2 -translate-y-1/2" />
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-primary/10 to-transparent" />
 
       {STAGE_COINS.map((c) => (
         <Image
@@ -738,7 +737,7 @@ export function RankBoards({
         />
         <header className="relative z-10 flex flex-col gap-3 border-b border-border p-3.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4 md:border-b-0 md:px-6 md:pb-0 md:pt-5">
           <div className="hidden md:flex md:items-center md:gap-3">
-            <span className="h-6 w-1 rounded-full bg-primary shadow-[0_0_12px_var(--primary)]" aria-hidden />
+            <span className="h-6 w-1 rounded-full bg-primary" aria-hidden />
             <div className="flex flex-col">
               <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">Kanka Arenası</span>
               <span className="font-display text-xl font-bold leading-tight text-foreground" aria-hidden>
@@ -751,7 +750,7 @@ export function RankBoards({
           </h2>
           <div role="tablist" aria-label="Kategori" className="relative grid grid-cols-5 rounded-xl bg-secondary p-1 md:w-full md:max-w-lg md:rounded-full md:border md:border-primary/15 md:bg-background/50 md:p-1.5 md:shadow-[0_8px_30px_-12px_var(--primary)] md:backdrop-blur-md">
             <span
-              className="seg-indicator absolute inset-y-1 left-1 rounded-lg border border-primary/40 bg-card shadow-sm md:inset-y-1.5 md:left-1.5 md:rounded-full md:bg-primary/15 md:shadow-[0_0_16px_-4px_var(--primary)]"
+              className="seg-indicator absolute inset-y-1 left-1 rounded-lg border border-primary/40 bg-card shadow-sm md:inset-y-1.5 md:left-1.5 md:rounded-full md:bg-primary/15"
               style={{ width: 'calc((100% - 0.5rem) / 5)', transform: `translateX(${CATEGORIES.findIndex((c) => c.id === category) * 100}%)` }}
               aria-hidden
             />

@@ -79,7 +79,7 @@ export function ProgressHero({
               stroke="currentColor"
               strokeDasharray={RING}
               strokeDashoffset={RING * (1 - progress / 100)}
-              className="drop-shadow-[0_0_6px_currentColor] motion-safe:transition-[stroke-dashoffset] motion-safe:duration-1000"
+              className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-1000"
             />
           </svg>
           <LevelEmblem level={lv} size="lg" className="size-[4.5rem] sm:size-20" />
