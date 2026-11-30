@@ -768,10 +768,11 @@ export function viewState(state: PvpState | null, seat: number) {
       oppSeat: seat < 0 ? 1 : leftOf(seat, n),
     }
   }
-  if (state.kind === 'duel' && seat >= 0) {
-    // A player does not see the rival score before submitting their own.
-    const mine = state.scores[seat]
-    return mine ? state : { ...state, scores: state.scores.map((sc, i) => (i === seat ? sc : sc ? { hidden: true } : null)) }
+  if (state.kind === 'duel') {
+    // Nobody sees a submitted score before both are in, or a player could read the rival's from a second account.
+    const mine = seat >= 0 ? state.scores[seat] : null
+    if (mine || state.scores.every(Boolean)) return state
+    return { ...state, scores: state.scores.map((sc, i) => (i === seat ? sc : sc ? { hidden: true } : null)) }
   }
   return state
 }

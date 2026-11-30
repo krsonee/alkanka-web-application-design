@@ -73,11 +73,32 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       void pool.query(`DELETE FROM voice_peers WHERE last_seen < now() - interval '5 minutes'`).catch(() => {})
       void pool.query(`DELETE FROM voice_signals WHERE created_at < now() - interval '2 minutes'`).catch(() => {})
     }
-    const count = await pool.query(
-      `SELECT count(*)::int AS n FROM voice_peers WHERE room = $1 AND user_id <> $2 AND last_seen > now() - make_interval(secs => $3)`,
-      [room, m.id, STALE_SECONDS],
-    )
-    if (count.rows[0].n >= MAX_PEERS) return NextResponse.json({ error: 'Sesli oda dolu.' }, { status: 409 })
+    // Counting and joining happen under one room lock, so people joining at the same moment cannot pass the cap together.
+    const client = await pool.connect()
+    let full = false
+    try {
+      await client.query('BEGIN')
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`voice:${room}`])
+      const count = await client.query(
+        `SELECT count(*)::int AS n FROM voice_peers WHERE room = $1 AND user_id <> $2 AND last_seen > now() - make_interval(secs => $3)`,
+        [room, m.id, STALE_SECONDS],
+      )
+      full = count.rows[0].n >= MAX_PEERS
+      if (!full) {
+        await client.query(
+          `INSERT INTO voice_peers (room, user_id, name, can_speak, muted) VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (room, user_id) DO UPDATE SET name = EXCLUDED.name, can_speak = EXCLUDED.can_speak, muted = EXCLUDED.muted, last_seen = now()`,
+          [room, m.id, m.name.slice(0, 40), seated, muted],
+        )
+      }
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {})
+      throw error
+    } finally {
+      client.release()
+    }
+    if (full) return NextResponse.json({ error: 'Sesli oda dolu.' }, { status: 409 })
     await pool.query(`DELETE FROM voice_signals WHERE room = $1 AND to_id = $2`, [room, m.id])
   }
 

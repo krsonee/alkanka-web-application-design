@@ -29,6 +29,15 @@ async function run(fn: (m: { id: string; name: string }) => Promise<string | voi
   }
 }
 
+/** First address of the forwarded list, reduced to its /24 (IPv6: /64) so extra entries cannot change the network. */
+function networkOf(raw: string | null): string | null {
+  const first = raw?.split(',')[0]?.trim()
+  if (!first) return null
+  if (first.includes(':')) return first.toLowerCase().split(':').slice(0, 4).join(':') + '::/64'
+  const parts = first.split('.')
+  return parts.length === 4 ? `${parts.slice(0, 3).join('.')}.0/24` : first
+}
+
 export async function linkReferralAction(): Promise<ActionResult> {
   const store = await cookies()
   const code = store.get('alk_ref')?.value
@@ -40,7 +49,7 @@ export async function linkReferralAction(): Promise<ActionResult> {
   // the network is recorded first whatever the cookie says, because the same-network rule reads that record.
   if (code || originDone !== member.id) {
     const h = await headers()
-    const ip = h.get('x-forwarded-for') ?? h.get('x-real-ip')
+    const ip = networkOf(h.get('x-forwarded-for') ?? h.get('x-real-ip'))
     let isNew: boolean
     try {
       isNew = await recordOrigin(member.id, store.get('alk_src')?.value ?? 'direkt', hashNetwork(ip))

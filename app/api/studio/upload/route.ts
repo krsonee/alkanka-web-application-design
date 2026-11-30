@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import sharp from 'sharp'
 import { canPanel, isPanelOwner } from '@/lib/admin-auth'
 import { logPanel } from '@/lib/panel-log'
+import { assertPublicUrl } from '@/lib/public-address'
 import { rejectCrossSite } from '@/lib/same-origin'
 import { addAsset, storeFile } from '@/lib/studio'
 import { sortAsset } from '@/lib/studio-sort'
@@ -19,9 +20,19 @@ const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|
 type Source = { name: string; type: string; size: number; read: () => Promise<Buffer> }
 
 async function fromUrl(raw: string): Promise<Source> {
-  const url = new URL(raw)
+  let url = new URL(raw)
   if (!/^https?:$/.test(url.protocol) || PRIVATE_HOST.test(url.hostname)) throw new Error('Geçersiz link')
-  const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 AlkankaStudio' } })
+  let res: Response | null = null
+  // Every hop is checked again, so a public link cannot redirect the server to an inside address.
+  for (let hop = 0; hop < 5; hop++) {
+    url = await assertPublicUrl(url.toString())
+    res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 AlkankaStudio' } })
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null
+    if (!next) break
+    url = new URL(next, url)
+    res = null
+  }
+  if (!res) throw new Error('Çok fazla yönlendirme')
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const data = Buffer.from(await res.arrayBuffer())
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim()

@@ -31,7 +31,8 @@ export async function POST(request: NextRequest) {
     await notifyApproval('complaint', { uye: member.name, detay: 'Yorum kanıtı onay bekliyor' }).catch(() => {})
   } catch (error) {
     await del(blob.pathname).catch(() => {})
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Kanıt kaydedilemedi.' }, { status: 400 })
+    const { shownError } = await import('@/lib/shown-error')
+    return NextResponse.json({ error: shownError(error, 'Kanıt kaydedilemedi.', '[kanit]') }, { status: 400 })
   }
   revalidatePath('/panel')
   return NextResponse.json({ ok: true, message: 'Kanıtın onaya gönderildi. Onaylanınca yorumuna "Doğrulanmış" rozeti eklenir.' })
