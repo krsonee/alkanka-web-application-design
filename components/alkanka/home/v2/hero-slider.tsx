@@ -110,7 +110,7 @@ export function HeroSlider({ slides, eyebrow, title, highlight, text, primary, s
               sizes={SIZES}
               className={cn(
                 'object-cover transition-opacity duration-700',
-                slide.game && !slide.mobileImage && 'max-sm:object-[72%_50%]',
+                slide.game && !slide.mobileImage && 'max-sm:object-[80%_40%]',
                 i === index ? 'opacity-100' : 'opacity-0',
               )}
             />
