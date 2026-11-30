@@ -1,7 +1,7 @@
 import 'server-only'
 import { rows, sql } from '@/lib/db'
 import { ensureKp } from '@/lib/kanka-puan'
-import { credit, getBalance } from '@/lib/member'
+import { credit, creditClaimed, getBalance } from '@/lib/member'
 import { isPeriod, periodFromKey, periodKey, periodStart, trDay, type TaskPeriod } from '@/lib/task-period'
 import {
   isAutoKind, isCategory, isGameParam, isPartKind, isTaskKind, KIND_META, MAX_TASK_PARTS, MAX_TASK_TARGET, partLabel, taskGames, TASK_PLATFORMS,
@@ -675,13 +675,23 @@ export async function awardTask(userId: string, taskId: number, claimKey?: strin
   const base = Math.trunc(Number(task.points))
   const { boosted } = await import('@/lib/boosts')
   const points = await boosted('gorev', task.kind === 'bundle' && period === 'daily' ? base + (hashOf(`${userId}:${ref}`) % (base + 1)) : base)
-  const inserted = await rows<{ id: number }>(sql`INSERT INTO kp_events (user_id, source, points, ref)
-    VALUES (${userId}, 'gorev', ${points}, ${ref})
-    ON CONFLICT DO NOTHING
-    RETURNING id`)
-  const awarded = inserted.length > 0
+  let full = false
+  // Counting the quota, writing the claim and paying happen under one per-task lock in one transaction,
+  // so members pressing at the same moment cannot all slip past the last free place.
+  const awarded = await creditClaimed(userId, points, 'Görev ödülü', async (c) => {
+    if (cap > 0) {
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`gorev:${ref}`])
+      const counted = await c.query(`SELECT count(*) AS n FROM kp_events WHERE source = 'gorev' AND ref = $1 AND user_id <> $2`, [ref, userId])
+      if (Number(counted.rows[0]?.n ?? 0) >= cap) {
+        full = true
+        return false
+      }
+    }
+    const ins = await c.query(`INSERT INTO kp_events (user_id, source, points, ref) VALUES ($1, 'gorev', $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [userId, points, ref])
+    return (ins.rowCount ?? 0) > 0
+  })
+  if (full) throw new Error(`Kontenjan doldu: ilk ${cap} kanka ödülü kaptı.`)
   if (awarded) {
-    await credit(userId, points, 'Görev ödülü')
     if (task.badge) {
       const { awardBadge } = await import('@/lib/kanka-puan')
       await awardBadge(task.badge, userId, key || 'tek', task.title).catch((error) => console.error('[tasks] badge', (error as Error).message))

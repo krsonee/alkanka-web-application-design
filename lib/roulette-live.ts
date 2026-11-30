@@ -2,7 +2,7 @@ import 'server-only'
 import { createHash, createHmac } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db'
-import { credit, debit, getBalance, recordHistory, type Member } from '@/lib/member'
+import { credit, creditClaimed, debit, getBalance, recordHistory, type Member } from '@/lib/member'
 import { betLabel, betReturn, RL_BET_MS, rouletteClock as clock, validBet, type RouletteBet } from '@/lib/casino'
 import { roundBots } from '@/lib/roulette-bots'
 import { capPayout } from '@/lib/member-limits'
@@ -64,24 +64,33 @@ function merge(into: StoredBet[], add: StoredBet[], sign = 1) {
 export async function settleRounds(userId?: string) {
   await keyReady()
   const last = resolvedRound()
+  await pool.query(
+    `UPDATE roulette_bets SET settled = true, returned = 0 WHERE settled = false AND total <= 0 AND round_id <= $1 ${userId ? 'AND user_id = $2' : ''}`,
+    userId ? [last, userId] : [last],
+  )
   const r = await pool.query(
-    `UPDATE roulette_bets SET settled = true
-     WHERE id IN (SELECT id FROM roulette_bets WHERE settled = false AND round_id <= $1 ${userId ? 'AND user_id = $2' : ''} LIMIT 200)
-     RETURNING id, round_id, user_id, user_name, bets, total`,
+    `SELECT id, round_id, user_id, user_name, bets, total FROM roulette_bets
+     WHERE settled = false AND total > 0 AND round_id <= $1 ${userId ? 'AND user_id = $2' : ''} LIMIT 200`,
     userId ? [last, userId] : [last],
   )
   for (const row of r.rows) {
     const n = roundNumber(Number(row.round_id))
     const bets = row.bets as RouletteBet[]
     const total = Number(row.total)
-    if (total <= 0) continue
     const userId = String(row.user_id)
     const won = bets.reduce((a, b) => a + betReturn(b, n), 0)
     // A running campaign that names these tables adds to the profit, up to the member's daily ceiling.
     const lift = await houseLift(userId, won - total)
     const returned = await capPayout(userId, total, won + lift.extra)
-    await pool.query(`UPDATE roulette_bets SET returned = $2 WHERE id = $1`, [row.id, returned])
-    if (returned) await credit(userId, returned, 'Canlı rulet ödemesi')
+    // The "paid" mark and the coins are written together: a failure leaves the row unsettled for the next pass.
+    const paid = await creditClaimed(userId, returned, 'Canlı rulet ödemesi', async (c) => {
+      const claim = await c.query(
+        `UPDATE roulette_bets SET settled = true, returned = $2 WHERE id = $1 AND settled = false AND total = $3 RETURNING id`,
+        [row.id, returned, total],
+      )
+      return (claim.rowCount ?? 0) > 0
+    })
+    if (!paid) continue
     await recordHistory({
       userId,
       userName: String(row.user_name),
@@ -124,8 +133,8 @@ async function lockRow(c: PoolClient, roundId: number, member: Member) {
     `INSERT INTO roulette_bets (round_id, user_id, user_name, bets, total) VALUES ($1,$2,$3,'[]'::jsonb,0) ON CONFLICT (round_id, user_id) DO NOTHING`,
     [roundId, member.id, member.name],
   )
-  const r = await c.query(`SELECT id, bets FROM roulette_bets WHERE round_id = $1 AND user_id = $2 FOR UPDATE`, [roundId, member.id])
-  return { id: r.rows[0].id, bets: (r.rows[0].bets ?? []) as StoredBet[] }
+  const r = await c.query(`SELECT id, bets, settled FROM roulette_bets WHERE round_id = $1 AND user_id = $2 FOR UPDATE`, [roundId, member.id])
+  return { id: r.rows[0].id, bets: (r.rows[0].bets ?? []) as StoredBet[], settled: r.rows[0].settled === true }
 }
 
 async function saveRow(c: PoolClient, id: unknown, bets: StoredBet[]) {
@@ -166,6 +175,8 @@ export async function withdrawLiveBets(member: Member, bets?: StoredBet[]) {
   if (bets && !bets.every((b) => validBet(b as RouletteBet))) throw new Error('Geçersiz bahis.')
   const { refund, next } = await inTx(async (c) => {
     const row = await lockRow(c, c0.roundId, member)
+    // Re-check under the row lock: a delayed request must not take chips back once the round has closed or been paid.
+    if (row.settled || assertOpen().roundId !== c0.roundId) throw new Error('Bahisler kapandı, bir sonraki turu bekle.')
     const before = row.bets.reduce((a, b) => a + b.amount, 0)
     const next = bets ? merge(row.bets, bets, -1) : []
     const after = next.reduce((a, b) => a + b.amount, 0)

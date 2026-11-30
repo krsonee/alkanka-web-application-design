@@ -100,6 +100,7 @@ export async function cancelBotGame(sessionId: string) {
       `UPDATE solo_sessions SET status = 'iptal'
         WHERE id = $1 AND user_id = $2 AND status = 'acik' AND tournament_id IS NULL
           AND game = ANY($3::text[]) AND COALESCE(state->>'started', '') <> 'true'
+          AND created_at > now() - interval '2 minutes'
         RETURNING stake`,
       [sessionId, m.id, SCORE_GAMES],
     )

@@ -75,6 +75,34 @@ function staffChatsFor(hub: HubConfig, sponsor: string) {
   return [...chats]
 }
 
+/** `null` = the Alkanka staff group (sees every ticket); otherwise the one sponsor this group may see. */
+function sponsorScope(hub: HubConfig, chatId: number | string): string | null {
+  const id = String(chatId)
+  if (id === hub.support.staffChatId) return null
+  return hub.support.sponsors.find((s) => s.chatId === id)?.name ?? ''
+}
+
+async function mayHandle(hub: HubConfig, chatId: number | string, ticketId: number) {
+  const scope = sponsorScope(hub, chatId)
+  if (scope === null) return true
+  const [t] = await rows<{ sponsor: string }>(sql`SELECT sponsor FROM tg_tickets WHERE id = ${ticketId}`)
+  return Boolean(scope) && t?.sponsor === scope
+}
+
+const FAQ_DAILY_LIMIT = 5
+let faqTable = false
+
+/** Each member may trigger at most a few AI answers a day, so a spammer cannot run up the model bill. */
+async function takeFaqTurn(tgId: number) {
+  if (!faqTable) {
+    await rows(sql`CREATE TABLE IF NOT EXISTS tg_faq_uses (tg_id bigint NOT NULL, day date NOT NULL, n int NOT NULL DEFAULT 0, PRIMARY KEY (tg_id, day))`)
+    faqTable = true
+  }
+  const [r] = await rows<{ n: number }>(sql`INSERT INTO tg_faq_uses (tg_id, day, n) VALUES (${tgId}, (now() AT TIME ZONE 'Europe/Istanbul')::date, 1)
+    ON CONFLICT (tg_id, day) DO UPDATE SET n = tg_faq_uses.n + 1 WHERE tg_faq_uses.n < ${FAQ_DAILY_LIMIT} RETURNING n`)
+  return Boolean(r)
+}
+
 function isStaffChat(hub: HubConfig, chatId: number | string) {
   const id = String(chatId)
   return id === hub.support.staffChatId || hub.support.sponsors.some((s) => s.chatId === id)
@@ -312,7 +340,10 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
     if (!isStaffChat(hub, m.chat.id)) return false
     const text = (m.text ?? m.caption ?? '').trim()
     if (/^\/acik(@\w+)?$/i.test(text)) {
-      const open = await rows(sql`SELECT id, sponsor, category, name FROM tg_tickets WHERE status IN ('open','claimed') ORDER BY id LIMIT 20`)
+      const scope = sponsorScope(hub, m.chat.id)
+      const open = scope === null
+        ? await rows(sql`SELECT id, sponsor, category, name FROM tg_tickets WHERE status IN ('open','claimed') ORDER BY id LIMIT 20`)
+        : await rows(sql`SELECT id, sponsor, category, name FROM tg_tickets WHERE status IN ('open','claimed') AND sponsor = ${scope} ORDER BY id LIMIT 20`)
       await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: open.length ? `Açık talepler:\n${open.map((o) => `#${o.id} · ${o.sponsor} · ${o.category} · ${o.name}`).join('\n')}` : 'Açık talep yok.' })
       return true
     }
@@ -321,6 +352,7 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
     const map = await rows<{ ticket_id: number; mode: string }>(sql`SELECT ticket_id, mode FROM tg_ticket_msgs WHERE chat_id = ${String(m.chat.id)} AND message_id = ${replyTo}`)
     if (!map[0]) return false
     const ticketId = Number(map[0].ticket_id)
+    if (!(await mayHandle(hub, m.chat.id, ticketId))) return true
     const reject = map[0].mode === 'reject' || /^\/red\b/i.test(text)
     const answer = text.replace(/^\/red(@\w+)?\s*/i, '').trim()
     if (!answer) {
@@ -364,7 +396,7 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
   if (state?.step === 'text') {
     if (!text && !hasMedia) return true
     if (hub.support.aiFaq && text.length >= 8 && state.category !== PASSWORD_CATEGORY) {
-      const answer = await faqAnswer(text)
+      const answer = (await takeFaqTurn(m.from.id).catch(() => false)) ? await faqAnswer(text) : null
       if (answer) {
         await setState(m.from.id, { step: 'faq', sponsor: state.sponsor, category: state.category, pending_text: text, pending_msg: hasMedia ? m.message_id : null })
         await callBot(token, 'sendMessage', {
@@ -444,6 +476,7 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
   if (parts[0] === 'tk' && q.message) {
     const ticketId = Number(parts[2])
     if (!isStaffChat(hub, q.message.chat.id) || !ticketId) return answer()
+    if (!(await mayHandle(hub, q.message.chat.id, ticketId))) return answer('Bu talep bu gruba ait değil.')
     if (parts[1] === 'claim') {
       const r = await rows(sql`UPDATE tg_tickets SET status = 'claimed', claimed_by = ${who(q.from)} WHERE id = ${ticketId} AND status = 'open' RETURNING tg_id`)
       if (!r[0]) return answer('Bu talep zaten üstlenilmiş ya da kapalı.')

@@ -866,6 +866,11 @@ export async function handleGuardCallback(botId: number, q: TgCallback) {
       return answer('İki kez yanlış seçtin, gruptan çıkarıldın. Yeniden katılıp tekrar deneyebilirsin.', true)
     }
     const [row] = await rows<{ kind: string }>(sql`DELETE FROM tg_captcha WHERE chat_id = ${String(chatId)} AND tg_id = ${q.from.id} RETURNING kind`)
+    // An old button with no pending check must not lift a mute given for flooding or warnings.
+    if (!row) {
+      await del(token, chatId, q.message.message_id)
+      return answer('Bu doğrulamanın süresi doldu.', true)
+    }
     await setNeedsCheck(q.from.id, false)
     await del(token, chatId, q.message.message_id)
     if (row?.kind === 'comment') return answer('Doğrulandı, yorumunu tekrar gönderebilirsin.')
