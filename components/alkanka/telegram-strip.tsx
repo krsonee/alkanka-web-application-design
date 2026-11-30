@@ -47,13 +47,13 @@ export function TelegramStripView({
       target="_blank"
       rel="noopener noreferrer"
       onClick={onFollow}
-      className="group flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-accent px-4 py-2 text-center text-accent-foreground"
+      className="group flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-foreground"
     >
       <span className="flex min-w-0 items-center gap-2 text-xs font-medium leading-snug sm:text-sm">
-        <Send className="size-4 shrink-0" aria-hidden="true" />
+          <Send className="size-4 shrink-0 text-accent" aria-hidden="true" />
         <span className="text-pretty">{text}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent-foreground px-3 py-1 text-xs font-bold text-accent transition-transform group-hover:translate-x-0.5">
+      <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground transition-transform group-hover:translate-x-0.5">
         {cta}
         {reward > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] leading-4 text-primary-foreground">+{reward} KP</span>}
         <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -142,13 +142,13 @@ export function TelegramStrip({
   }
 
   return (
-    <div ref={ref} className="sticky top-0 z-[46] bg-accent pr-10">
+    <div ref={ref} className="sticky top-0 z-[46] border-b border-border bg-surface pr-10">
       <TelegramStripView text={text} cta={cta} reward={reward} href={href} onFollow={follow} />
       <button
         type="button"
         onClick={dismiss}
         aria-label="Telegram bandını kapat"
-        className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-accent-foreground/80 transition-colors hover:bg-accent-foreground/15 hover:text-accent-foreground"
+        className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
       >
         <X className="size-4" aria-hidden="true" />
       </button>
