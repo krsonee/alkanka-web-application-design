@@ -1,6 +1,6 @@
 import 'server-only'
 import { rows, sql } from '@/lib/db'
-import { credit } from '@/lib/member'
+import { creditClaimed } from '@/lib/member'
 import { ensureLeague } from '@/lib/predictions'
 import {
   SITE_USERNAME_MAX,
@@ -74,20 +74,35 @@ export async function grantAward(input: {
     const item = await rows<{ kind: string; needs_username: boolean }>(sql`SELECT kind, needs_username FROM market_items WHERE id = ${prize.ref}`).catch(() => [])
     needsUsername = item[0]?.kind === 'sponsor' || Boolean(item[0]?.needs_username)
   }
-  const inserted = await rows<{ id: number }>(sql`INSERT INTO league_awards (user_id, user_name, source, ref, place, title, kind, amount, item_ref, item_name, status, needs_username, resolved_at)
-    VALUES (${input.userId}, ${input.userName.slice(0, 60)}, ${input.source}, ${input.ref}, ${input.place}, ${input.title.slice(0, 200)}, ${prize.kind}, ${prize.amount},
-      ${prize.ref}, ${prize.name}, ${status}, ${needsUsername}, ${status === 'verildi' ? new Date().toISOString() : null})
-    ON CONFLICT (user_id, source, ref) DO NOTHING RETURNING id`)
-  if (!inserted.length) return false
-
-  if (prize.kind === 'kc') {
-    await credit(input.userId, prize.amount, input.title)
-  } else if (prize.kind === 'kp') {
+  const insertAward = `INSERT INTO league_awards (user_id, user_name, source, ref, place, title, kind, amount, item_ref, item_name, status, needs_username, resolved_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+    ON CONFLICT (user_id, source, ref) DO NOTHING RETURNING id`
+  const awardParams = [
+    input.userId, input.userName.slice(0, 60), input.source, input.ref, input.place, input.title.slice(0, 200), prize.kind, prize.amount,
+    prize.ref, prize.name, status, needsUsername, status === 'verildi' ? new Date().toISOString() : null,
+  ]
+  let awardId: number | null = null
+  if (prize.kind === 'kp') {
     const { ensureKp } = await import('@/lib/kanka-puan')
     await ensureKp()
-    await rows(sql`INSERT INTO kp_events (user_id, source, points, ref, note)
-      VALUES (${input.userId}, 'tahmin-odul', ${prize.amount}, ${`${input.source}:${input.ref}`}, ${input.title.slice(0, 120)}) ON CONFLICT DO NOTHING`)
-  } else if (prize.kind === 'market' && !needsUsername) {
+  }
+  // The award row and what it pays (coins or points) are written in one transaction: no "given" row without the prize.
+  const created = await creditClaimed(input.userId, prize.kind === 'kc' ? prize.amount : 0, input.title, async (c) => {
+    const r = await c.query(insertAward, awardParams)
+    if (!r.rowCount) return false
+    awardId = Number(r.rows[0].id)
+    if (prize.kind === 'kp') {
+      await c.query(
+        `INSERT INTO kp_events (user_id, source, points, ref, note) VALUES ($1, 'tahmin-odul', $2, $3, $4) ON CONFLICT DO NOTHING`,
+        [input.userId, prize.amount, `${input.source}:${input.ref}`, input.title.slice(0, 120)],
+      )
+    }
+    return true
+  })
+  if (!created || awardId === null) return false
+  const inserted = [{ id: awardId }]
+
+  if (prize.kind === 'market' && !needsUsername) {
     const { deliverInSiteItem } = await import('@/lib/market')
     const delivered = await deliverInSiteItem(input.userId, prize.ref).catch(() => null)
     if (delivered) {

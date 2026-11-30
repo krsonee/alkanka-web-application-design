@@ -2,7 +2,7 @@ import 'server-only'
 import { createHmac } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db'
-import { credit, debit, getBalance, recordHistory, type Member } from '@/lib/member'
+import { credit, creditClaimed, debit, getBalance, recordHistory, type Member } from '@/lib/member'
 import { BJ_BET_MS, BJ_INS_MS, BJ_JOIN_GRACE_MS, BJ_PLAY_MS, BJ_RESULT_MS, BJ_SEATS, BJ_SIDE_STAKES, bjOpeningMs, bjRevealMs, handValue, pairsHit, threeCardHit, type BlackjackPhase, type Card, type SideHit } from '@/lib/casino'
 import { capPayout } from '@/lib/member-limits'
 import { houseLift, multLabel } from '@/lib/boosts'
@@ -27,7 +27,8 @@ function shoeOf(roundId: number) {
   const cacheKey = `${roundId}:${usesRotatedKey('blackjack', roundId)}`
   const cached = shoeCache.get(cacheKey)
   if (cached) return cached
-  const secret = gameSecret('blackjack', roundId) ?? 'alkanka-blackjack'
+  const secret = gameSecret('blackjack', roundId)
+  if (!secret) throw new Error('Masa şu an açılamıyor.')
   const shoe = Array.from({ length: SHOE_SIZE }, (_, i) => i % 52)
   let buf = Buffer.alloc(0)
   let off = 32
@@ -326,15 +327,14 @@ async function tableNumbers(c: PoolClient | typeof pool) {
 /** Pays out every finished hand on every table. A hand is finished once its round shows the result or a newer round exists on the same table. */
 async function settleFinished() {
   const r = await pool.query(
-    `UPDATE blackjack_live SET settled = true
+    `SELECT id, round_id, user_id, user_name, ${SEAT_COLS} FROM blackjack_live
      WHERE id IN (
        SELECT l.id FROM blackjack_live l
        LEFT JOIN blackjack_round r ON r.id = l.round_id
        WHERE l.settled = false
          AND (r.id IS NULL OR r.phase = 'result' OR r.id < (SELECT MAX(r2.id) FROM blackjack_round r2 WHERE r2.table_no = r.table_no))
-       ORDER BY l.id LIMIT 60
-       FOR UPDATE OF l SKIP LOCKED)
-     RETURNING id, round_id, user_id, user_name, ${SEAT_COLS}`,
+       ORDER BY l.id LIMIT 60)
+     ORDER BY id`,
   )
   for (const row of r.rows) {
     const s = settleSeat(Number(row.round_id), row)
@@ -343,8 +343,15 @@ async function settleFinished() {
     const total = await capPayout(String(row.user_id), s.stake, s.ret + lift.extra)
     const returned = Math.min(s.main.ret + s.insurance.ret + lift.extra, total)
     const sideReturned = total - returned
-    await pool.query(`UPDATE blackjack_live SET returned = $2, side_returned = $3, staked = $4 WHERE id = $1`, [row.id, returned, sideReturned, s.stake])
-    if (total) await credit(String(row.user_id), total, 'Blackjack ödemesi')
+    // The "paid" mark and the coins are written together: a failure leaves the hand unsettled for the next pass.
+    const paid = await creditClaimed(String(row.user_id), total, 'Blackjack ödemesi', async (c) => {
+      const claim = await c.query(
+        `UPDATE blackjack_live SET settled = true, returned = $2, side_returned = $3, staked = $4 WHERE id = $1 AND settled = false RETURNING id`,
+        [row.id, returned, sideReturned, s.stake],
+      )
+      return (claim.rowCount ?? 0) > 0
+    })
+    if (!paid) continue
     const values = s.hands.map((h) => handValue(h.cards))
     await recordHistory({
       userId: String(row.user_id),

@@ -178,34 +178,46 @@ export async function onFirstMinuteOfDay(userId: string) {
     WHERE user_id = ${userId} AND source = 'sure' AND created_at >= now() - interval '4 days'`)
   const seen = new Set(days.map((r) => r.d))
 
+  const { creditClaimed } = await import('@/lib/member')
   if (!seen.has(yesterday) && seen.has(before)) {
-    const used = await rows(sql`UPDATE streak_shields SET count = count - 1, used = used + 1, updated_at = now()
-      WHERE user_id = ${userId} AND count > 0 RETURNING count`)
-    if (used.length) {
-      await rows(sql`INSERT INTO kp_events (user_id, source, points, ref, note, created_at)
-        VALUES (${userId}, 'sure', 0, ${`kalkan:${yesterday}`}, 'Seri kalkanı', (${yesterday}::date + time '12:00') AT TIME ZONE 'Europe/Istanbul')
-        ON CONFLICT DO NOTHING`)
-    }
+    // The day's record and the shield are written together: a second tab finds the record and spends nothing.
+    await creditClaimed(userId, 0, 'Seri kalkanı', async (c) => {
+      const filled = await c.query(
+        `INSERT INTO kp_events (user_id, source, points, ref, note, created_at)
+         VALUES ($1, 'sure', 0, $2, 'Seri kalkanı', ($3::date + time '12:00') AT TIME ZONE 'Europe/Istanbul')
+         ON CONFLICT DO NOTHING RETURNING id`,
+        [userId, `kalkan:${yesterday}`, yesterday],
+      )
+      if (!filled.rowCount) return false
+      const used = await c.query(
+        `UPDATE streak_shields SET count = count - 1, used = used + 1, updated_at = now() WHERE user_id = $1 AND count > 0 RETURNING count`,
+        [userId],
+      )
+      return (used.rowCount ?? 0) > 0
+    })
   }
 
-  const { credit } = await import('@/lib/member')
+  const giftOnce = (coins: number, ref: string, note: string) =>
+    creditClaimed(userId, coins, note, async (c) => {
+      const ins = await c.query(
+        `INSERT INTO kp_events (user_id, source, points, coins, ref, note) VALUES ($1, 'kampanya', 0, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id`,
+        [userId, coins, ref, note],
+      )
+      return (ins.rowCount ?? 0) > 0
+    })
   if (cfg.comeback.on && cfg.comeback.coin > 0) {
     const [last] = await rows<{ d: string | null }>(sql`SELECT max(created_at AT TIME ZONE 'Europe/Istanbul')::date::text AS d FROM kp_events
       WHERE user_id = ${userId} AND source = 'sure' AND created_at < (${today}::date AT TIME ZONE 'Europe/Istanbul')`)
     const gap = last?.d ? Math.round((Date.parse(today) - Date.parse(last.d)) / 86_400_000) : 0
     if (gap >= cfg.comeback.days) {
-      const ins = await rows(sql`INSERT INTO kp_events (user_id, source, points, coins, ref, note)
-        VALUES (${userId}, 'kampanya', 0, ${cfg.comeback.coin}, ${`geri-don:${today}`}, 'Geri dönüş hediyesi') ON CONFLICT DO NOTHING RETURNING id`)
-      if (ins.length) await credit(userId, cfg.comeback.coin, 'Geri dönüş hediyesi')
+      await giftOnce(cfg.comeback.coin, `geri-don:${today}`, 'Geri dönüş hediyesi')
     }
   }
 
   if (cfg.birthday.on && cfg.birthday.coin > 0) {
     const [b] = await rows<{ md: string }>(sql`SELECT to_char(birth, 'MM-DD') AS md FROM member_birthdays WHERE user_id = ${userId}`)
     if (b?.md === today.slice(5)) {
-      const ins = await rows(sql`INSERT INTO kp_events (user_id, source, points, coins, ref, note)
-        VALUES (${userId}, 'kampanya', 0, ${cfg.birthday.coin}, ${`dogum-gunu:${today.slice(0, 4)}`}, 'Doğum günü hediyesi') ON CONFLICT DO NOTHING RETURNING id`)
-      if (ins.length) await credit(userId, cfg.birthday.coin, 'Doğum günü hediyesi')
+      await giftOnce(cfg.birthday.coin, `dogum-gunu:${today.slice(0, 4)}`, 'Doğum günü hediyesi')
     }
   }
 }
