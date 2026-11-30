@@ -146,7 +146,7 @@ function EventBlock({ event, now, me }: { event: GoalEventView; now: number; me:
   const linkFieldId = `gol-hesap-${event.id}`
   return (
     <section aria-label={event.title} className="flex flex-col gap-3">
-      <div className="relative flex flex-col gap-3 overflow-hidden rounded-xl border border-primary/30 bg-card bg-gradient-to-b from-primary/[0.09] to-transparent p-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)] @2xl:p-4">
+      <div className="relative flex flex-col gap-3 overflow-hidden rounded-xl border border-primary/30 bg-card p-3.5 shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)] @2xl:p-4">
         <span aria-hidden="true" className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-primary" />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">

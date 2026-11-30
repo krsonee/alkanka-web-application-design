@@ -133,7 +133,7 @@ function Meta({ sponsor }: { sponsor: Sponsor }) {
 }
 
 const TIER_FRAME: Partial<Record<SponsorTier, string>> = {
-  ana: 'border-primary/60 shadow-[0_0_24px_-12px] shadow-primary/70',
+  ana: 'border-primary/50',
   elit: 'border-foreground/25',
 }
 
@@ -159,12 +159,12 @@ const TIER_TAG: Record<SponsorTier, { label: string; Icon: typeof Star; classNam
   ana: {
     label: 'Ana sponsor',
     Icon: Crown,
-    className: 'tier-shine bg-primary text-primary-foreground shadow-[0_0_18px_-2px] shadow-primary/70 ring-1 ring-primary',
+    className: 'bg-primary text-primary-foreground ring-1 ring-primary',
   },
   elit: {
     label: 'Elit sponsor',
     Icon: Gem,
-    className: 'bg-primary/25 text-primary ring-1 ring-primary/80 shadow-[0_0_12px_-3px] shadow-primary/60 motion-safe:animate-glow',
+    className: 'bg-primary/20 text-primary ring-1 ring-primary/60',
   },
   vip: { label: 'VIP sponsor', Icon: Star, className: 'bg-primary/12 text-primary ring-1 ring-primary/40' },
   guvenilir: { label: 'Güvenilir', Icon: ShieldCheck, className: 'bg-secondary text-foreground/80 ring-1 ring-border' },
