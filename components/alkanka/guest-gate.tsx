@@ -142,8 +142,7 @@ export function GuestGate() {
           : 'inset-x-0 bottom-[calc(7rem+var(--app-banner-h,0px))] lg:bottom-[calc(1.5rem+var(--app-banner-h,0px))] lg:left-[var(--sidebar-w)] xl:right-80',
       )}
     >
-      <div ref={cardRef} className="relative w-full max-w-md overflow-hidden rounded-2xl border border-primary/30 bg-card shadow-2xl animate-pop">
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-primary" />
+      <div ref={cardRef} className="alk-panel relative w-full max-w-md overflow-hidden shadow-[0_24px_48px_-12px_oklch(0_0_0/0.7)] animate-pop">
         {!hard && (
           <button
             type="button"
@@ -154,16 +153,16 @@ export function GuestGate() {
             <X className="size-4" aria-hidden="true" />
           </button>
         )}
-        <div className="flex items-center gap-4 bg-primary/10 p-5">
+        <div className="flex items-center gap-4 border-b border-border p-5">
           <Image
             src="/images/mascots/jako-merhaba.png"
             alt="Maskotumuz Jako el sallıyor"
             width={112}
             height={112}
-            className={cn('shrink-0 rounded-xl object-cover object-top ring-1 ring-primary/30', hard ? 'size-24' : 'size-16')}
+            className={cn('shrink-0 rounded-xl object-cover object-top ring-1 ring-border', hard ? 'size-24' : 'size-16')}
           />
           <div className="flex flex-col gap-1 pr-6">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-primary">Jako diyor ki</span>
+            <span className="text-xs font-medium text-muted-foreground">Jako diyor ki</span>
             <h2 id="guest-gate-title" className="font-display text-xl font-bold leading-tight text-foreground text-balance">
               {hard ? 'Devamı üyelere özel, kanka!' : 'Aramıza katıl, kanka!'}
             </h2>
@@ -180,7 +179,7 @@ export function GuestGate() {
             <ul className="flex flex-col gap-2">
               {PERKS.map(({ icon: Icon, label }) => (
                 <li key={label} className="flex items-center gap-2.5 text-sm text-foreground">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-foreground/[0.06] text-foreground/80">
                     <Icon className="size-3.5" aria-hidden="true" />
                   </span>
                   {label}
@@ -198,7 +197,7 @@ export function GuestGate() {
             </a>
             <a
               href="#giris"
-              className="flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background text-sm font-semibold text-foreground hover:border-primary/40"
+              className="alk-btn alk-btn-ghost"
             >
               <LogIn className="size-4" aria-hidden="true" />
               Giriş yap

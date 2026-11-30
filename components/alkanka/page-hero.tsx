@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { ChevronRight, Sparkles } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { JakoPose } from './jako'
 
@@ -48,29 +48,9 @@ export function PageHero({
   return (
     <header
       className={cn(
-        'relative isolate overflow-hidden rounded-2xl border bg-card max-sm:-mx-4 max-sm:-mt-5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent',
-        t.ring,
+        'alk-panel relative isolate overflow-hidden max-sm:-mx-4 max-sm:-mt-5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none',
       )}
     >
-      {image && (
-        <Image
-          src={image || '/placeholder.svg'}
-          alt=""
-          aria-hidden="true"
-          fill
-          sizes="320px"
-          className="-z-20 scale-125 object-cover object-right opacity-40 blur-3xl saturate-150 max-sm:hidden"
-        />
-      )}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 max-sm:hidden"
-        style={{
-          backgroundImage: `radial-gradient(ellipse 60% 90% at 0% 100%, ${t.glow}, transparent 70%), radial-gradient(circle at 1px 1px, oklch(1 0 0 / 0.06) 1px, transparent 0)`,
-          backgroundSize: '100% 100%, 18px 18px',
-        }}
-      />
-      <div aria-hidden="true" className={cn('absolute inset-x-0 top-0 h-px opacity-60 max-sm:hidden', t.bar)} />
 
       {image && (
         <div
@@ -113,18 +93,17 @@ export function PageHero({
               Ana sayfa
             </Link>
             <ChevronRight className="size-3" aria-hidden="true" />
-            <span className={cn('font-semibold', t.text)}>{eyebrow}</span>
+            <span className="font-medium text-foreground/80">{eyebrow}</span>
           </nav>
           <div className="flex flex-col gap-2 max-sm:gap-1">
             <h1
               className={cn(
-                'font-display font-bold uppercase tracking-tight text-foreground text-balance max-sm:text-3xl max-sm:normal-case max-sm:leading-9',
-                compact ? 'sm:text-3xl' : 'sm:text-4xl',
+                'font-display font-bold tracking-tight text-foreground text-balance max-sm:text-3xl max-sm:leading-9',
+                compact ? 'sm:text-3xl' : 'sm:text-[2.5rem] sm:leading-[1.1]',
               )}
             >
               {title}
             </h1>
-            <span aria-hidden="true" className={cn('h-1 w-14 rounded-full max-sm:hidden', t.bar)} />
             <p
               className={cn(
                 'max-w-xl text-sm leading-relaxed text-pretty [text-shadow:0_1px_8px_oklch(0_0_0/0.85)] max-sm:max-w-[36ch] max-sm:text-foreground/80 sm:pt-1 sm:font-medium sm:text-foreground/90',
@@ -137,19 +116,19 @@ export function PageHero({
           {!compact && highlights && highlights.length > 0 && (
             <ul className="flex flex-wrap gap-2 max-sm:hidden">
               {highlights.map((h) => (
-                <li key={h} className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold', t.chip)}>
-                  <Sparkles className="size-3" aria-hidden="true" />
+                <li key={h} className="inline-flex items-center gap-2 rounded-md bg-foreground/[0.06] px-2.5 py-1 text-xs font-medium text-foreground/85">
+                  <span aria-hidden="true" className={cn('size-1.5 rounded-full', t.bar)} />
                   {h}
                 </li>
               ))}
             </ul>
           )}
           {stats && !compact && (
-            <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-border/60 bg-background/60 px-4 py-3 backdrop-blur sm:flex sm:w-fit sm:flex-wrap sm:gap-x-8">
+            <dl className="grid w-full grid-cols-2 gap-x-6 gap-y-3 border-t border-border pt-4 sm:flex sm:w-fit sm:flex-wrap sm:gap-x-10">
               {stats.map((s) => (
-                <div key={s.label} className="flex flex-col">
-                  <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{s.label}</dt>
-                  <dd className={cn('font-display text-xl font-bold tabular-nums', t.text)}>{s.value}</dd>
+                <div key={s.label} className="flex flex-col gap-0.5">
+                  <dt className="text-xs text-muted-foreground">{s.label}</dt>
+                  <dd className="font-display text-xl font-bold tabular-nums text-foreground">{s.value}</dd>
                 </div>
               ))}
             </dl>

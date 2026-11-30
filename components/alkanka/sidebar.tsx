@@ -112,13 +112,13 @@ function NavLink({ item, ctx, nested }: { item: NavItem; ctx: NavCtx; nested?: b
       aria-current={isActive ? 'page' : undefined}
       title={ctx.compact ? item.label : undefined}
       className={cn(
-        'group relative flex items-center rounded-lg text-sm font-medium transition-colors',
-        ctx.compact ? 'size-10 justify-center self-center' : nested ? 'gap-3 px-2.5 py-2' : 'gap-3 px-3 py-2',
-        isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+        'group relative flex items-center rounded-lg text-[13.5px] font-medium transition-colors',
+        ctx.compact ? 'size-10 justify-center self-center' : nested ? 'h-9 gap-3 px-2.5' : 'h-9 gap-3 px-3',
+        isActive ? 'bg-foreground/[0.07] text-foreground' : 'text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground',
       )}
     >
-      {isActive && !ctx.compact && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
-      <Icon className={cn('shrink-0', ctx.compact ? 'size-5' : 'size-4')} aria-hidden="true" />
+      {isActive && !ctx.compact && <span aria-hidden="true" className="absolute inset-y-2.5 -left-3 w-[3px] rounded-r-full bg-primary" />}
+      <Icon className={cn('shrink-0', ctx.compact ? 'size-5' : 'size-4', isActive && 'text-primary')} aria-hidden="true" />
       {ctx.compact ? <span className="sr-only">{item.label}</span> : <span className="flex-1 truncate">{item.label}</span>}
       <ItemBadge item={item} signals={ctx.signals} compact={ctx.compact} />
     </Link>
@@ -143,19 +143,20 @@ function NavGroupBlock({ group, ctx }: { group: NavGroup; ctx: NavCtx }) {
 
   const openTasks = ctx.signals.openTasks
   return (
-    <div className={cn('rounded-xl border transition-colors', hasActive ? 'border-primary/25 bg-primary/[0.04]' : 'border-border bg-card/40')}>
+    <div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls={panelId}
         data-tour-nav="gorev-merkezi"
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left"
+        className={cn(
+          'flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left text-[13.5px] font-medium transition-colors hover:bg-foreground/[0.04]',
+          hasActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+        )}
       >
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-          <Icon className="size-3.5" aria-hidden="true" />
-        </span>
-        <span className="flex-1 truncate text-sm font-bold text-foreground">{group.label}</span>
+        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="flex-1 truncate">{group.label}</span>
         {!open && openTasks > 0 && (
           <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold leading-5 text-primary-foreground">
             {openTasks > 9 ? '9+' : openTasks}
@@ -164,8 +165,8 @@ function NavGroupBlock({ group, ctx }: { group: NavGroup; ctx: NavCtx }) {
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden="true" />
       </button>
       {open && (
-        <div id={panelId} className="px-1.5 pb-1.5">
-          <div className="ml-3 flex flex-col gap-0.5 border-l border-border pl-1.5">
+        <div id={panelId} className="pb-1">
+          <div className="ml-[1.3rem] flex flex-col gap-0.5 border-l border-border pl-2">
             {group.items.map((item) => (
               <NavLink key={item.id} item={item} ctx={ctx} nested />
             ))}
@@ -178,13 +179,13 @@ function NavGroupBlock({ group, ctx }: { group: NavGroup; ctx: NavCtx }) {
 
 function NavSections({ ctx, onTour }: { ctx: NavCtx; onTour?: () => void }) {
   return (
-    <nav aria-label="Ana menü" className="flex flex-col gap-4">
+    <nav aria-label="Ana menü" className="flex flex-col gap-5">
       {NAV_SECTIONS.map((section) => (
-        <div key={section.id} className={cn('flex flex-col gap-0.5', ctx.compact && 'items-center border-t border-border pt-3 first:border-t-0 first:pt-0')}>
+        <div key={section.id} className={cn('flex flex-col gap-px', ctx.compact && 'items-center border-t border-border pt-3 first:border-t-0 first:pt-0')}>
           {ctx.compact ? (
             <span className="sr-only">{section.title}</span>
           ) : (
-            <span className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">{section.title}</span>
+            <span className="px-3 pb-1.5 text-[11px] font-medium text-muted-foreground/70">{section.title}</span>
           )}
           {section.entries.map((entry) =>
             'kind' in entry && entry.kind === 'group' ? (
@@ -210,15 +211,15 @@ function MemberCard({ onNavigate, compact }: { onNavigate?: () => void; compact:
     if (compact) return null
     if (!known) return <div aria-hidden="true" className="h-[4.5rem] animate-pulse rounded-xl border border-border bg-card/60" />
     return (
-      <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/[0.06] p-3">
+      <div className="flex flex-col gap-3 alk-panel p-3">
         <p className="text-pretty text-xs leading-relaxed text-muted-foreground">
           Üye ol, oyun oyna, görev yap. <span className="font-semibold text-foreground">Kanka Coin</span> topla.
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <a href="#giris" onClick={onNavigate} className="flex h-9 items-center justify-center rounded-lg border border-primary/50 text-xs font-bold text-primary transition-colors hover:bg-primary/10">
+          <a href="#giris" onClick={onNavigate} className="alk-btn alk-btn-ghost h-9 px-3 text-xs">
             Giriş yap
           </a>
-          <a href="#kayit" onClick={onNavigate} className="flex h-9 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90">
+          <a href="#kayit" onClick={onNavigate} className="alk-btn alk-btn-primary h-9 px-3 text-xs">
             Kayıt ol
           </a>
         </div>
@@ -240,7 +241,7 @@ function MemberCard({ onNavigate, compact }: { onNavigate?: () => void; compact:
     <Link
       href="/profil"
       onClick={onNavigate}
-      className="flex items-center gap-3 rounded-xl border border-border bg-card/60 p-3 transition-colors hover:border-primary/40"
+      className="flex items-center gap-3 alk-panel p-3 transition-colors hover:border-primary/40"
     >
       <span className="rounded-full ring-2 ring-primary/50 ring-offset-2 ring-offset-card">
         <AvatarFace userId={member.id} src={look?.avatar} name={member.name} size="md" />
@@ -278,7 +279,7 @@ function MemberCard({ onNavigate, compact }: { onNavigate?: () => void; compact:
 function SocialIcons({ links, compact }: { links: SocialLinks; compact: boolean }) {
   return (
     <nav aria-label="AL KANKA sosyal medya hesapları" className="flex flex-col gap-2">
-      {!compact && <span className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">Bizi takip et</span>}
+      {!compact && <span className="px-1 text-[11px] font-medium text-muted-foreground/70">Bizi takip et</span>}
       <ul className={cn('flex gap-2', compact ? 'flex-col items-center' : 'justify-between')}>
         {SOCIAL_PLATFORMS.map((p) => (
           <li key={p} className={compact ? undefined : 'flex-1'}>
@@ -289,7 +290,7 @@ function SocialIcons({ links, compact }: { links: SocialLinks; compact: boolean 
               title={PLATFORM_LABEL[p]}
               aria-label={`AL KANKA ${PLATFORM_LABEL[p]} hesabını takip et`}
               className={cn(
-                'flex h-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors',
+                'flex h-9 items-center justify-center rounded-lg bg-foreground/[0.04] text-muted-foreground transition-colors hover:bg-foreground/[0.08]',
                 compact ? 'w-10' : 'w-full',
                 PLATFORM_TINT[p],
               )}
@@ -314,10 +315,7 @@ function TelegramChannels({ links, compact }: { links: TelegramLinks; compact: b
   return (
     <nav aria-label="AL KANKA Telegram kanalları" className="flex flex-col gap-2">
       {!compact && (
-        <span className="flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
-          <Send className="size-3 text-accent" aria-hidden="true" />
-          Telegram kanallarımız
-        </span>
+        <span className="px-1 text-[11px] font-medium text-muted-foreground/70">Telegram kanallarımız</span>
       )}
       <ul className={cn(compact ? 'flex flex-col items-center gap-2' : 'grid grid-cols-2 gap-2')}>
         {TG_CHANNELS.map(({ key, label, icon: Icon }) => (
@@ -329,7 +327,7 @@ function TelegramChannels({ links, compact }: { links: TelegramLinks; compact: b
               title={compact ? `Telegram · ${label}` : undefined}
               aria-label={`Telegram ${label} kanalına git`}
               className={cn(
-                'flex h-10 items-center rounded-lg border border-accent/25 bg-accent/[0.07] text-foreground transition-colors hover:border-accent/60 hover:bg-accent/15',
+                'flex h-9 items-center rounded-lg bg-foreground/[0.04] text-foreground transition-colors hover:bg-foreground/[0.08]',
                 compact ? 'w-10 justify-center' : 'gap-2 px-2.5',
               )}
             >
@@ -356,7 +354,7 @@ function TelegramCard({ compact }: { compact: boolean }) {
       rel="noopener noreferrer"
       title={compact ? 'Jako Telegram’da!' : undefined}
       className={cn(
-        'flex items-center rounded-xl border border-accent/30 bg-accent/10 transition-colors hover:bg-accent/15',
+        'flex items-center rounded-xl transition-colors hover:bg-foreground/[0.05]',
         compact ? 'justify-center p-1.5' : 'gap-3 p-3',
       )}
     >
@@ -443,8 +441,8 @@ function MenuTile({ item, pathname, signals, onNavigate }: { item: NavItem; path
       data-tour-nav={item.id}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'relative flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center text-xs font-semibold leading-[1.15] transition-[scale,background-color] duration-150 active:scale-[0.96]',
-        isActive ? 'border-primary/45 bg-primary/10 text-primary' : 'border-border bg-foreground/[0.05] text-foreground active:bg-foreground/10',
+        'relative flex h-[4.25rem] flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium leading-[1.15] transition-[scale,background-color] duration-150 active:scale-[0.96]',
+        isActive ? 'bg-primary/12 text-primary ring-1 ring-inset ring-primary/40' : 'bg-foreground/[0.05] text-foreground active:bg-foreground/10',
       )}
     >
       <Icon className="size-5 shrink-0 text-primary" aria-hidden="true" />

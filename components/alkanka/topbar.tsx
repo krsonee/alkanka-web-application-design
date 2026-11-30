@@ -245,9 +245,9 @@ function AccountArea() {
       <>
         <a
           href="#giris"
-          className="hidden h-9 items-center rounded-lg border border-primary/50 px-4 text-xs font-bold uppercase tracking-wider text-primary transition-colors hover:bg-primary/10 max-lg:order-2 sm:flex"
+          className="alk-btn alk-btn-ghost hidden h-9 px-4 max-lg:order-2 sm:inline-flex"
         >
-          Giriş
+          Giriş yap
         </a>
         <a
           href="#giris"
@@ -258,7 +258,7 @@ function AccountArea() {
         </a>
         <a
           href="#kayit"
-          className="hidden h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-opacity hover:opacity-90 max-lg:order-2 sm:flex"
+          className="alk-btn alk-btn-primary hidden h-9 shrink-0 px-4 max-lg:order-2 sm:inline-flex"
         >
           Kayıt ol
         </a>
@@ -318,7 +318,7 @@ export function Topbar({
             href={telegram.duyuru}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold uppercase tracking-wider text-foreground transition-colors hover:border-accent/50 hover:text-accent xl:hidden 2xl:flex"
+            className="alk-btn alk-btn-ghost hidden h-9 gap-1.5 px-3 text-xs xl:hidden 2xl:inline-flex"
           >
             <Send className="size-3.5" aria-hidden="true" />
             Telegram

@@ -12,14 +12,14 @@ export function MembersOnly({ state, title = 'Üyelere özel fırsatlar', embedd
   return (
     <section
       aria-labelledby="members-only-title"
-      className="panel-gold relative isolate flex overflow-hidden rounded-2xl"
+      className="alk-panel relative isolate flex overflow-hidden"
     >
       <Image
         src="/images/heroes/market.png"
         alt=""
         fill
         sizes="(min-width: 1024px) 1200px, 100vw"
-        className="-z-10 scale-110 object-cover opacity-25 blur-xl"
+        className="-z-10 hidden"
         aria-hidden="true"
       />
       <div className="flex w-full items-end gap-4 p-5 md:p-7">

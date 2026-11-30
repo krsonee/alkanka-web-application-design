@@ -80,13 +80,16 @@ export function QuickRail({ links, ready }: { links: RailLink[]; ready?: Set<str
 
 export function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { label: string; href: string } }) {
   return (
-    <div className="flex items-end justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-display text-2xl font-bold tracking-tight text-foreground max-sm:text-xl">{title}</h2>
-        {sub && <p className="text-sm text-muted-foreground">{sub}</p>}
+    <div className="flex items-end justify-between gap-4 border-b border-border pb-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="text-balance font-display text-xl font-bold tracking-[-0.01em] text-foreground sm:text-[1.375rem]">{title}</h2>
+        {sub && <p className="text-pretty text-sm leading-relaxed text-muted-foreground">{sub}</p>}
       </div>
       {link && (
-        <Link href={link.href} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline">
+        <Link
+          href={link.href}
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        >
           {link.label}
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
@@ -97,17 +100,17 @@ export function SectionHead({ title, sub, link }: { title: string; sub?: string;
 
 export function NewbieCard({ title, text }: { title: string; text: string }) {
   return (
-    <aside className="flex flex-col gap-4 rounded-2xl border border-dashed border-primary/35 bg-primary/[0.03] p-4 sm:flex-row sm:items-center sm:justify-between">
+    <aside className="alk-panel flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Compass className="size-4" aria-hidden="true" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
+          <Compass className="size-[18px]" aria-hidden="true" />
         </span>
         <div className="flex flex-col gap-0.5">
           <p className="text-sm font-bold text-foreground">{title}</p>
           <p className="text-sm leading-relaxed text-muted-foreground">{text}</p>
         </div>
       </div>
-      <TourButton className="h-9 shrink-0 justify-center gap-2 rounded-lg border border-primary/50 px-3 py-0 font-semibold text-primary hover:bg-primary/10 hover:text-primary" />
+      <TourButton className="alk-btn alk-btn-ghost h-10 shrink-0 px-4 py-0 hover:text-foreground" />
     </aside>
   )
 }
@@ -124,7 +127,7 @@ export function FreeGrid({ tiles }: { tiles: FreeTile[] }) {
             <Link
               href={t.href}
               className={cn(
-                'group relative isolate flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl border border-border bg-card transition-[scale] duration-150 active:scale-[0.98]',
+                'alk-tile group flex aspect-[4/5] flex-col justify-end transition-[scale] duration-150 active:scale-[0.98]',
                 wide ? 'max-sm:aspect-[2/1]' : 'max-sm:aspect-square',
               )}
             >
@@ -137,8 +140,8 @@ export function FreeGrid({ tiles }: { tiles: FreeTile[] }) {
                   className="-z-10 object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               )}
-              <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/30 to-transparent" />
-              <span className="flex min-w-0 flex-col gap-0.5 p-3">
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-card via-card/70 to-transparent" />
+              <span className="flex min-w-0 flex-col gap-0.5 p-3.5">
                 <span className={cn('truncate font-display text-base font-bold text-foreground', wide && 'max-sm:text-lg')}>{t.title}</span>
                 <span className="truncate text-xs text-muted-foreground max-sm:text-[0.8125rem]">{t.sub}</span>
               </span>
@@ -164,7 +167,7 @@ export function GamesGrid({ games, compact, covers = {} }: { games: string[]; co
           <li key={key} className={cn(wide && 'max-sm:col-span-2')}>
             <Link
               href={`/oyunlar/${key}`}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[scale] duration-150 active:scale-[0.98] max-sm:rounded-xl"
+              className="alk-tile group flex flex-col transition-[scale] duration-150 active:scale-[0.98]"
             >
               <span
                 className={cn(
@@ -198,8 +201,8 @@ export function GamesGrid({ games, compact, covers = {} }: { games: string[]; co
                 )}
                 <span className={cn('absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-3.5 max-sm:hidden', cover?.poster && 'sr-only')}>
                   <span className="font-display text-lg font-bold text-foreground">{label}</span>
-                  <span className="flex size-7 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <ArrowRight className="size-4" aria-hidden="true" />
+                  <span className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-xs font-bold text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    Oyna
                   </span>
                 </span>
               </span>
@@ -226,17 +229,17 @@ export function PromoCards({ promos }: { promos: PromoCard[] }) {
             href={p.href}
             target={external ? '_blank' : undefined}
             rel={external ? 'noopener noreferrer' : undefined}
-            className="group relative isolate flex min-h-44 flex-col justify-end overflow-hidden rounded-2xl border border-border bg-card"
+            className="alk-tile group flex min-h-44 flex-col justify-end"
           >
             {p.image && <Image src={p.image} alt="" fill sizes="(min-width: 1024px) 660px, 100vw" className="-z-10 object-cover transition-transform duration-700 group-hover:scale-105" />}
-            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/50 to-transparent" />
+            <span aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--card)_0%,color-mix(in_oklch,var(--card)_80%,transparent)_45%,transparent_85%)]" />
             <span className="flex items-end justify-between gap-4 p-5">
               <span className="flex flex-col gap-1">
                 <span className="font-display text-lg font-bold text-foreground">{p.title}</span>
                 <span className="text-sm text-muted-foreground">{p.text}</span>
               </span>
               {p.cta && (
-                <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-background/70 px-3 text-sm font-semibold text-foreground backdrop-blur">
+                <span className="alk-btn alk-btn-ghost h-9 shrink-0 gap-1.5 px-3 backdrop-blur">
                   {external && <Send className="size-3.5" aria-hidden="true" />}
                   {p.cta}
                 </span>
@@ -269,11 +272,10 @@ export function Leaderboard({
   const showMe = me && meId && !rows.some((r) => r.userId === meId)
   const leader = Math.max(1, rows[0]?.points ?? 1)
   return (
-    <section aria-label={title} className="relative isolate flex flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4">
-      <span aria-hidden="true" className="absolute -right-16 -top-16 -z-10 size-48 rounded-full bg-primary/10 blur-3xl" />
-      <div className="flex items-center justify-between gap-2">
+    <section aria-label={title} className="alk-panel flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-secondary text-primary">
             <Trophy className="size-4" aria-hidden="true" />
           </span>
           <div className="flex flex-col">
@@ -308,7 +310,7 @@ export function Leaderboard({
       {!compact && (
         <Link
           href="/siralama"
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-background/40 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/10"
+          className="alk-btn alk-btn-ghost h-10 gap-1.5"
         >
           Tüm sıralama
           <ArrowRight className="size-4" aria-hidden="true" />
@@ -386,10 +388,7 @@ export function MemberHero({
       {image && <Image src={image} alt="" fill priority sizes="(min-width: 1024px) 820px, 100vw" className="-z-10 object-cover" />}
       <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/75 to-transparent" />
       <div className="flex flex-col gap-4 p-6 sm:p-8">
-        <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-          <span aria-hidden="true" className="h-px w-6 bg-primary" />
-          {eyebrow}
-        </p>
+        <p className="inline-flex w-fit items-center rounded-md bg-primary/12 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">{eyebrow}</p>
         <h2 className="text-balance font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">{title}</h2>
         {pills.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
@@ -403,12 +402,12 @@ export function MemberHero({
         <div className="flex flex-wrap gap-3 pt-1">
           <Link
             href={primary.href}
-            className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-12px_var(--primary)] transition-transform hover:-translate-y-0.5"
+            className="alk-btn alk-btn-primary h-12 px-6 font-bold"
           >
             <Play className="size-4" aria-hidden="true" />
             {primary.label}
           </Link>
-          <Link href={secondary.href} className="inline-flex h-12 items-center rounded-xl border border-border bg-background/60 px-6 text-sm font-bold text-foreground backdrop-blur transition-colors hover:bg-secondary">
+          <Link href={secondary.href} className="alk-btn alk-btn-ghost h-12 px-6 backdrop-blur">
             {secondary.label}
           </Link>
         </div>
@@ -436,8 +435,8 @@ export function DailyGrid({ items }: { items: DailyState[] }) {
             <Link
               href={tile.href}
               className={cn(
-                'group relative isolate flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-2xl border bg-card transition-[scale] duration-150 active:scale-[0.98] max-sm:aspect-[5/6]',
-                used ? 'border-border' : 'border-primary/40',
+                'alk-tile group flex aspect-[4/3] flex-col justify-between transition-[scale] duration-150 active:scale-[0.98] max-sm:aspect-[5/6]',
+                !used && 'outline-primary/45',
               )}
             >
               {tile.image && (
