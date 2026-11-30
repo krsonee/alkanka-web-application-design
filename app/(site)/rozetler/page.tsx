@@ -169,13 +169,13 @@ export default async function BadgesPage() {
             <Trophy className="size-3.5" aria-hidden /> Sıralama ve şampiyonlar <ChevronRight className="size-3.5" aria-hidden />
           </Link>
         </div>
-        <AutoScrollRow label="Değerli rozetler" className="-mx-4 scroll-px-4 gap-3 px-4 pb-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
+        <AutoScrollRow label="Değerli rozetler" className="gap-3 pb-1 max-sm:flex-col max-sm:overflow-visible">
           {specials.map((b) => {
             const owners = holders[b.id] ?? []
             const role = ROLE_BADGES[b.id] ?? (b.roleStyle ? { tier: b.roleStyle, label: 'Özel rol' } : undefined)
             const tier = role?.tier ?? b.tier
             return (
-              <li key={b.id} className={cn('flex w-[78%] shrink-0 snap-start flex-col gap-2 rounded-2xl border p-3 shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)] sm:w-[calc(50%-0.375rem)] sm:gap-3 sm:p-4 xl:w-[calc((100%-1.5rem)/3)]', TIER_BG[tier])}>
+              <li key={b.id} className={cn('flex shrink-0 snap-start flex-col gap-2 rounded-2xl max-sm:w-full border p-3 shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)] sm:w-[calc(50%-0.375rem)] sm:gap-3 sm:p-4 xl:w-[calc((100%-1.5rem)/3)]', TIER_BG[tier])}>
                 <div className="flex items-center gap-3 sm:gap-4">
                   <SpecialEmblem icon={b.icon} tier={tier} size="md" className="sm:hidden" />
                   <SpecialEmblem icon={b.icon} tier={tier} size="lg" className="hidden sm:flex" />

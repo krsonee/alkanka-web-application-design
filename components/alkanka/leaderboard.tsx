@@ -98,10 +98,9 @@ function ChampionsWall({ champions }: { champions: AwardRow[] }) {
         </span>
       </header>
       {champions.length ? (
-        // Phones: one row that scrolls sideways instead of a tall stack.
-        <ul className="no-scrollbar grid gap-2 max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:scroll-px-4 max-sm:overflow-x-auto max-sm:px-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {champions.map((a) => (
-            <li key={a.id} className="panel-gold flex items-center gap-3 rounded-xl px-3.5 py-3 max-sm:w-64 max-sm:shrink-0 max-sm:snap-start">
+            <li key={a.id} className="panel-gold flex items-center gap-3 rounded-xl px-3.5 py-2.5 sm:py-3">
               <SpecialEmblem icon={a.icon} tier={a.tier} size="md" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-[11px] font-bold uppercase tracking-wider text-primary">{a.badgeName}</span>
