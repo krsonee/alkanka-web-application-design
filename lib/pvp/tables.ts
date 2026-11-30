@@ -164,6 +164,9 @@ function mapTable(r: Record<string, unknown>): TableRow {
 }
 
 const humans = (t: TableRow) => t.players.filter((p) => !p.bot)
+/** Refunds go to whoever sat at the moment of cancelling, not to an earlier read that may miss a player who just paid in. */
+const seatedAtCancel = (t: TableRow, row: { players?: unknown }) =>
+  humans({ ...t, players: Array.isArray(row.players) ? (row.players as Player[]) : t.players })
 /** What each player paid to sit down: the stake plus any mars hold. */
 const entry = (t: Pick<TableRow, 'stake' | 'options'>) => t.stake + (t.options.hold ?? 0)
 /** Single-game tavla blocks 2 extra stakes so an ağır mars (3x) can always be paid in full. */
@@ -292,9 +295,13 @@ function normalizeOptions(game: string, input?: Partial<TableOptions>): TableOpt
 
 type TableKind = 'solo' | 'quick'
 
+const DUEL_SCORE_GAMES = new Set(['kafa-topu', 'kafa-basketbolu'])
+
 export async function createTable(m: Member, game: string, stake: number, input?: Partial<TableOptions>, kind?: TableKind) {
   if (!isPvpGame(game)) throw new Error('Bu oyun için kanka masası yok.')
   if (game === 'blackjack' || game === 'rulet') throw new Error('Blackjack ve rulet canlı ortak masalarda oynanıyor, oyun sayfasından masaya otur.')
+  // The score of these duels is reported by the players' browsers, so no coin may ride on it until the server plays the match.
+  if (DUEL_SCORE_GAMES.has(game) && kind !== 'solo' && stake > 0) throw new Error('Bu oyunda oyuncu masası şimdilik sadece 0 KC açılır.')
   const settings = (await getArenaSettings())[game]
   // A solo table is the game's bot mode, so it stays open even when player tables are switched off.
   if (!settings.enabled || (kind !== 'solo' && !settings.pvpEnabled)) throw new Error(kind === 'solo' ? 'Bu oyun şu an kapalı.' : 'Kanka masaları şu an kapalı.')
@@ -481,8 +488,8 @@ export async function cancelTable(id: string, opts: { byUser?: string; admin?: b
   if (!t) throw new Error('Masa bulunamadı.')
   if (t.status === 'bekliyor') {
     if (!opts.admin && t.createdBy !== opts.byUser) throw new Error('Bu masayı sadece açan kapatabilir.')
-    const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id`, [id])
-    if (r.rowCount) for (const p of humans(t)) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
+    const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id, players`, [id])
+    if (r.rowCount) for (const p of seatedAtCancel(t, r.rows[0])) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
     return
   }
   if (t.status === 'oynaniyor' && opts.admin) {
@@ -564,8 +571,8 @@ export async function leaveTable(m: Pick<Member, 'id'>, id: string, reason: 'lea
   if (t.status === 'bekliyor') {
     const others = humans(t).filter((p) => p.id !== me.id)
     if (t.createdBy === me.id || others.length === 0) {
-      const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id`, [id])
-      if (r.rowCount) for (const p of humans(t)) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
+      const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id, players`, [id])
+      if (r.rowCount) for (const p of seatedAtCancel(t, r.rows[0])) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
       return
     }
     const players = t.players.filter((p) => p.id !== me.id)
@@ -633,8 +640,8 @@ export async function kickIdlePlayers(t: TableRow): Promise<boolean> {
       return seatBots(t).catch(() => false)
     }
     if (now - new Date(t.updatedAt).getTime() < IDLE_KICK_MS) return false
-    const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id`, [t.id])
-    if (r.rowCount) for (const p of humans(t)) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
+    const r = await pool.query(`UPDATE game_tables SET status = 'iptal', updated_at = now() WHERE id = $1 AND status = 'bekliyor' RETURNING id, players`, [t.id])
+    if (r.rowCount) for (const p of seatedAtCancel(t, r.rows[0])) await credit(p.id, entry(t), `Masa bahis iadesi (${t.game})`)
     return Boolean(r.rowCount)
   }
   if (t.status !== 'oynaniyor' || !t.state) return false

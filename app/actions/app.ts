@@ -86,12 +86,24 @@ export async function getPushKey() {
   return getPublicKey()
 }
 
+/** The server later POSTs to every saved endpoint, so only the browsers' own push services are accepted. */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.invalid$/]
+
+function isPushService(endpoint: string) {
+  try {
+    const url = new URL(endpoint)
+    return url.protocol === 'https:' && !url.port && PUSH_HOSTS.some((re) => re.test(url.hostname.toLowerCase()))
+  } catch {
+    return false
+  }
+}
+
 /** Saves the device subscription and pays the one-time notification bonus (one per member and per device). */
 export async function subscribePush(sub: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }): Promise<PushResult> {
   const endpoint = String(sub?.endpoint ?? '')
   const p256dh = String(sub?.keys?.p256dh ?? '')
   const auth = String(sub?.keys?.auth ?? '')
-  if (!endpoint.startsWith('https://') || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
+  if (!isPushService(endpoint) || endpoint.length > 1000 || !p256dh || !auth || p256dh.length > 200 || auth.length > 100) {
     return { ok: false, error: 'Geçersiz abonelik.' }
   }
   const member = await getMember()

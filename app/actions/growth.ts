@@ -24,6 +24,10 @@ export async function toggleFollowAction(siteId: string): Promise<ActionResult &
 export async function linkSponsorAccountAction(siteId: string, username: string): Promise<ActionResult> {
   const member = await getMember()
   if (!member) return { ok: false, error: 'Giriş yapmalısın.' }
+  const { getSponsorAccess } = await import('@/lib/sponsor-access')
+  if ((await getSponsorAccess()).state !== 'open') {
+    return { ok: false, error: 'Sponsor hesabı bağlamak için önce sponsorlar sayfasında 18 yaş onayını ver.' }
+  }
   try {
     await linkSponsorAccount(member.id, siteId, username)
     revalidatePath('/profil')

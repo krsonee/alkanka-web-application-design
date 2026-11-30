@@ -40,8 +40,11 @@ const RELAY_AUTH_TTL = 20_000
 const relayAuth = new Map<string, { me: string; opp: string; until: number; hits: number; windowAt: number }>()
 
 async function relayIdentity(req: Request, room: string) {
-  const cookie = req.headers.get('cookie') ?? ''
-  const cacheKey = `${room}|${cookie}`
+  // Keyed by the session token alone: padding the header with junk cookies must not open a fresh entry
+  // (and a fresh rate-limit window) per request.
+  const session = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/.exec(req.headers.get('cookie') ?? '')?.[1]
+  if (!session) return null
+  const cacheKey = `${room}|${session}`
   const now = Date.now()
   const hit = relayAuth.get(cacheKey)
   if (hit && hit.until > now) return hit
@@ -50,6 +53,7 @@ async function relayIdentity(req: Request, room: string) {
   const opp = await opponentOf(room, m.id)
   if (!opp) return null
   if (relayAuth.size > 500) for (const [k, v] of relayAuth) if (v.until <= now) relayAuth.delete(k)
+  if (relayAuth.size > 2000) relayAuth.clear()
   const entry = { me: m.id, opp, until: now + RELAY_AUTH_TTL, hits: 0, windowAt: now }
   relayAuth.set(cacheKey, entry)
   return entry

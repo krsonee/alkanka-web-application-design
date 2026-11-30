@@ -62,9 +62,9 @@ async function useBackupCode(row: PanelAccountRow, input: string) {
   const hash = hashBackupCode(input)
   const codes = storedBackupCodes(row)
   if (!codes.includes(hash)) return false
-  const left = codes.filter((c) => c !== hash)
-  await rows(sql`UPDATE panel_accounts SET backup_codes = ${JSON.stringify(left)}::jsonb WHERE id = ${row.id}`)
-  return true
+  const used = await rows(sql`UPDATE panel_accounts SET backup_codes = backup_codes - ${hash}::text
+    WHERE id = ${row.id} AND backup_codes @> to_jsonb(${hash}::text) RETURNING id`)
+  return used.length > 0
 }
 
 async function issueBackupCodes(id: number) {
@@ -218,6 +218,9 @@ async function run(fn: () => Promise<string | void>): Promise<Result> {
 export async function startTotpSetup(): Promise<{ ok: true; qr: string; secret: string } | { ok: false; error: string }> {
   try {
     const session = await me()
+    const current = await accountById(session.id)
+    // A stolen session must not move a working 2FA to another phone; turning it off needs the current code first.
+    if (current?.totp_enabled) return { ok: false, error: 'İki adımlı doğrulama zaten açık. Değiştirmek için önce mevcut kodla kapat.' }
     const secret = newTotpSecret()
     await rows(sql`UPDATE panel_accounts SET totp_pending = ${encryptSecret(secret)} WHERE id = ${session.id}`)
     return { ok: true, secret, qr: await qrFor(secret, session.username) }
@@ -231,6 +234,7 @@ export async function confirmTotpSetup(code: string): Promise<{ ok: true; codes:
     const session = await me()
     const row = await accountById(session.id)
     if (!row?.totp_pending) return { ok: false, error: 'Önce kurulumu başlat.' }
+    if (row.totp_enabled) return { ok: false, error: 'İki adımlı doğrulama zaten açık. Değiştirmek için önce mevcut kodla kapat.' }
     if (!verifyTotp(decryptSecret(row.totp_pending), code)) return { ok: false, error: 'Kod yanlış. Uygulamadaki güncel kodu gir.' }
     await rows(sql`UPDATE panel_accounts SET totp_secret = totp_pending, totp_pending = NULL, totp_enabled = true WHERE id = ${row.id}`)
     const codes = await issueBackupCodes(row.id)
