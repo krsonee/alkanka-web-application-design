@@ -186,7 +186,7 @@ export const IMAGE_ENGINES: ImageEngine[] = [
     provider: 'recraft',
     bestFor: 'Logo, ikon, vektör illüstrasyon ve marka tasarımı',
     call: 'image',
-    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '4:5', '5:4'],
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2'],
     sizes: [{ id: 'default', label: 'En yüksek' }],
     styles: [
       { id: 'any', label: 'Serbest' },
@@ -211,7 +211,8 @@ export const IMAGE_ENGINES: ImageEngine[] = [
       { id: '2K', label: '2K' },
     ],
     qualities: [
-      { id: 'high', label: 'Yüksek' },
+      { id: 'auto', label: 'Otomatik' },
+      { id: 'medium', label: 'Orta' },
       { id: 'low', label: 'Taslak' },
     ],
     maxRefs: 1,

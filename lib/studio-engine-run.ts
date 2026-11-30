@@ -54,6 +54,18 @@ async function gatewayFor(provider: EngineProvider): Promise<{ [name: string]: {
   return { gateway: { byok: { [GATEWAY_SLUG[provider] ?? provider]: [{ apiKey }] } } }
 }
 
+const RECRAFT_SIZES: Record<string, `${number}x${number}`> = {
+  '1:1': '2048x2048',
+  '16:9': '2688x1536',
+  '9:16': '1536x2688',
+  '3:2': '2560x1664',
+  '2:3': '1664x2560',
+  '4:3': '2304x1792',
+  '3:4': '1792x2304',
+  '2:1': '3072x1536',
+  '1:2': '1536x3072',
+}
+
 /** The chosen image model draws the picture. `images` are the references, the revised picture first. */
 export async function drawWithEngine(settings: ImageSettings, text: string, images: Buffer[], wantedAspect: string) {
   const engine = imageEngineOf(settings.engine)
@@ -98,8 +110,10 @@ export async function drawWithEngine(settings: ImageSettings, text: string, imag
     if (Number.isFinite(long) && long > 0) providerOptions.bfl = { megapixels: Math.round(((long * long) / 1_000_000) * 10) / 10 }
   } else if (engine.provider === 'bytedance') {
     providerOptions.bytedance = { size: settings.size }
-  } else if (engine.provider === 'recraft' && settings.style) {
-    providerOptions.recraft = { style: settings.style }
+  } else if (engine.provider === 'recraft') {
+    // Recraft ignores a ratio and only takes its own fixed sizes, measured against the live model.
+    size = RECRAFT_SIZES[aspectRatio] ?? '2048x2048'
+    if (settings.style) providerOptions.recraft = { style: settings.style }
   } else if (engine.provider === 'xai') {
     providerOptions.xai = { resolution: settings.size === '2K' ? '2k' : '1k', ...(settings.quality ? { quality: settings.quality } : {}) }
   }
