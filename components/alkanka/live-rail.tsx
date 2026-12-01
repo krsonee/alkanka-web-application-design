@@ -2,14 +2,12 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent } from 'react'
 import {
-  ChevronDown,
   ExternalLink,
   Globe,
   Link2,
   Loader2,
   Lock,
   Megaphone,
-  MessageCircle,
   MessagesSquare,
   Percent,
   Pin,
@@ -24,14 +22,13 @@ import {
 } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { moderateChat, sendChannelCommentAction, sendChatMessage, startTelegramLink } from '@/app/actions/chat'
+import { moderateChat, sendChatMessage, startTelegramLink } from '@/app/actions/chat'
 import { CHAT_MUTE_OPTIONS, type ChatModAction } from '@/lib/chat-mod-shared'
 import type { ChatMessage } from '@/lib/telegram-chat'
 import { ChatButtons, ChatText } from '@/components/alkanka/chat-rich-text'
 import {
   BROADCAST_CHANNELS,
   type BroadcastSlug,
-  type ChannelComment,
   type ChannelFeed,
   type ChannelPost,
   type ChatTab,
@@ -505,100 +502,19 @@ function ChatPanel({
   )
 }
 
-function CommentList({ comments }: { comments: ChannelComment[] }) {
-  if (!comments.length) return <p className="text-xs text-muted-foreground">İlk yorumu sen yap.</p>
-  return (
-    <ul className="flex flex-col gap-2">
-      {comments.map((c) => (
-        <li key={c.id} className="flex flex-col gap-0.5 text-xs leading-relaxed">
-          <span className="flex items-center gap-1.5">
-            <MemberName userId={c.userId} className={c.origin === 'site' ? 'text-primary' : 'text-accent'}>{c.author}</MemberName>
-            <MemberBadge userId={c.userId} />
-            <MemberRank userId={c.userId} />
-            {c.origin === 'site' && <SiteBadge />}
-            <time dateTime={c.createdAt} className="ml-auto text-[10px] text-muted-foreground tabular-nums">
-              {timeFormat.format(new Date(c.createdAt))}
-            </time>
-          </span>
-          <span className="break-words text-foreground">{c.text}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function CommentComposer({ slug, post, onSent }: { slug: BroadcastSlug; post: ChannelPost; onSent: () => void }) {
-  const [text, setText] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [pending, startTransition] = useTransition()
-  const inputId = `comment-${slug}-${post.id}`
-
-  if (!post.commentable) {
-    return (
-      <a href={`${post.url}?comment=1`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent underline-offset-2 hover:underline">
-        {"Telegram'da yorum yap"}
-      </a>
-    )
-  }
-
-  function submit(e?: FormEvent) {
-    e?.preventDefault()
-    const message = text.trim()
-    if (!message || pending) return
-    startTransition(async () => {
-      setError(null)
-      const res = await sendChannelCommentAction(slug, post.id, message)
-      if (res.ok) setText('')
-      else setError(res.message ?? 'Yorum gönderilemedi.')
-      onSent()
-    })
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-1">
-      <div className="flex items-end gap-1.5">
-        <label htmlFor={inputId} className="sr-only">
-          Yorumun
-        </label>
-        <textarea
-          id={inputId}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (!isSubmitKey(e)) return
-            e.preventDefault()
-            submit()
-          }}
-          maxLength={500}
-          rows={1}
-          placeholder="Yorum yaz…"
-          className="max-h-20 min-h-9 flex-1 resize-none rounded-lg border border-input bg-background px-2.5 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={pending || !text.trim()}
-          aria-label="Yorumu gönder"
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : <Send className="size-3.5" aria-hidden="true" />}
-        </button>
-      </div>
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-    </form>
-  )
-}
-
-function PostCard({ slug, post, onRefresh }: { slug: BroadcastSlug; post: ChannelPost; onRefresh: () => void }) {
-  const [open, setOpen] = useState(false)
-  const threadId = `thread-${slug}-${post.id}`
-
+function PostCard({ post }: { slug: BroadcastSlug; post: ChannelPost; onRefresh: () => void }) {
   return (
     <li className="animate-slide-in flex flex-col gap-2 rounded-xl border border-border bg-card p-3 text-sm leading-relaxed">
       {post.photo && (
         // eslint-disable-next-line @next/next/no-img-element -- Telegram CDN images are short-lived, so they skip next/image optimization.
         <img src={post.photo} alt="" loading="lazy" className="max-h-44 w-full rounded-lg object-cover" />
       )}
-      {post.text && <p className="whitespace-pre-line break-words text-foreground">{post.text}</p>}
+      {post.text && (
+        <p className="whitespace-pre-line break-words text-foreground">
+          <ChatText text={post.text} />
+        </p>
+      )}
+      {post.buttons.length > 0 && <ChatButtons buttons={post.buttons} />}
       <span className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
         {post.createdAt ? (
           <time dateTime={post.createdAt} className="tabular-nums">
@@ -612,26 +528,6 @@ function PostCard({ slug, post, onRefresh }: { slug: BroadcastSlug; post: Channe
           <ExternalLink className="size-2.5" aria-hidden="true" />
         </a>
       </span>
-
-      <div className="border-t border-border pt-2">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={threadId}
-          onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
-        >
-          <MessageCircle className="size-3.5" aria-hidden="true" />
-          {post.comments.length ? `${post.comments.length} yorum` : 'Yorum yap'}
-          <ChevronDown className={cn('ml-auto size-3.5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
-        </button>
-        {open && (
-          <div id={threadId} className="mt-2.5 flex flex-col gap-2.5">
-            <CommentList comments={post.comments} />
-            <CommentComposer slug={slug} post={post} onSent={onRefresh} />
-          </div>
-        )}
-      </div>
     </li>
   )
 }
