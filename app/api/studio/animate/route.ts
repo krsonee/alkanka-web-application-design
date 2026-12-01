@@ -9,6 +9,8 @@ import { closeHold, holdBudget } from '@/lib/studio-budget'
 import { cleanVideoSettings, videoSettingsCost } from '@/lib/studio-engines'
 import { faultMessage, studioFault } from '@/lib/studio-fault'
 import { brushOf } from '@/lib/studio-overlay'
+import { detachRun } from '@/lib/studio-runs'
+import { animateLabel } from '@/lib/studio-runs-shared'
 import { makeStickerIcon, makeVideoSticker, videoStickerFacts } from '@/lib/studio-telegram'
 import { GIF_DURATIONS, gifCost, STICKER_MOTION_COST, toMotionQuality, VIDEO_DURATIONS, videoCost } from '@/lib/studio-types'
 
@@ -41,6 +43,10 @@ function sparedNote(mode: Mode) {
 }
 
 export async function POST(request: NextRequest) {
+  return detachRun(request, { area: 'animate', label: animateLabel }, produce)
+}
+
+async function produce(request: NextRequest) {
   const crossSite = rejectCrossSite(request)
   if (crossSite) return crossSite
   if (!(await canPanel('studio'))) return NextResponse.json({ error: 'Oturum süresi doldu, tekrar giriş yap.' }, { status: 401 })

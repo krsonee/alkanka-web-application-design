@@ -77,6 +77,7 @@ import {
   TELEGRAM_LIMITS,
 } from '@/lib/studio-types'
 import { cn } from '@/lib/utils'
+import { runStudio, StudioRunsStrip } from '@/components/panel/studio-runs'
 
 type StudioView = 'guide' | 'create' | 'motion' | 'brands' | 'library'
 type AnimateMode = 'gif' | 'aigif' | 'video' | 'tgsticker' | 'tgmotion' | 'tgicon'
@@ -223,6 +224,7 @@ export function Studio({ brands, assets, jobs, totals, motionStyles, initialArea
   const left = figures ? budgetState(figures.spend.month, figures.budget.cap).left : capFull ? 0 : null
   return (
     <div className="flex flex-col gap-6">
+      <StudioRunsStrip />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Stüdyo bölümü" className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1">
           {(
@@ -407,14 +409,12 @@ function Creator({
 
   async function post(url: string, body: Record<string, unknown>): Promise<StudioJob | null> {
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      const data = await res.json().catch(() => ({ error: 'Sunucu zaman aşımına uğradı, tekrar dene.' }))
-      if (!res.ok) throw new Error(data.error ?? 'Üretim başarısız oldu.')
-      setResults((r) => [data.job, ...r])
+      const out = await runStudio(url, body)
+      if (!out.ok) throw new Error(out.error)
+      const data = out.data as { job?: StudioJob; note?: unknown }
+      if (!data.job) throw new Error('Üretim başarısız oldu.')
+      const job = data.job
+      setResults((r) => [job, ...r])
       if (typeof data.note === 'string' && data.note) setNotice(data.note)
       return data.job
     } catch (e) {

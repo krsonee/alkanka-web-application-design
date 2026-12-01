@@ -9,6 +9,8 @@ import { cleanImageSettings, imageSettingsCost } from '@/lib/studio-engines'
 import { direct } from '@/lib/studio-direct'
 import { faultMessage, studioFault } from '@/lib/studio-fault'
 import { runGeneration } from '@/lib/studio-generate'
+import { detachRun } from '@/lib/studio-runs'
+import { generateLabel } from '@/lib/studio-runs-shared'
 import { applyOverlay, brushOf } from '@/lib/studio-overlay'
 import { stickerOnGreen, whiteEdged } from '@/lib/studio-telegram'
 import { cleanTexts, DIRECTION_COST, imageCost, STUDIO_CATEGORIES, STUDIO_TEXT_CEILING, STUDIO_FORMATS, toImageSize, type StudioTexts } from '@/lib/studio-types'
@@ -19,6 +21,10 @@ const retextLabel = (texts: StudioTexts | null) =>
   texts ? `Yazı güncellendi: ${[texts.headline, texts.subline, texts.cta].filter(Boolean).join(' · ')}` : 'Yazılar kaldırıldı'
 
 export async function POST(request: NextRequest) {
+  return detachRun(request, { area: 'generate', label: generateLabel }, produce)
+}
+
+async function produce(request: NextRequest) {
   const crossSite = rejectCrossSite(request)
   if (crossSite) return crossSite
   if (!(await canPanel('studio'))) return NextResponse.json({ error: 'Oturum süresi doldu, tekrar giriş yap.' }, { status: 401 })

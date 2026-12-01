@@ -33,6 +33,7 @@ import {
 import type { MotionStyle } from '@/lib/motion/styles'
 import type { StudioAsset, StudioBrand, StudioJob } from '@/lib/studio-types'
 import { cn } from '@/lib/utils'
+import { runStudio } from '@/components/panel/studio-runs'
 
 type Props = {
   brands: StudioBrand[]
@@ -211,15 +212,11 @@ export function StudioMotion({ brands, assets, styles: savedStyles, area, onArea
     for (let i = 0; i < list.length; i++) {
       setBusy({ done: i, total: list.length, size: list[i] })
       try {
-        const res = await fetch('/api/studio/motion', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brandId: area, figure, size: list[i], scenes, look, colors, quality, seed }),
-        })
-        const data = (await res.json().catch(() => null)) as { job?: StudioJob; about?: Made['about']; error?: string } | null
-        if (!res.ok || !data?.job || !data.about) {
-          notify(false, `${list[i]}: ${data?.error ?? 'GIF oluşturulamadı.'}`)
-          if (res.status === 401) break
+        const out = await runStudio('/api/studio/motion', { brandId: area, figure, size: list[i], scenes, look, colors, quality, seed })
+        const data = out.ok ? (out.data as { job?: StudioJob; about?: Made['about'] }) : null
+        if (!out.ok || !data?.job || !data.about) {
+          notify(false, `${list[i]}: ${out.ok ? 'GIF oluşturulamadı.' : out.error}`)
+          if (!out.ok && out.status === 401) break
           continue
         }
         const done: Made = { job: data.job, about: data.about }
