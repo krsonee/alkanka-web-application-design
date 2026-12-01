@@ -238,6 +238,7 @@ import { getHouseWinRate } from '@/app/actions/wallet'
 import { TelegramPromoEditor } from '@/components/panel/telegram-promo-editor'
 import { getTelegramPromo } from '@/lib/telegram-promo'
 import { TELEGRAM_PROMO_DEFAULTS } from '@/lib/telegram-promo-config'
+import { StudioRunsPill } from '@/components/panel/studio-runs'
 
 async function usersPanel() {
   const [{ members, counts }, levels, cfg, roles, held, gate, canRoles, canMessage] = await Promise.all([
@@ -1117,6 +1118,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="min-h-dvh overflow-x-auto bg-background">
+        <StudioRunsPill enabled={active !== 'studio' && can('studio')} />
         <ContentEditor
           key={active}
           initialTab={active}

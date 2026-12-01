@@ -19,6 +19,8 @@ import { logPanel } from '@/lib/panel-log'
 import { rejectCrossSite } from '@/lib/same-origin'
 import { addJob, getAsset, getBrand, readFile, storeFile } from '@/lib/studio'
 import { cutOutLogo, trimClear } from '@/lib/studio-overlay'
+import { detachRun } from '@/lib/studio-runs'
+import { motionLabel } from '@/lib/studio-runs-shared'
 
 export const maxDuration = 300
 
@@ -54,6 +56,10 @@ async function pictures(brand: Brand | null, figure: unknown, longest: number) {
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
 
 export async function POST(request: NextRequest) {
+  return detachRun(request, { area: 'motion', label: motionLabel, instant: (body) => body.mode === 'kit' }, produce)
+}
+
+async function produce(request: NextRequest) {
   const crossSite = rejectCrossSite(request)
   if (crossSite) return crossSite
   if (!(await canPanel('studio'))) return NextResponse.json(EXPIRED, { status: 401 })
