@@ -169,7 +169,7 @@ export const STUDY_TASK = [
   '- rise: whole lines move up into place',
   '- fade: the whole message at once',
   'texture, the backdrop: brush (painted strokes or a worn, uneven surface), grain (fine even noise), smooth (flat colour or a clean gradient).',
-  'effect, small moving decoration beside the copy: coins (coins, chips or gifts falling), sparks (stars, glints, confetti), none.',
+  'effect, small moving decoration beside the copy: coins (coins, chips or gifts falling), sparks (stars, glints), snow (snowflakes falling over the whole banner), confetti (coloured paper pieces tumbling down), fireworks (bursts of light that open and fade), lights (a string of glowing bulbs along an edge), none.',
   'font, the lettering of the copy: round (soft, rounded, friendly) or block (square, geometric, condensed or sharp).',
   'logoIntro: true when the film opens on the logo alone before any message.',
   'messages: how many different messages are shown, not counting a logo-only opening.',

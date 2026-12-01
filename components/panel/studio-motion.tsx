@@ -22,6 +22,7 @@ import {
   PACES,
   parseSize,
   REVEALS,
+  SEASON_THEMES,
   TEXTURES,
   TRANSITIONS,
   type MotionColors,
@@ -181,6 +182,19 @@ export function StudioMotion({ brands, assets, styles: savedStyles, area, onArea
     setLook((current) => ({ ...current, ...patch }))
     setActiveStyle(null)
   }
+
+  function applyTheme(theme: (typeof SEASON_THEMES)[number]) {
+    setLook((current) => ({ ...current, ...theme.look }))
+    setOwnColors(theme.colors)
+    setActiveStyle(null)
+    // Without a message carrying the effect, confetti and fireworks would never show.
+    if ((theme.look.effect === 'confetti' || theme.look.effect === 'fireworks') && !lines.some((line) => line.effect)) {
+      setLines((list) => list.map((line, i) => (i === 0 ? { ...line, effect: true } : line)))
+    }
+  }
+
+  const themeOn = (theme: (typeof SEASON_THEMES)[number]) =>
+    Boolean(ownColors && ownColors.deep === theme.colors.deep && ownColors.accent === theme.colors.accent && look.effect === theme.look.effect)
 
   function applyStyle(style: MotionStyle, withColors: boolean) {
     setLook(style.look)
@@ -414,6 +428,22 @@ export function StudioMotion({ brands, assets, styles: savedStyles, area, onArea
         <h2 id="motion-look" className={heading}>
           Tarz ayarları
         </h2>
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-xs font-semibold text-muted-foreground">Yılbaşı temaları (efekt, hareket ve renkleri birlikte ayarlar)</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {SEASON_THEMES.map((theme) => (
+              <button key={theme.id} type="button" aria-pressed={themeOn(theme)} onClick={() => applyTheme(theme)} title={theme.hint} className={cn(chip(themeOn(theme)), 'flex items-center gap-1.5')}>
+                <span className="flex" aria-hidden="true">
+                  {[theme.colors.deep, theme.colors.mid, theme.colors.accent].map((c) => (
+                    <span key={c} className="-ml-0.5 size-2.5 rounded-full border border-border first:ml-0" style={{ background: c }} />
+                  ))}
+                </span>
+                {theme.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">{SEASON_THEMES.find(themeOn)?.hint ?? 'Bir temaya basınca ayarlar ve renkler değişir; sonra istediğini tek tek değiştirebilirsin.'}</p>
+        </fieldset>
         <div className="grid gap-5 md:grid-cols-2">
           <Choice legend="Mesajlar arası geçiş" options={TRANSITIONS} value={look.transition} onChange={(transition) => changeLook({ transition })} />
           <Choice legend="Yazının gelişi" options={REVEALS} value={look.reveal} onChange={(reveal) => changeLook({ reveal })} />
