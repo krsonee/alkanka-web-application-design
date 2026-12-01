@@ -51,10 +51,10 @@ function Note({ msg }: { msg: Msg }) {
 
 function SignupCard({ gate }: { gate: SignupGate }) {
   const [busy, start] = useTransition()
-  const [hours, setHours] = useState('3')
-  const [slots, setSlots] = useState('2')
-  const [msg, setMsg] = useState<Msg>(null)
   const open = !gate.closed
+  const [hours, setHours] = useState(open && !gate.openUntil ? '0' : '3')
+  const [slots, setSlots] = useState(gate.slots ? String(gate.slots) : '2')
+  const [msg, setMsg] = useState<Msg>(null)
   const timed = hours !== '0'
 
   const run = (next: boolean) =>
@@ -109,7 +109,7 @@ function SignupCard({ gate }: { gate: SignupGate }) {
           onClick={() => run(true)}
           className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
         >
-          {open ? 'Süreyi yenile' : 'Üyeliği aç'}
+          {!open ? 'Üyeliği aç' : timed ? 'Süreli aç' : gate.openUntil ? 'Süresiz yap' : 'Kaydet'}
         </button>
         {open && (
           <button
