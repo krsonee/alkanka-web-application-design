@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils'
 import { moderateChat, sendChannelCommentAction, sendChatMessage, startTelegramLink } from '@/app/actions/chat'
 import { CHAT_MUTE_OPTIONS, type ChatModAction } from '@/lib/chat-mod-shared'
 import type { ChatMessage } from '@/lib/telegram-chat'
+import { ChatButtons, ChatText } from '@/components/alkanka/chat-rich-text'
 import {
   BROADCAST_CHANNELS,
   type BroadcastSlug,
@@ -473,7 +474,8 @@ function ChatPanel({
               {m.media?.type === 'video' && (
                 <video src={m.media.url} controls preload="metadata" playsInline className="max-h-72 w-full rounded-lg border border-border bg-background object-contain" />
               )}
-              {m.text && <span className="whitespace-pre-line break-words text-foreground">{m.text}</span>}
+              {m.text && <ChatText text={m.text} />}
+              {m.buttons?.length ? <ChatButtons buttons={m.buttons} /> : null}
             </li>
           ))
         )}

@@ -5,6 +5,7 @@ import { botToken, callBot, ensureTables, entitiesToCleanText } from '@/lib/tele
 import { SITE_URL } from '@/lib/seo'
 import { askStanding } from '@/lib/tg-standing'
 import { TG_HTML, escapeHtml, noticeMarkup, noticePlain, tgMemberMessage, tgNotice, type TgMark, type TgNotice } from '@/lib/tg-format'
+import { bodyWithLinks, linkButtons, parseButtons, safeHref, type ChatButton } from '@/lib/chat-links-shared'
 
 export type ChatMessage = {
   id: number
@@ -14,6 +15,7 @@ export type ChatMessage = {
   origin: 'telegram' | 'site'
   createdAt: string
   media: { type: ChatMediaType; url: string } | null
+  buttons?: ChatButton[]
 }
 
 export type ChatMediaType = 'photo' | 'video' | 'animation'
@@ -50,6 +52,7 @@ export type TgMessage = {
   caption?: string
   entities?: TgEntity[]
   caption_entities?: TgEntity[]
+  reply_markup?: { inline_keyboard?: { text?: string; url?: string }[][] }
   photo?: { file_id: string; file_size?: number }[]
   video?: { file_id: string; file_size?: number }
   animation?: { file_id: string; file_size?: number }
@@ -77,6 +80,8 @@ export function ensureChatTables() {
     await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS media_file_id text`)
     // When the bot last asked Telegram whether the message is still in the group (lib/chat-sync.ts).
     await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS checked_at timestamptz`)
+    // Link buttons under a post ([{ text, url }]), shown under the message on the site.
+    await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS buttons text`)
     await rows(sql`CREATE INDEX IF NOT EXISTS tg_chat_messages_chat_idx ON tg_chat_messages (chat_id, id DESC)`)
     await rows(sql`CREATE UNIQUE INDEX IF NOT EXISTS tg_chat_messages_tg_uniq ON tg_chat_messages (chat_id, tg_message_id)
       WHERE tg_message_id IS NOT NULL`)
@@ -141,12 +146,22 @@ export function cleanBody(m: TgMessage) {
 }
 
 export function messageText(m: TgMessage) {
-  const body = cleanBody(m)
+  return labelled(m, cleanBody(m))
+}
+
+function labelled(m: TgMessage, body: string) {
   if (m.photo) return body ? `[Fotoğraf] ${body}` : '[Fotoğraf]'
   if (m.video) return body ? `[Video] ${body}` : '[Video]'
   if (m.animation) return body ? `[GIF] ${body}` : '[GIF]'
   if (m.sticker) return m.sticker.emoji ?? '[Çıkartma]'
   return body
+}
+
+/** What the site chat stores for a group message: hidden links kept as `[label](url)`, plus its link buttons. */
+function feedEntry(m: TgMessage, withMedia: boolean) {
+  const body = bodyWithLinks(m.text ?? m.caption ?? '', m.entities ?? m.caption_entities ?? [])
+  const buttons = linkButtons(m.reply_markup)
+  return { text: withMedia ? body : labelled(m, body), buttons: buttons.length ? JSON.stringify(buttons) : null }
 }
 
 /** Bot API getFile refuses files over 20 MB, so larger videos stay as a text label. */
@@ -259,7 +274,7 @@ export async function verifyWebhookSecret(header: string | null) {
 async function handleEdit(m: TgMessage, config: ChatConfig) {
   if (!m.from || m.from.is_bot || String(m.chat.id) !== config.chatId) return
   const media = chatMedia(m)
-  const text = media ? cleanBody(m) : messageText(m)
+  const { text, buttons } = feedEntry(m, Boolean(media))
   if (!text && !media) return
   const { screenMirror, dropBridgeSpam } = await import('@/lib/tg-guard')
   const chatToken = await botToken(config.botId)
@@ -268,7 +283,8 @@ async function handleEdit(m: TgMessage, config: ChatConfig) {
     await dropBridgeSpam(chatToken, m, spam).catch(() => null)
     return
   }
-  await rows(sql`UPDATE tg_chat_messages SET text = ${text.slice(0, 1500)}, media_type = ${media?.type ?? null}, media_file_id = ${media?.fileId ?? null}
+  await rows(sql`UPDATE tg_chat_messages SET text = ${text.slice(0, 1500)}, media_type = ${media?.type ?? null}, media_file_id = ${media?.fileId ?? null},
+      buttons = ${buttons}
     WHERE chat_id = ${config.chatId} AND tg_message_id = ${m.message_id} AND origin = 'telegram'`)
 }
 
@@ -324,7 +340,7 @@ export async function handleUpdate(update: TgUpdate) {
   if (m.new_chat_members) return
 
   const media = chatMedia(m)
-  const text = media ? cleanBody(m) : messageText(m)
+  const { text, buttons } = feedEntry(m, Boolean(media))
   if (!text && !media) return
   const { screenMirror, dropBridgeSpam } = await import('@/lib/tg-guard')
   const chatToken = await botToken(config.botId)
@@ -335,9 +351,9 @@ export async function handleUpdate(update: TgUpdate) {
   }
   const link = await rows<{ user_id: string }>(sql`SELECT user_id FROM tg_links WHERE tg_id = ${m.from.id}`)
   // The guard bot gets the same update in parallel; skip anything it already removed from the group.
-  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, media_type, media_file_id)
+  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, media_type, media_file_id, buttons)
     SELECT ${config.chatId}, ${m.message_id}, ${m.from.id}, ${link[0]?.user_id ?? null}, ${displayName(m.from)},
-      ${text.slice(0, 1500)}, 'telegram', ${media?.type ?? null}, ${media?.fileId ?? null}
+      ${text.slice(0, 1500)}, 'telegram', ${media?.type ?? null}, ${media?.fileId ?? null}, ${buttons}
     WHERE NOT EXISTS (SELECT 1 FROM tg_site_removed WHERE chat_id = ${config.chatId} AND tg_message_id = ${m.message_id})
       AND NOT EXISTS (SELECT 1 FROM chat_mutes WHERE tg_id = ${m.from.id} AND until > now())
     ON CONFLICT DO NOTHING`)
@@ -423,7 +439,7 @@ export async function getFeed(): Promise<ChatFeed> {
   const [members, settings, r] = await Promise.all([
     memberCount(config),
     getSettings(['chat_pinned']),
-    rows(sql`SELECT id, author, user_id, text, origin, created_at, media_type FROM tg_chat_messages WHERE chat_id = ${config.chatId} ORDER BY id DESC LIMIT 50`),
+    rows(sql`SELECT id, author, user_id, text, origin, created_at, media_type, buttons FROM tg_chat_messages WHERE chat_id = ${config.chatId} ORDER BY id DESC LIMIT 50`),
   ])
   return {
     configured: true,
@@ -439,6 +455,7 @@ export async function getFeed(): Promise<ChatFeed> {
       origin: m.origin === 'site' ? 'site' : 'telegram',
       createdAt: new Date(String(m.created_at)).toISOString(),
       media: m.media_type ? { type: String(m.media_type) as ChatMediaType, url: `/api/chat/media/${Number(m.id)}` } : null,
+      buttons: parseButtons(m.buttons),
     })),
   }
 }
@@ -511,7 +528,7 @@ export async function memberMark(userId: string): Promise<TgMark | null> {
 
 /**
  * System announcement posted by the bot into the group and the on-site chat feed. A button given as
- * a site path ("/") opens the site; the feed on the site shows the words only.
+ * a site path ("/") opens the site; the site feed shows the same button under the words.
  */
 export async function announceToChat(notice: TgNotice, author = 'Jako') {
   const config = await getChatConfig()
@@ -525,7 +542,9 @@ export async function announceToChat(notice: TgNotice, author = 'Jako') {
     ...TG_HTML,
     ...noticeMarkup({ ...notice, button }),
   }).catch(() => null)
-  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin)
-    VALUES (${config.chatId}, ${sent?.message_id ?? null}, NULL, NULL, ${author}, ${noticePlain(notice)}, 'site')
+  const href = safeHref(button?.url)
+  const buttons = button && href ? JSON.stringify([{ text: button.text, url: href }]) : null
+  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, buttons)
+    VALUES (${config.chatId}, ${sent?.message_id ?? null}, NULL, NULL, ${author}, ${noticePlain(notice)}, 'site', ${buttons})
     ON CONFLICT DO NOTHING`)
 }
