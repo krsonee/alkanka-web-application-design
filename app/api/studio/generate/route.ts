@@ -84,7 +84,10 @@ async function produce(request: NextRequest) {
       return NextResponse.json({ job: { ...job, brandName: brand?.name ?? '' } })
     }
 
-    const mascot = body.useMascot === true && brand?.mascot ? await readFile(brand.mascot) : null
+    // A brief that names the mascot gets the brand's own picture of it unless the box was switched off;
+    // without it the model makes one up.
+    const askedForMascot = body.useMascot !== false && /maskot|mascot/i.test(prompt)
+    const mascot = (body.useMascot === true || askedForMascot) && brand?.mascot ? await readFile(brand.mascot) : null
     const assetIds = (Array.isArray(body.assetIds) ? body.assetIds : [])
       .map((v) => Number.parseInt(String(v), 10))
       .filter(Number.isFinite)

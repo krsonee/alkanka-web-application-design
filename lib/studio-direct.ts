@@ -79,7 +79,13 @@ function system(asked: Asked) {
     WHO,
     asked.revision ? 'The note is an instruction to change one thing in an existing picture.' : `The note is a brief for a new ${banner ? `advertising banner (${asked.format}, theme: ${asked.category})` : 'Telegram sticker: one character or object cut out, with no background scene'}.`,
     ...(asked.revision ? REVISION_SCENE : NEW_SCENE),
-    asked.mascot ? 'The brand mascot is supplied to the image model as a reference picture. Call it "the brand mascot from the reference image" and do not describe its looks.' : '',
+    !banner && !asked.revision
+      ? 'For a sticker the scene has NO setting, place, sky, stadium, room or background at all, and no camera angle: describe only the cut-out subject. Keep it to one main subject and at most four small extras (stars, coins, snowflakes), each touching or overlapping the subject so that everything forms one single connected shape. Never describe extras scattered around it.'
+      : '',
+    asked.mascot
+      ? 'The brand mascot is supplied to the image model as a reference picture. Call it "the brand mascot from the reference image" and do not describe its looks.'
+      : // With no mascot picture the image model invents one, and it kept drawing the same generic blond man in a suit.
+        'No mascot picture is supplied. If the note mentions a brand mascot, do not invent a person to stand in for it: make the main subject a bold object or symbol that fits the theme (for example a gift box, a coin, a trophy, a ball), and never a man in a suit.',
     SPELLING,
     banner && !asked.revision
       ? '"picture": the note again, in its own words and its own language, with every part that asks for writing on the picture cut out (both the words to be written and the request to write them). Cut only; do not correct, translate, reorder or add anything.'
