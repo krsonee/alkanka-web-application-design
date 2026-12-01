@@ -4,6 +4,7 @@ import { botToken, callBot, ensureTables, fetchChannel, normalizeChannel, scrape
 import { displayName, getChatConfig, getLink, memberMark, messageText, type TgMessage } from '@/lib/telegram-chat'
 import { TG_HTML, tgMemberMessage } from '@/lib/tg-format'
 import { askStanding } from '@/lib/tg-standing'
+import { safeHref } from '@/lib/chat-links-shared'
 import {
   BROADCAST_CHANNELS,
   type BroadcastSlug,
@@ -97,6 +98,18 @@ export const getTelegramAddresses = cache(async (fallback: string) => {
   return { usernames, main, custom: Boolean(override) }
 })
 
+/** Hidden links in a channel post become `[label](url)` so the site can show them clickable. */
+function keepPostLinks(html: string) {
+  return html.replace(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (whole, rawHref: string, label: string) => {
+    if (rawHref.startsWith('?q=')) return whole
+    const href = safeHref(rawHref.replace(/&amp;/g, '&').replace(/^\/\//, 'https://'))
+    const plain = label.replace(/<[^>]+>/g, '').replace(/[[\]]/g, '').trim()
+    if (!href || !plain) return whole
+    if (/^(https?:\/\/|www\.)\S+$/i.test(plain) || /^@\w+$/.test(plain)) return plain
+    return `[${plain}](${href})`
+  })
+}
+
 function cachedPosts(username: string) {
   const hit = postCache.get(username)
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.posts
@@ -104,7 +117,11 @@ function cachedPosts(username: string) {
     scraped
       .map((p) => ({
         id: p.id,
-        text: scrapedHtmlToCleanText(p.html),
+        text: scrapedHtmlToCleanText(keepPostLinks(p.html)),
+        buttons: (p.buttons ?? []).flatMap((b) => {
+          const url = safeHref(b.url)
+          return url && b.text ? [{ text: b.text, url }] : []
+        }),
         photo: p.photos[0] ?? null,
         url: `https://t.me/${username}/${p.id}`,
         createdAt: p.date ? new Date(p.date).toISOString() : null,
@@ -198,16 +215,7 @@ export async function getChannelFeed(slug: BroadcastSlug, userId: string | null,
     console.error('[channel-feed]', slug, error)
     return [] as ScrapedPost[]
   })
-  const { threads, byPost } = await commentsFor(config.channelId, scraped.map((p) => p.id))
-  return {
-    ...shared,
-    locked: false,
-    posts: scraped.map((p) => ({
-      ...p,
-      commentable: Boolean(config.discussionId) && threads.has(p.id),
-      comments: byPost.get(p.id) ?? [],
-    })),
-  }
+  return { ...shared, locked: false, posts: scraped }
 }
 
 // --- Webhook: comments arrive in the channel's linked discussion group -------

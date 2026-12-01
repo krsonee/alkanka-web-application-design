@@ -32,8 +32,7 @@ export type ChannelPost = {
   photo: string | null
   url: string
   createdAt: string | null
-  commentable: boolean
-  comments: ChannelComment[]
+  buttons: { text: string; url: string }[]
 }
 
 export type ChannelFeed = {
