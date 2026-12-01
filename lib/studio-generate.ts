@@ -141,6 +141,14 @@ function bannerPrompt(input: Input) {
 
 const WHOLE_STICKER_RULE =
   'COMPLETE AND UNCROPPED: everything that is drawn (the whole character, every object and all of the text) is fully visible, centred, and fills about 80% of the image as one compact group. Leave an empty green margin on all four sides. Nothing may touch or be cut off by the edge of the image, and no part floats far away from the rest.'
+/** What makes a picture read as a sticker rather than a cropped illustration. */
+const STICKER_CRAFT_RULE = [
+  'STICKER CRAFT: one single connected shape that reads instantly at 100 px. One main subject, large and centred, with a clear readable silhouette.',
+  'At most four small extras (stars, coins, snowflakes, sparkles), and each one must touch or overlap the main subject. Nothing floats on its own around it.',
+  'NO SCENE: no sky, stadium, room, floor, landscape, frame, card, rectangle or any other background behind the subject. Only the subject itself.',
+  'Clean confident shapes, bold readable forms, strong lighting with crisp highlights, saturated colours, no muddy or photographic texture.',
+].join(' ')
+
 const GREEN_RULE =
   'The background MUST be a perfectly flat solid pure green (#00FF00) with no shadows, gradients or other objects. Do not use green inside the sticker itself.'
 
@@ -177,8 +185,10 @@ function stickerPrompt(input: Input) {
       ? worded(captionRule(caption))
       : 'Any text asked for above must be in Turkish, spelled exactly, complete, in a chunky readable font. Otherwise draw no text.',
     WHOLE_STICKER_RULE,
+    worded(STICKER_CRAFT_RULE),
     outline ? 'Do NOT draw any outline, border or stroke around the sticker; a clean outline is added afterwards.' : '',
-    stylePrompt(style ?? 'auto') || 'Vibrant, glossy, cartoon/3D mascot style.',
+    stylePrompt(style ?? 'auto') || 'Polished premium cartoon illustration with bold shapes and glossy highlights, like a top-tier Telegram sticker pack.',
+    mascot ? '' : 'No mascot picture is supplied: do not invent a brand mascot or a generic person in a suit.',
     'Expressive, high contrast, readable at a small size.',
     brand?.colors.length ? `Accent colors: ${brand.colors.join(', ')}.` : '',
     palette ? `Colors asked for by the client: ${palette}.` : '',
@@ -256,12 +266,27 @@ async function keySticker(image: Buffer) {
     }
   }
   const cut = cutAtEdge(data, info.width, info.height)
+  let clear = 0
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 20) clear++
+  // A picture with its own scene behind the subject has almost no green to take away.
+  const backed = clear / (info.width * info.height) < MIN_CLEAR_SHARE
   const art = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
     .trim({ threshold: 1 })
     .png()
     .toBuffer()
-  return { art, cut }
+  return { art, cut, backed }
 }
+
+/** Below this share of see-through pixels the model drew a background instead of the green screen. */
+const MIN_CLEAR_SHARE = 0.15
+
+const NO_BACKGROUND_PROMPT = [
+  'This image has a full background scene behind the subject, so it cannot be cut out as a sticker.',
+  'Draw the SAME main subject again (same character, pose, expression, colours, art style and text) with the whole background removed.',
+  WHOLE_STICKER_RULE,
+  STICKER_CRAFT_RULE,
+  GREEN_RULE,
+].join('\n')
 
 async function draw(text: string, images: Buffer[], aspectRatio: string, size: ImageSize, engine?: ImageSettings | null) {
   if (engine) return drawWithEngine(engine, text, images, aspectRatio)
@@ -300,10 +325,10 @@ export async function runGeneration(input: Input) {
   }
   let keyed = await keySticker(raw)
   let calls = 1
-  if (keyed.cut && input.redraw && (await input.redraw.allow())) {
+  if ((keyed.cut || keyed.backed) && input.redraw && (await input.redraw.allow())) {
     // A second call that fails leaves the first sticker, cut edge and all; it is still worth having.
-    const again = await draw(REDRAW_PROMPT, [raw], aspectRatio, input.size, input.engine).catch((error) => {
-      console.error('[studio] kesik sticker yeniden çizilemedi', error)
+    const again = await draw(keyed.backed ? NO_BACKGROUND_PROMPT : REDRAW_PROMPT, [raw], aspectRatio, input.size, input.engine).catch((error) => {
+      console.error('[studio] sticker yeniden çizilemedi', error)
       return null
     })
     if (again) {
@@ -312,6 +337,8 @@ export async function runGeneration(input: Input) {
       keyed = await keySticker(again)
     }
   }
+  // A rectangle of scenery is not a sticker; saving it would only hand the team an unusable file.
+  if (keyed.backed) throw new Error('Model arka planlı bir resim çizdi, sticker olarak kesilemedi. İsteği sadece karakter ya da nesne olacak şekilde yazıp tekrar dene.')
   const master = await stickerMaster(keyed.art, Boolean(input.outline))
   return { data: await fitStaticSticker(master), contentType: 'image/webp', ext: 'webp', clean: master, calls }
 }
