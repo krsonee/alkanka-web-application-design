@@ -22,6 +22,13 @@ export function shapeOf(width: number, height: number): BannerShape {
 /** A coin falls from `y0` to `y1`; one that starts or ends inside the frame fades there instead of crossing the copy. */
 type Coin = { x: number; r: number; y0: number; y1: number; delay: number; fall: number; phase: number; speed: number; tilt: number }
 type Star = { x: number; y: number; size: number; phase: number }
+/** A paper piece tumbles from above the frame to below it. */
+type Paper = { x: number; size: number; delay: number; fall: number; sway: number; phase: number; spin: number; flip: number; color: string }
+/** A firework rises to (`x`, `y`) and opens at `at` seconds into its segment. */
+type Shell = { x: number; y: number; reach: number; at: number; rays: number; turn: number; color: string }
+/** Snow loops a whole number of times per film, so the file restarts without a jump. */
+type Flake = { x: number; y: number; r: number; laps: number; sway: number; phase: number; opacity: number }
+type Bulb = { x: number; y: number; r: number; color: string; phase: number }
 type Segment = {
   intro: boolean
   start: number
@@ -32,6 +39,8 @@ type Segment = {
   text: TextBlock | null
   coins: Coin[]
   stars: Star[]
+  papers: Paper[]
+  shells: Shell[]
 }
 type Blob = { x: number; y: number; r: number; u: number }
 type Shard = { x: number; y: number; vx: number; vy: number; size: number; at: number; spin: number; light: boolean }
@@ -49,6 +58,8 @@ export type Reel = {
   origin: number
   bursts: Burst[]
   coin: { d: string; k: number; dx: number; dy: number } | null
+  flakes: Flake[]
+  lights: { wire: string; width: number; bulbs: Bulb[] } | null
 }
 
 const CUT_SECONDS = { burst: 0.95, sweep: 0.6, slide: 0.62, fade: 0.5 } as const
@@ -243,7 +254,7 @@ export function prepareReel(spec: MotionSpec, kit: MotionKit): Reel {
     const placed = placeLogo(base, area, 'center')
     if (placed) {
       const dur = Math.max(1.25, beat * 0.6) + tail
-      segments.push({ intro: true, start, dur, logo: placed.logo, mark: placed.mark, figure: null, text: null, coins: [], stars: [] })
+      segments.push({ intro: true, start, dur, logo: placed.logo, mark: placed.mark, figure: null, text: null, coins: [], stars: [], papers: [], shells: [] })
       start += dur
     }
   }
@@ -291,8 +302,82 @@ export function prepareReel(spec: MotionSpec, kit: MotionKit): Reel {
         })
       }
     }
-    segments.push({ intro: false, start, dur, logo: layout.logo, mark: layout.mark, figure: layout.figure, text: block, coins, stars })
+    const papers: Paper[] = []
+    if (scene.effect && look.effect === 'confetti') {
+      const unit = shape === 'strip' ? H : Math.min(W, H)
+      const count = shape === 'strip' ? Math.max(10, Math.min(26, Math.round((W / H) * 1.6))) : 26
+      const palette = festivePalette(spec.colors)
+      for (let i = 0; i < count; i++) {
+        papers.push({
+          x: rand() * W,
+          size: unit * (shape === 'strip' ? 0.09 : 0.03) * (0.75 + rand() * 0.6),
+          delay: cut * 0.25 + rand() * dur * 0.45,
+          fall: (shape === 'strip' ? 0.9 : 1.6) + rand() * 0.9,
+          sway: unit * (0.02 + rand() * 0.04),
+          phase: rand(),
+          spin: (rand() - 0.5) * 540,
+          flip: 1.2 + rand() * 1.6,
+          color: palette[i % palette.length],
+        })
+      }
+    }
+    const shells: Shell[] = []
+    if (scene.effect && look.effect === 'fireworks') {
+      const unit = shape === 'strip' ? H : Math.min(W, H)
+      const reach = unit * (shape === 'strip' ? 0.34 : 0.17)
+      const palette = festivePalette(spec.colors)
+      const wanted = shape === 'strip' ? 4 : 3
+      const keepOut = block ? { x: block.left - reach * 0.6, y: block.top - reach * 0.6, w: block.width + reach * 1.2, h: block.height + reach * 1.2 } : null
+      for (let tries = 0; tries < 60 && shells.length < wanted; tries++) {
+        const x = reach + rand() * (W - reach * 2)
+        const y = reach + rand() * (H - reach * 2)
+        if (keepOut && x > keepOut.x && x < keepOut.x + keepOut.w && y > keepOut.y && y < keepOut.y + keepOut.h) continue
+        if (shells.some((s) => Math.hypot(s.x - x, s.y - y) < reach * 1.6)) continue
+        shells.push({ x, y, reach: reach * (0.8 + rand() * 0.4), at: cut * 0.35 + shells.length * Math.min(0.55, dur * 0.22) + rand() * 0.12, rays: 12 + Math.floor(rand() * 5), turn: rand() * TAU, color: palette[shells.length % palette.length] })
+      }
+    }
+    segments.push({ intro: false, start, dur, logo: layout.logo, mark: layout.mark, figure: layout.figure, text: block, coins, stars, papers, shells })
     start += dur
+  }
+
+  const flakes: Flake[] = []
+  if (look.effect === 'snow' && start > 0) {
+    const unit = shape === 'strip' ? H : Math.min(W, H)
+    const count = Math.max(24, Math.min(90, Math.round(Math.sqrt(W * H) / 7)))
+    for (let i = 0; i < count; i++) {
+      const near = rand() < 0.25
+      const r = unit * (shape === 'strip' ? 0.025 : 0.007) * (near ? 1.8 + rand() * 0.8 : 0.7 + rand() * 0.8)
+      const travel = H + r * 4
+      const speed = (near ? 0.42 : 0.24) * (shape === 'strip' ? 1.6 : 1) * H * (0.8 + rand() * 0.4)
+      flakes.push({ x: rand() * W, y: rand(), r, laps: Math.max(1, Math.round((speed * start) / travel)), sway: unit * (0.01 + rand() * 0.025), phase: rand(), opacity: near ? 0.92 : 0.5 + rand() * 0.35 })
+    }
+  }
+
+  let lights: Reel['lights'] = null
+  if (look.effect === 'lights') {
+    const unit = shape === 'strip' ? H : Math.min(W, H)
+    const top = unit * (shape === 'strip' ? 0.05 : 0.025)
+    const sag = unit * (shape === 'strip' ? 0.09 : 0.06)
+    const swags = Math.max(1, Math.round(W / (unit * (shape === 'strip' ? 3.2 : 1.1))))
+    const span = W / swags
+    const wireY = (x: number) => {
+      const u = (((x % span) + span) % span) / span
+      return top + sag * 4 * u * (1 - u)
+    }
+    const r = unit * (shape === 'strip' ? 0.055 : 0.02)
+    const count = Math.max(6, Math.round(W / (r * 7)))
+    const palette = festivePalette(spec.colors)
+    const bulbs: Bulb[] = []
+    for (let i = 0; i < count; i++) {
+      const x = ((i + 0.5) / count) * W
+      bulbs.push({ x, y: wireY(x) + r * 1.15, r, color: palette[i % palette.length], phase: (i % 3) / 3 })
+    }
+    const steps = swags * 16
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const x = (i / steps) * W
+      return `${n(x)} ${n(wireY(x))}`
+    })
+    lights = { wire: `M${points.join(' L')}`, width: Math.max(1, r * 0.18), bulbs }
   }
 
   let coin: Reel['coin'] = null
@@ -312,7 +397,97 @@ export function prepareReel(spec: MotionSpec, kit: MotionKit): Reel {
     origin: look.transition === 'burst' ? cut * 0.5 : 0,
     bursts: look.transition === 'burst' ? [0, 1, 2].map((i) => makeBurst(W, H, shape, spec.seed * 7 + i * 131 + 5)) : [],
     coin,
+    flakes,
+    lights,
   }
+}
+
+/** Festive colours drawn from the banner's own: the accent, the copy colour, a warm red and a pine green tinted by the accent. */
+function festivePalette(colors: MotionSpec['colors']) {
+  return [colors.accent, mix('#e8344a', colors.accent, 0.15), colors.text, mix('#2fbf6a', colors.accent, 0.15)]
+}
+
+function drawPapers(segment: Segment, tau: number, H: number) {
+  const out: string[] = []
+  for (const paper of segment.papers) {
+    const local = tau - paper.delay
+    if (local < 0 || local > paper.fall) continue
+    const part = local / paper.fall
+    const y = -paper.size * 2 + (H + paper.size * 4) * part
+    const x = paper.x + Math.sin((local * 1.3 + paper.phase) * TAU) * paper.sway
+    const squash = Math.max(0.12, Math.abs(Math.cos((local * paper.flip + paper.phase) * TAU)))
+    const fade = Math.min(1, (1 - part) / 0.15)
+    out.push(
+      `<rect x="${n(-paper.size / 2)}" y="${n(-paper.size * 0.22)}" width="${n(paper.size)}" height="${n(paper.size * 0.44)}" rx="${n(paper.size * 0.06)}" fill="${paper.color}" transform="translate(${n(x)} ${n(y)}) rotate(${n(paper.spin * local + paper.phase * 360)}) scale(1 ${fine(squash)})"${fade < 0.995 ? ` opacity="${n(fade)}"` : ''}/>`,
+    )
+  }
+  return out.join('')
+}
+
+const RISE_SECONDS = 0.38
+const OPEN_SECONDS = 1.15
+
+function drawShells(segment: Segment, tau: number) {
+  const out: string[] = []
+  for (const shell of segment.shells) {
+    const local = tau - shell.at + RISE_SECONDS
+    if (local < 0 || local > RISE_SECONDS + OPEN_SECONDS) continue
+    if (local < RISE_SECONDS) {
+      const g = outCubic(local / RISE_SECONDS)
+      const y = shell.y + shell.reach * 1.6 * (1 - g)
+      out.push(`<line x1="${n(shell.x)}" y1="${n(y + shell.reach * 0.35)}" x2="${n(shell.x)}" y2="${n(y)}" stroke="#ffffff" stroke-opacity="0.55" stroke-width="${n(shell.reach * 0.03)}" stroke-linecap="round"/><circle cx="${n(shell.x)}" cy="${n(y)}" r="${n(shell.reach * 0.035)}" fill="#ffffff"/>`)
+      continue
+    }
+    const p = (local - RISE_SECONDS) / OPEN_SECONDS
+    const spread = shell.reach * outCubic(p)
+    const droop = shell.reach * 0.3 * p * p
+    const fade = 1 - p ** 1.6
+    const dot = shell.reach * 0.05 * (1 - p * 0.5)
+    const parts: string[] = []
+    if (p < 0.18) parts.push(`<circle cx="${n(shell.x)}" cy="${n(shell.y)}" r="${n(shell.reach * 0.5 * (p / 0.18))}" fill="#ffffff" opacity="${n(0.35 * (1 - p / 0.18))}"/>`)
+    for (let i = 0; i < shell.rays; i++) {
+      const angle = shell.turn + (i / shell.rays) * TAU
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      const x = shell.x + cos * spread
+      const y = shell.y + sin * spread + droop
+      const tail = 0.55 + 0.25 * p
+      const tx = shell.x + cos * spread * tail
+      const ty = shell.y + sin * spread * tail + droop * tail
+      parts.push(`<line x1="${n(tx)}" y1="${n(ty)}" x2="${n(x)}" y2="${n(y)}" stroke="${shell.color}" stroke-width="${n(dot * 0.9)}" stroke-linecap="round"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(dot)}" fill="${i % 2 ? '#ffffff' : shell.color}"/>`)
+    }
+    out.push(`<g opacity="${n(fade)}">${parts.join('')}</g>`)
+  }
+  return out.join('')
+}
+
+/** `t` is the time within the film; every flake completes a whole number of laps across it. */
+function drawSnow(reel: Reel, t: number) {
+  const H = reel.spec.height
+  const out: string[] = []
+  for (const flake of reel.flakes) {
+    const travel = H + flake.r * 4
+    const y = (((flake.y + (t / reel.duration) * flake.laps) % 1) * travel) - flake.r * 2
+    const x = flake.x + Math.sin(((t / reel.duration) * Math.max(1, Math.round(flake.laps * 1.5)) + flake.phase) * TAU) * flake.sway
+    out.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(flake.r)}" fill="#ffffff" opacity="${n(flake.opacity)}"/>`)
+  }
+  return out.join('')
+}
+
+function drawLights(reel: Reel, t: number) {
+  const lights = reel.lights
+  if (!lights) return ''
+  // Three groups take turns; the number of turns per film is whole so the loop stays seamless.
+  const turns = Math.max(1, Math.round(reel.duration / 1.2))
+  const out: string[] = [`<path d="${lights.wire}" fill="none" stroke="#1d1a14" stroke-opacity="0.85" stroke-width="${n(lights.width)}"/>`]
+  for (const bulb of lights.bulbs) {
+    const glow = 0.5 + 0.5 * Math.cos(((t / reel.duration) * turns + bulb.phase) * TAU)
+    const { x, y, r } = bulb
+    out.push(
+      `<circle cx="${n(x)}" cy="${n(y + r * 0.2)}" r="${n(r * 2.6)}" fill="${bulb.color}" opacity="${n(0.08 + glow * 0.22)}"/><rect x="${n(x - r * 0.42)}" y="${n(y - r * 1.25)}" width="${n(r * 0.84)}" height="${n(r * 0.6)}" rx="${n(r * 0.15)}" fill="#3a352c"/><ellipse cx="${n(x)}" cy="${n(y + r * 0.2)}" rx="${n(r * 0.78)}" ry="${n(r)}" fill="${glow > 0.35 ? bulb.color : mix(bulb.color, '#000000', 0.45)}"/><ellipse cx="${n(x - r * 0.25)}" cy="${n(y - r * 0.15)}" rx="${n(r * 0.2)}" ry="${n(r * 0.32)}" fill="#ffffff" opacity="${n(0.25 + glow * 0.5)}"/>`,
+    )
+  }
+  return out.join('')
 }
 
 function about(cx: number, cy: number, scale: number) {
@@ -426,6 +601,8 @@ function drawSegment(reel: Reel, segment: Segment, tau: number, state: SegmentSt
   const leave = inCubic(state.exit)
 
   if (segment.coins.length) out.push(drawCoins(reel, segment, tau))
+  if (segment.shells.length) out.push(drawShells(segment, tau))
+  if (segment.papers.length) out.push(drawPapers(segment, tau, H))
 
   if (segment.logo) {
     const box = segment.logo
@@ -543,6 +720,7 @@ export function drawFrame(reel: Reel, time: number, key = 'mb'): string {
   const tau = t - segment.start
   const left = segment.dur - tau
   const parts: string[] = []
+  if (reel.flakes.length) parts.push(drawSnow(reel, t))
 
   if (spec.look.transition === 'burst') {
     parts.push(drawSegment(reel, segment, tau, { enterAt: cut * 0.3, exit: 0, keepLogoIn: false, keepLogoOut: false, key }))
@@ -566,6 +744,7 @@ export function drawFrame(reel: Reel, time: number, key = 'mb'): string {
       }
     }
   }
+  if (reel.lights) parts.push(drawLights(reel, t))
   return `${open}${parts.join('')}</svg>`
 }
 

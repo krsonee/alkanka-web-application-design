@@ -29,9 +29,16 @@ export type TextureId = (typeof TEXTURES)[number]['id']
 export const EFFECTS = [
   { id: 'coins', label: 'Yağan coin' },
   { id: 'sparks', label: 'Parıltı' },
+  { id: 'snow', label: 'Kar yağışı', hint: 'Bütün banner boyunca kar yağar, logo açılışında da' },
+  { id: 'confetti', label: 'Konfeti', hint: 'Mesaj gelince renkli kâğıtlar dönerek düşer' },
+  { id: 'fireworks', label: 'Havai fişek', hint: 'Yazının çevresinde havai fişekler patlar' },
+  { id: 'lights', label: 'Yılbaşı ışıkları', hint: 'Üst kenarda yanıp sönen ampul dizisi, bütün banner boyunca' },
   { id: 'none', label: 'Yok' },
 ] as const
 export type EffectId = (typeof EFFECTS)[number]['id']
+
+/** Effects that belong to the whole film rather than to one message: they also run over the logo opening. */
+export const AMBIENT_EFFECTS: readonly EffectId[] = ['snow', 'lights']
 
 /** `beat` is how long one message stays, in seconds. */
 export const PACES = [
@@ -62,6 +69,38 @@ export const DEFAULT_LOOK: MotionLook = { transition: 'burst', reveal: 'letters'
 /** `deep` and `mid` shade the backdrop, `text` is the copy, `accent` the highlighted words and the burst. */
 export type MotionColors = { deep: string; mid: string; text: string; accent: string }
 export const DEFAULT_COLORS: MotionColors = { deep: '#0a1836', mid: '#17418f', text: '#ffffff', accent: '#ffd23c' }
+
+/** Ready seasonal looks: one click sets the effect, the movement and the colours together. */
+export const SEASON_THEMES: readonly { id: string; label: string; hint: string; look: Partial<MotionLook>; colors: MotionColors }[] = [
+  {
+    id: 'karli-gece',
+    label: 'Karlı gece',
+    hint: 'Gece mavisi zemin, buz beyazı yazı, sakin kar',
+    look: { effect: 'snow', transition: 'fade', reveal: 'rise', texture: 'grain', pace: 'calm' },
+    colors: { deep: '#071a33', mid: '#1d4f86', text: '#ffffff', accent: '#bfe6ff' },
+  },
+  {
+    id: 'yilbasi-kirmizisi',
+    label: 'Yılbaşı kırmızısı',
+    hint: 'Kırmızı zemin, altın vurgu, üstte ampul dizisi',
+    look: { effect: 'lights', transition: 'sweep', reveal: 'words', texture: 'brush', pace: 'steady' },
+    colors: { deep: '#4a0710', mid: '#b3121f', text: '#ffffff', accent: '#ffd23c' },
+  },
+  {
+    id: 'cam-yesili',
+    label: 'Çam yeşili',
+    hint: 'Koyu yeşil zemin, altın vurgu, konfeti',
+    look: { effect: 'confetti', transition: 'burst', reveal: 'letters', texture: 'brush', pace: 'steady' },
+    colors: { deep: '#062615', mid: '#126b3a', text: '#ffffff', accent: '#ffcf4a' },
+  },
+  {
+    id: 'altin-gece',
+    label: 'Yeni yıl gecesi',
+    hint: 'Gece siyahı zemin, altın yazı, havai fişek',
+    look: { effect: 'fireworks', transition: 'burst', reveal: 'words', texture: 'smooth', pace: 'steady' },
+    colors: { deep: '#05060d', mid: '#1c2140', text: '#ffffff', accent: '#ffc94a' },
+  },
+]
 
 export type MotionScene = { text: string; logo: boolean; figure: boolean; effect: boolean }
 
