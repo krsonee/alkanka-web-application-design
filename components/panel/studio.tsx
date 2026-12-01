@@ -671,7 +671,15 @@ function Creator({
             </label>
             <TextFields value={texts} onChange={setTexts} />
           </>
-        ) : null}
+        ) : (
+          <>
+            <ImageEnginePicker value={imageEngine} onChange={setImageEngine} />
+            <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
+              Model seçmezsen sticker varsayılan modelle çizilir. Daha temiz çizgi ve ayrıntı için GPT Image 2, Gemini 3 Pro Image ya da Recraft V4.1 Pro seç.
+            </p>
+            <ProviderKeys />
+          </>
+        )}
 
         <BriefFields flow={flow} brief={brief} onBrief={setBrief} motion={motion} onMotion={setMotion} onRecipe={applyRecipe} />
         {autoFound.length && !picked.length ? (
