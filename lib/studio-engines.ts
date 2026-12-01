@@ -119,7 +119,7 @@ export const IMAGE_ENGINES: ImageEngine[] = [
     id: 'openai/gpt-image-2',
     label: 'GPT Image 2',
     provider: 'openai',
-    bestFor: 'Talimatı en harfiyen izleyen model; yoğun yazılı afiş, düzen, saydam zeminli sticker',
+    bestFor: 'Talimatı en harfiyen izleyen model; yoğun yazılı afiş, düzen, sticker',
     call: 'image',
     aspects: ['1:1', '3:2', '2:3'],
     sizes: [
@@ -133,7 +133,7 @@ export const IMAGE_ENGINES: ImageEngine[] = [
     ],
     maxRefs: 16,
     seed: false,
-    transparent: true,
+    // gpt-image-2 rejects background: 'transparent' (400); stickers are cut from the green by our own pass.
     cost: (_size, quality) => (quality === 'low' ? 0.02 : quality === 'medium' ? 0.07 : 0.21),
   },
   {
