@@ -15,6 +15,7 @@ import { enterTournament, exitTournament } from '@/app/actions/arena'
 import { formatAC, usePoints } from '../points-context'
 import { Countdown, spanText, useSecondsLeft } from './tournament-countdown'
 import { TournamentDetails, type TournamentView } from './tournament-details'
+import { TournamentShare, tournamentPath } from './tournament-share'
 import { formatDayTR, formatLine, formatPitch, formatShortTR, runningLine } from './tournament-text'
 
 export { formatTR } from './tournament-text'
@@ -143,6 +144,19 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
     </button>
   )
 
+  // On the tournament's own page the title is already where the link would go.
+  const titleText = (className: string) =>
+    defaultOpen ? (
+      <h3 className={className}>{t.title}</h3>
+    ) : (
+      <h3 className={className}>
+        <Link href={tournamentPath(t.id)} className="underline-offset-4 hover:text-primary hover:underline">
+          {t.title}
+        </Link>
+      </h3>
+    )
+  const shareButton = <TournamentShare id={t.id} title={t.title} />
+
   const below = (
     <>
       {error && !open && (
@@ -167,7 +181,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
                 {meta.title} · {formatLine(t)}
               </p>
               {t.sponsor && <SponsorMark sponsor={t.sponsor} />}
-              <h3 className="truncate font-display text-base font-bold uppercase leading-tight text-foreground @2xl:text-lg">{t.title}</h3>
+              {titleText('truncate font-display text-base font-bold uppercase leading-tight text-foreground @2xl:text-lg')}
               {t.status === 'iptal' ? (
                 <p className="truncate text-sm text-muted-foreground">İptal edildi</p>
               ) : t.winner ? (
@@ -194,7 +208,10 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
               <dd className="font-display text-sm font-bold text-foreground">{formatDayTR(t.finishedAt ?? t.endsAt ?? t.startsAt)}</dd>
             </div>
           </dl>
-          {toggle}
+          <div className="flex w-full gap-2 @2xl:w-auto">
+            {shareButton}
+            {toggle}
+          </div>
         </div>
         {below}
       </article>
@@ -214,7 +231,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
               {meta.title} · {formatLine(t)}
             </p>
-            <h3 className="font-display text-xl font-bold uppercase leading-tight text-foreground text-balance @2xl:text-2xl">{t.title}</h3>
+            {titleText('font-display text-xl font-bold uppercase leading-tight text-foreground text-balance @2xl:text-2xl')}
             <p className={cn('text-sm leading-relaxed text-pretty', t.status === 'basladi' ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{lead}</p>
           </div>
 
@@ -269,6 +286,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
                 {meta.title} oyna, puan topla
               </Link>
             )}
+            {shareButton}
             {toggle}
           </div>
         </div>
