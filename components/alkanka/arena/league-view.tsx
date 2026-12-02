@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useRoundAddress } from './use-round-address'
 import { Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Bracket, Match } from '@/lib/bracket'
@@ -36,7 +37,7 @@ export function LeagueView({
   const standings = leagueStandings(bracket, order)
   const champion = leagueChampion(bracket, order)
   const firstOpen = bracket.rounds.findIndex((r) => r.some((m) => !m.winner && !m.void))
-  const [round, setRound] = useState(firstOpen < 0 ? bracket.rounds.length - 1 : firstOpen)
+  const [round, setRound] = useRoundAddress(bracket.rounds.length, firstOpen < 0 ? Math.max(0, bracket.rounds.length - 1) : firstOpen)
   const matches = bracket.rounds[round] ?? []
   const paced = schedule && PACE_MS[schedule.pace] ? schedule : null
   const opensAt = (index: number) => (paced ? roundOpensAt(paced.startsAt, index, paced.pace) : null)

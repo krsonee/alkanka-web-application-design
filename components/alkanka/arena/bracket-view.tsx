@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useRoundAddress } from './use-round-address'
 import { Crown, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDecided, isRealMatch, passedOn, roundLabel, type Bracket, type Match } from '@/lib/bracket'
@@ -167,10 +168,10 @@ function ChampionCard({ champion, compact, closed }: { champion: string | null; 
   )
 }
 
-function MobileBracket({ bracket, champion, ...shared }: { bracket: Bracket; champion: string | null } & Shared) {
+type RoundChoice = { active: number; setActive: (next: number) => void }
+
+function MobileBracket({ bracket, champion, active, setActive, ...shared }: { bracket: Bracket; champion: string | null } & RoundChoice & Shared) {
   const total = bracket.rounds.length
-  const firstOpen = bracket.rounds.findIndex((r) => r.some((m) => !m.winner))
-  const [active, setActive] = useState(firstOpen === -1 ? total - 1 : firstOpen)
   const round = bracket.rounds[active] ?? []
 
   return (
@@ -220,23 +221,50 @@ function MobileBracket({ bracket, champion, ...shared }: { bracket: Bracket; cha
   )
 }
 
-function DesktopBracket({ bracket, champion, ...shared }: { bracket: Bracket; champion: string | null } & Shared) {
+function DesktopBracket({ bracket, champion, active, setActive, linked, ...shared }: { bracket: Bracket; champion: string | null; linked: boolean } & RoundChoice & Shared) {
   const total = bracket.rounds.length
+  const columns = useRef<(HTMLLIElement | null)[]>([])
+
+  useEffect(() => {
+    if (!linked) return
+    const column = columns.current[active]
+    const strip = column?.closest<HTMLElement>('[data-bracket-strip]')
+    if (!column || !strip || strip.offsetParent === null) return
+    strip.scrollTo({ left: Math.max(0, column.offsetLeft - strip.offsetLeft - 8), behavior: 'smooth' })
+  }, [active, linked])
+
   return (
-    <div className="-mx-1 hidden overflow-x-auto px-1 pb-3 md:block">
+    <div data-bracket-strip className="-mx-1 hidden overflow-x-auto px-1 pb-3 md:block">
       <ol className="flex min-w-max items-stretch gap-8">
         {bracket.rounds.map((round, ri) => {
           const last = ri === total - 1
           const done = round.filter((m) => m.winner).length
           const open = roundIsOpen(bracket, ri)
+          const marked = linked && ri === active
           return (
-            <li key={ri} className="flex w-60 flex-col gap-4">
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2">
-                <span className={cn('text-xs font-bold uppercase tracking-[0.18em]', last ? 'text-primary' : 'text-foreground')}>{roundLabel(ri, total)}</span>
+            <li
+              key={ri}
+              id={`tur-${ri + 1}`}
+              ref={(el) => {
+                columns.current[ri] = el
+              }}
+              className="flex w-60 scroll-mt-24 flex-col gap-4"
+            >
+              <button
+                type="button"
+                onClick={() => setActive(ri)}
+                aria-current={marked ? 'true' : undefined}
+                title="Bu turun linki adres çubuğuna yazılır"
+                className={cn(
+                  'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors',
+                  marked ? 'border-primary bg-primary/10' : 'border-border bg-background/60 hover:bg-secondary',
+                )}
+              >
+                <span className={cn('text-xs font-bold uppercase tracking-[0.18em]', last || marked ? 'text-primary' : 'text-foreground')}>{roundLabel(ri, total)}</span>
                 <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
                   {done}/{round.length} {shared.seats > 2 ? 'masa' : 'maç'}
                 </span>
-              </div>
+              </button>
               <ol className="flex flex-1 flex-col justify-around gap-4">
                 {round.map((m, mi) => (
                   <li key={mi} className="relative">
@@ -277,11 +305,15 @@ export function BracketView({
   const nameOf: NameOf = (key) => splitName(names[key] ?? key).name
   const champion = final?.winner ? nameOf(final.winner) : null
   const shared: Shared = { nameOf, closed, renderPick, seats: bracket.seats ?? 2 }
+  const firstOpen = bracket.rounds.findIndex((r) => r.some((m) => !m.winner))
+  const current = firstOpen === -1 ? Math.max(0, total - 1) : firstOpen
+  const [active, setActive] = useRoundAddress(total, current)
+  const linked = active !== current
 
   return (
     <>
-      <MobileBracket bracket={bracket} champion={champion} {...shared} />
-      <DesktopBracket bracket={bracket} champion={champion} {...shared} />
+      <MobileBracket bracket={bracket} champion={champion} active={active} setActive={setActive} {...shared} />
+      <DesktopBracket bracket={bracket} champion={champion} active={active} setActive={setActive} linked={linked} {...shared} />
     </>
   )
 }
