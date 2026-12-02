@@ -435,10 +435,15 @@ const ensureAll = () => Promise.all([ensureColumns(), ensureEntries(), ensureLed
  * Runs `fn` in one transaction that holds the tournament's row. Joining, leaving, removing an entrant,
  * starting, recording a result and closing all go through here, so none of them can see a half-finished other.
  */
-async function withTournament<T>(id: number, fn: (client: PoolClient, row: Row | undefined) => Promise<T>): Promise<T> {
+async function withTournament<T>(
+  id: number,
+  fn: (client: PoolClient, row: Row | undefined) => Promise<T>,
+  opts: { lockWaitMs?: number } = {},
+): Promise<T> {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
+    if (opts.lockWaitMs) await client.query(`SET LOCAL lock_timeout = '${Math.max(1, Math.floor(opts.lockWaitMs))}ms'`)
     const t = await client.query('SELECT * FROM tournaments WHERE id = $1 FOR UPDATE', [id])
     const out = await fn(client, t.rows[0])
     await client.query('COMMIT')
@@ -577,11 +582,83 @@ export async function joinTournament(m: Member, id: number) {
   return withUserLock(`tournament:${id}:${m.id}`, () => joinTournamentLocked(m, id))
 }
 
+/**
+ * A crowd pressing "join" at the same moment queues on the tournament's row, and every waiter holds a pool
+ * connection while it waits. Only a few joins per server instance may wait at once, so the rest of the site on
+ * that instance keeps its connections; the others wait here in memory, which costs the database nothing.
+ */
+const JOIN_WAITERS = 3
+/** How long a join waits for the tournament's lock before it tells the member to try again. */
+const JOIN_LOCK_WAIT_MS = 8_000
+/** How long a join may queue in memory on this instance before it gives up the same way. */
+const JOIN_QUEUE_MS = 20_000
+const JOIN_BUSY = 'Turnuvaya şu an çok kişi aynı anda katılıyor kanka, birkaç saniye sonra tekrar dene.'
+
+let joinsWaiting = 0
+const joinQueue: (() => void)[] = []
+
+async function inJoinGate<T>(fn: () => Promise<T>): Promise<T> {
+  if (joinsWaiting >= JOIN_WAITERS) {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const at = joinQueue.indexOf(go)
+        if (at >= 0) joinQueue.splice(at, 1)
+        reject(new Error(JOIN_BUSY))
+      }, JOIN_QUEUE_MS)
+      const go = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+      joinQueue.push(go)
+    })
+  } else {
+    joinsWaiting++
+  }
+  try {
+    return await fn()
+  } finally {
+    const next = joinQueue.shift()
+    if (next) next()
+    else joinsWaiting--
+  }
+}
+
+/** The lock wait ran out (55P03): the tournament is busy, not broken. */
+const lockTimedOut = (error: unknown) => (error as { code?: string })?.code === '55P03'
+
+/**
+ * The same checks the locked transaction makes, read without any lock. Most of a crowd that arrives after the
+ * last seat is gone, or taps twice, is turned away here and never queues on the tournament's row.
+ */
+async function joinPrecheck(userId: string, id: number) {
+  const r = await pool.query(
+    `SELECT t.status, t.starts_at, t.max_players,
+            (SELECT count(*)::int FROM tournament_entries e WHERE e.tournament_id = t.id) AS n,
+            EXISTS (SELECT 1 FROM tournament_entries e WHERE e.tournament_id = t.id AND e.user_id = $2) AS mine
+     FROM tournaments t WHERE t.id = $1`,
+    [id, userId],
+  )
+  const row = r.rows[0]
+  if (!row || row.status !== 'kayit') throw new Error('Bu turnuvanın kayıtları kapalı.')
+  if (passed(row.starts_at)) throw new Error('Kayıt süresi doldu, turnuva başlıyor.')
+  if (row.mine) throw new Error('Bu turnuvaya zaten kayıtlısın.')
+  if (Number(row.n) >= Number(row.max_players)) throw new Error('Turnuva kontenjanı doldu.')
+}
+
 async function joinTournamentLocked(m: Member, id: number) {
   // The wallet has to exist before the transaction: creating it inside would be rolled back with a refused entry.
   await Promise.all([ensureAll(), getBalance(m.id)])
+  await joinPrecheck(m.id, id)
   await assertSponsorEntry(m.id, id)
-  const paid = await withTournament(id, async (client, row) => {
+  const paid = await inJoinGate(() => joinIn(m, id)).catch((error) => {
+    if (lockTimedOut(error)) throw new Error(JOIN_BUSY)
+    throw error
+  })
+  if (paid.fee > 0) await noteFee(m.id, m.name, `Kayıt: ${paid.title}`, paid.fee, false)
+}
+
+function joinIn(m: Member, id: number) {
+  return withTournament(id, async (client, row) => {
     if (!row || row.status !== 'kayit') throw new Error('Bu turnuvanın kayıtları kapalı.')
     // Entries close at the start time itself, not whenever the start happens to be processed.
     if (passed(row.starts_at)) throw new Error('Kayıt süresi doldu, turnuva başlıyor.')
@@ -600,8 +677,7 @@ async function joinTournamentLocked(m: Member, id: number) {
       fee,
     ])
     return { fee, title: String(row.title) }
-  })
-  if (paid.fee > 0) await noteFee(m.id, m.name, `Kayıt: ${paid.title}`, paid.fee, false)
+  }, { lockWaitMs: JOIN_LOCK_WAIT_MS })
 }
 
 /**
