@@ -38,7 +38,7 @@ import {
   type TournamentFormat,
   type TournamentTemplate,
 } from '@/lib/tournaments-shared'
-import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, MAX_PRIZE_TIERS, effectivePrizes, tierLabel, isPlayerCount, playerOptions, prizePlaces, prizeTotal, snapPlayers } from '@/lib/tournament-prizes'
+import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, MAX_PRIZE_TIERS, effectivePrizes, tierLabel, tiersToPrizes, isPlayerCount, playerOptions, prizePlaces, prizeTotal, snapPlayers } from '@/lib/tournament-prizes'
 import { MAX_LEAGUE_PLAYERS } from '@/lib/league'
 import useSWR from 'swr'
 import { saveTournament, sponsorChoices } from '@/app/panel/arena-actions'
@@ -174,8 +174,6 @@ export function TournamentForm({
   const [needAccount, setNeedAccount] = useState(from?.sponsor?.needAccount ?? true)
   const sponsors = useSWR(kind === 'sponsor' ? 'panel:sponsor-choices' : null, () => sponsorChoices())
   const unit = prizeUnit(kind)
-  const [tierMode, setTierMode] = useState(Boolean(from?.tiers?.length))
-  const [tiers, setTiers] = useState<TierDraft[]>(() => (from?.tiers?.length ? from.tiers : DEFAULT_TIERS).map(toDraft))
   /** Opens the step a field sits in and lets the browser say what is wrong with it. */
   const showInvalid = (el: FormField) => {
     setStep(Number(el.closest<HTMLElement>('[data-step]')?.dataset.step ?? step))
@@ -210,17 +208,15 @@ export function TournamentForm({
   const [format, setFormat] = useState<TournamentFormat>(() => startFormat(from?.game ?? 'tavla', from?.format ?? 'eleme'))
   const [maxPlayers, setMaxPlayers] = useState(() => snapPlayers(startFormat(from?.game ?? 'tavla', from?.format ?? 'eleme'), from?.maxPlayers ?? 16, tournamentSeats(from?.game ?? 'tavla') ?? 2))
   const [prizes, setPrizes] = useState<string[]>(() => {
-    const saved = (from ? effectivePrizes(from) : [5000]).map(String)
+    const saved = (from ? (from.tiers?.length ? tiersToPrizes(from.tiers) : effectivePrizes(from)) : [5000]).map(String)
     return Array.from({ length: Math.max(saved.length, START_PRIZE_ROWS) }, (_, i) => saved[i] ?? '0')
   })
   const places = prizePlaces(format, maxPlayers, seats)
   // A row is a place a prize was added for; a smaller field or another format has fewer places to offer.
   const rows = prizes.slice(0, places.length)
   const amounts = rows.map((v) => Math.max(0, Math.round(Number(v) || 0)))
-  const ladder = tierMode && format !== 'eleme'
-  const fault = ladder ? tierFault(tiers, maxPlayers) : null
-  const total = ladder ? tiers.map(readDraft).reduce((sum, d) => sum + d.amount * Math.max(0, d.to - d.from + 1), 0) : prizeTotal(format, maxPlayers, amounts, seats)
-  const paidPlaces = ladder ? tiers.map(readDraft).filter((d) => d.amount > 0).length : amounts.filter((n) => n > 0).length
+  const total = prizeTotal(format, maxPlayers, amounts, seats)
+  const paidPlaces = amounts.filter((n) => n > 0).length
   const nextPlace = places[rows.length]
   const legacySize = Boolean(from && !isPlayerCount(format, from.maxPlayers, seats))
   const legacyFormat = Boolean(from && from.format !== format && from.game === game)
@@ -261,7 +257,6 @@ export function TournamentForm({
       <input type="hidden" name="rules" value={from?.rules ?? ''} />
       <input type="hidden" name="kind" value={kind} />
       {kind === 'sponsor' && <input type="hidden" name="needAccount" value={needAccount ? '1' : '0'} />}
-      {ladder && <input type="hidden" name="tiers" value={JSON.stringify(tiers.map(readDraft).filter((d) => d.amount > 0))} />}
       <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" aria-label="Form adımları">
         {STEPS.map((label, i) => (
           <li key={label}>
@@ -573,29 +568,7 @@ export function TournamentForm({
         </label>
         <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:col-span-2">
           <legend className="px-1 text-xs font-semibold text-muted-foreground">{`Sıralama ödülleri (${unit === '₺' ? '₺, nakit' : 'KC'})`}</legend>
-          {format !== 'eleme' && (
-            <div role="radiogroup" aria-label="Ödül yazma şekli" className="flex flex-wrap gap-2">
-              {[
-                [false, 'Sıra sıra yaz'],
-                [true, 'Sıra aralıklarıyla yaz (ör. 5.–8. kişi başı)'],
-              ].map(([value, label]) => (
-                <button
-                  key={String(value)}
-                  type="button"
-                  role="radio"
-                  aria-checked={tierMode === value}
-                  onClick={() => setTierMode(value as boolean)}
-                  className={cn('rounded-lg border px-3 py-1.5 text-xs font-bold', tierMode === value ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary')}
-                >
-                  {label as string}
-                </button>
-              ))}
-            </div>
-          )}
-          {ladder && (
-            <TierEditor tiers={tiers} setTiers={setTiers} unit={unit} maxPlayers={maxPlayers} fault={fault} />
-          )}
-          <div className={cn('grid gap-3 sm:grid-cols-2 lg:grid-cols-4', ladder && 'hidden')}>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {rows.map((value, i) => {
               const place = places[i]
               return (
@@ -605,8 +578,7 @@ export function TournamentForm({
                   </span>
                   <input
                     type="number"
-                    name={ladder ? undefined : `prize${i}`}
-                    disabled={ladder}
+                    name={`prize${i}`}
                     min={0}
                     max={MAX_PRIZE_KC}
                     required
@@ -623,7 +595,7 @@ export function TournamentForm({
               )
             })}
           </div>
-          <div className={cn('flex flex-wrap items-center gap-2', ladder && 'hidden')}>
+          <div className="flex flex-wrap items-center gap-2">
             {nextPlace && (
               <button
                 type="button"
@@ -686,10 +658,7 @@ export function TournamentForm({
               ['Bitiş', Number.isNaN(length) || length < MIN_TOURNAMENT_MINUTES || tooShort ? null : `${inputDayText(inputMs(times.end))} · ${lengthText(length)}`],
               ['Kontenjan', `${maxPlayers} oyuncu`],
               ['Katılım ücreti', Number(entryFee) > 0 ? `${Number(entryFee).toLocaleString('tr-TR')} KC` : 'Ücretsiz'],
-              ['Ödül havuzu', total > MAX_PRIZE_POOL_KC || fault ? null : `${total.toLocaleString('tr-TR')} ${unit} · ${paidPlaces} ${ladder ? 'aralığa' : 'sıraya'} ödül`],
-              ...(ladder && !fault
-                ? [['Sıralama', tiers.map(readDraft).filter((d) => d.amount > 0).map((d) => `${tierLabel(d)} ${d.amount.toLocaleString('tr-TR')} ${unit}${d.to > d.from ? ' kişi başı' : ''}`).join(' · ') || 'Ödül yazılmadı'] as [string, string]]
-                : []),
+              ['Ödül havuzu', total > MAX_PRIZE_POOL_KC ? null : `${total.toLocaleString('tr-TR')} ${unit} · ${paidPlaces} sıraya ödül`],
               ...(pointsLeague ? [] : [['Maça giriş süresi', `${joinMinutes} dakika`] as [string, string]]),
               ...(!pointsLeague && matchLengthOf(game, matchLength) ? [['Maç uzunluğu', matchLengthOf(game, matchLength)?.label ?? ''] as [string, string]] : []),
             ] as [string, string | null][]

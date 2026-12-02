@@ -12,7 +12,7 @@ import { initState } from './pvp/rules'
 import { pickBotNames } from './pvp/tables'
 import { tournamentTable } from './tournament-games'
 import { livePointStandings, pointStandings, type PointWindow } from './tournament-points'
-import { cleanPrizes, cleanTiers, prizeTotal, tiersToPrizes, tournamentPayouts, type Payout } from './tournament-prizes'
+import { cleanPrizes, cleanTiers, expandLegacyKnockout, prizeTotal, tiersToPrizes, tournamentPayouts, type Payout } from './tournament-prizes'
 import {
   MATCH_END_LABEL,
   matchHistoryMode,
@@ -89,6 +89,18 @@ const kindOf = (row: Row): TournamentKind => {
 const sponsorOf = (row: Row): TournamentSponsor | null => (kindOf(row) === 'sponsor' ? cleanSponsor((row.settings as { sponsor?: unknown } | null)?.sponsor) : null)
 const tiersOf = (row: Row) => cleanTiers((row.settings as { tiers?: unknown } | null)?.tiers, readFormat(row.format), Number(row.max_players))
 
+/**
+ * Every place is its own rank. A knockout saved before that (no `single` mark) wrote one amount for each
+ * round's losers; it is spread over those places so the tournament pays what it promised.
+ */
+function prizesOf(row: Row, format: TournamentFormat, seats: number) {
+  const maxPlayers = Number(row.max_players)
+  const raw = Array.isArray(row.prizes) ? (row.prizes as unknown[]).map((n) => Math.max(0, Math.round(Number(n) || 0))) : []
+  const single = Boolean((row.settings as { single?: unknown } | null)?.single)
+  const list = format === 'eleme' && !single && raw.length > seats ? expandLegacyKnockout(raw, seats, maxPlayers) : raw
+  return cleanPrizes(list, format, maxPlayers, seats)
+}
+
 function cleanSponsor(raw: unknown): TournamentSponsor | null {
   const o = (raw ?? {}) as Record<string, unknown>
   const slug = String(o.slug ?? '').trim().slice(0, 80)
@@ -151,7 +163,7 @@ function mapRow(r: Row, entries: Row[], tables: Row[], livePoints?: PointRow[]):
     rules: String(r.rules ?? ''),
     entryFee: Number(r.entry_fee),
     prizePool: Number(r.prize_pool),
-    prizes: cleanPrizes(r.prizes, format, Number(r.max_players), tableSize),
+    prizes: prizesOf(r, format, tableSize),
     prizeNote: String(r.prize_note ?? ''),
     kind: kindOf(r),
     sponsor: sponsorOf(r),
@@ -341,7 +353,7 @@ const settingsOf = (t: TournamentInput) => {
     ...(matchLength === null ? {} : { matchLength }),
     ...(t.format === 'eleme' ? {} : { league: cleanLeague(t.league) }),
     ...(t.kind === 'sponsor' && t.sponsor ? { kind: 'sponsor', sponsor: cleanSponsor(t.sponsor) } : {}),
-    ...(t.format !== 'eleme' && t.tiers?.length ? { tiers: cleanTiers(t.tiers, t.format, clampPlayers(t.maxPlayers, t.format)) } : {}),
+    single: true,
   })
 }
 
