@@ -421,7 +421,9 @@ function TemplatePicker({ templates, picked, onPick }: { templates: TournamentTe
             >
               {tpl.name}
               <span className={cn('text-xs font-normal', picked?.id === tpl.id ? 'text-primary-foreground' : 'text-muted-foreground')}>
+                {tpl.kind === 'sponsor' ? `Sponsor: ${tpl.sponsor?.name ?? 'seçilmedi'} · ` : ''}
                 {ARENA_META[tpl.game].title} · {FORMAT_SHORT[tpl.format]} · {tpl.maxPlayers} kişi · {tpl.startTime} · {lengthText(tpl.lengthMinutes)}
+                {tpl.tiers.length ? ` · ${tpl.tiers.length} ödül aralığı` : ''}
               </span>
             </button>
             <TemplateRemover tpl={tpl} onDone={() => picked?.id === tpl.id && onPick(null)} />

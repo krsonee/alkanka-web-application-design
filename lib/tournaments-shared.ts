@@ -370,6 +370,10 @@ export type TournamentTemplate = {
   prizePool: number
   prizes: number[]
   prizeNote: string
+  kind: TournamentKind
+  /** Sponsor picked when the template was saved; the form checks it against the live sponsor list. */
+  sponsor: TournamentSponsor | null
+  tiers: PrizeTier[]
   maxPlayers: number
   startTime: string
   lengthMinutes: number

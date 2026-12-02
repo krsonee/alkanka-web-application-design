@@ -169,13 +169,13 @@ export function TournamentForm({
   const [title, setTitle] = useState(from?.title ?? '')
   const [entryFee, setEntryFee] = useState(String(from?.entryFee ?? 100))
   const [joinMinutes, setJoinMinutes] = useState(from?.joinMinutes ?? DEFAULT_JOIN_MINUTES)
-  const [kind, setKind] = useState<TournamentKind>(t?.kind ?? 'alkanka')
-  const [sponsorSlug, setSponsorSlug] = useState(t?.sponsor?.slug ?? '')
-  const [needAccount, setNeedAccount] = useState(t?.sponsor?.needAccount ?? true)
+  const [kind, setKind] = useState<TournamentKind>(from?.kind ?? 'alkanka')
+  const [sponsorSlug, setSponsorSlug] = useState(from?.sponsor?.slug ?? '')
+  const [needAccount, setNeedAccount] = useState(from?.sponsor?.needAccount ?? true)
   const sponsors = useSWR(kind === 'sponsor' ? 'panel:sponsor-choices' : null, () => sponsorChoices())
   const unit = prizeUnit(kind)
-  const [tierMode, setTierMode] = useState(Boolean(t?.tiers.length))
-  const [tiers, setTiers] = useState<TierDraft[]>(() => (t?.tiers.length ? t.tiers : DEFAULT_TIERS).map(toDraft))
+  const [tierMode, setTierMode] = useState(Boolean(from?.tiers?.length))
+  const [tiers, setTiers] = useState<TierDraft[]>(() => (from?.tiers?.length ? from.tiers : DEFAULT_TIERS).map(toDraft))
   /** Opens the step a field sits in and lets the browser say what is wrong with it. */
   const showInvalid = (el: FormField) => {
     setStep(Number(el.closest<HTMLElement>('[data-step]')?.dataset.step ?? step))

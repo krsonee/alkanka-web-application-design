@@ -2,7 +2,7 @@ import 'server-only'
 import { rows, sql } from '@/lib/db'
 import { isArenaGame } from './arena'
 import { MAX_LEAGUE_PLAYERS } from './league'
-import { cleanPrizes } from './tournament-prizes'
+import { cleanPrizes, cleanTiers } from './tournament-prizes'
 import {
   DEFAULT_TOURNAMENT_MINUTES,
   MAX_TOURNAMENT_PLAYERS,
@@ -13,9 +13,11 @@ import {
   cleanMatchLength,
   formatsFor,
   isTournamentFormat,
+  isTournamentKind,
   maxTournamentMinutes,
   tournamentSeats,
   type Tournament,
+  type TournamentSponsor,
   type TournamentTemplate,
 } from './tournaments-shared'
 
@@ -42,6 +44,20 @@ const whole = (v: unknown, min: number, max: number, fallback: number) => {
 
 type Settings = Omit<TournamentTemplate, 'id' | 'name'>
 
+function readSponsor(raw: unknown): TournamentSponsor | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Record<string, unknown>
+  const slug = text(s.slug, 80)
+  if (!slug) return null
+  return {
+    slug,
+    name: text(s.name, 80) || slug,
+    logo: text(s.logo, 500) || null,
+    link: text(s.link, 500) || null,
+    needAccount: s.needAccount !== false,
+  }
+}
+
 function readSettings(raw: unknown): Settings | null {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const game = String(d.game)
@@ -53,7 +69,12 @@ function readSettings(raw: unknown): Settings | null {
   if (title.length < 3) return null
   const startTime = text(d.startTime, 5)
   const maxPlayers = whole(d.maxPlayers, 2, format === 'lig' ? MAX_LEAGUE_PLAYERS : MAX_TOURNAMENT_PLAYERS, 16)
+  // Templates saved before sponsor tournaments existed are Alkanka templates with prizes written place by place.
+  const kind = isTournamentKind(d.kind) ? d.kind : 'alkanka'
   return {
+    kind,
+    sponsor: kind === 'sponsor' ? readSponsor(d.sponsor) : null,
+    tiers: cleanTiers(d.tiers, format, maxPlayers),
     game: game as Settings['game'],
     format,
     title,
