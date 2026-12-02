@@ -1,3 +1,4 @@
+import { PREPARED_MORE } from './more-posts'
 import { PREPARED_NEW } from './new-posts'
 import type { PreparedPost, PreparedRow, PreparedUpdate } from './types'
 import { PREPARED_UPDATES } from './updates'
@@ -5,7 +6,7 @@ import { PREPARED_UPDATES } from './updates'
 export type { PreparedPost, PreparedRow, PreparedState } from './types'
 
 /** Guide texts written ahead of time. Nothing here reaches the site until someone presses the button in the panel. */
-export const PREPARED_POSTS: PreparedPost[] = [...PREPARED_UPDATES, ...PREPARED_NEW]
+export const PREPARED_POSTS: PreparedPost[] = [...PREPARED_UPDATES, ...PREPARED_NEW, ...PREPARED_MORE]
 
 const countWords = (text: string) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
 
