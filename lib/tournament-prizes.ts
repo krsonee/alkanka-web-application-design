@@ -241,7 +241,7 @@ export function prizeRows(t: { format: Format; maxPlayers: number; tableSize: nu
     return t.tiers.map((tier) => ({
       key: `t${tier.from}`,
       label: tierLabel(tier),
-      hint: tier.from === 1 && tier.to === 1 ? 'şampiyon' : tier.to > tier.from ? 'kişi başı' : 'puan durumuna göre',
+      hint: tier.from === 1 && tier.to === 1 ? 'şampiyon' : tier.to > tier.from ? `${tier.to - tier.from + 1} oyuncu` : 'puan durumuna göre',
       amount: tier.amount,
       count: tier.to - tier.from + 1,
       places: Array.from({ length: tier.to - tier.from + 1 }, (_, i) => tier.from - 1 + i),
