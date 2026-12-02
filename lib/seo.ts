@@ -22,10 +22,10 @@ type PageSeo = { path: string; title: string; description: string; image?: strin
 export const PAGE_SEO = {
   anasayfa: {
     path: '/',
-    title: 'AL KANKA — Bonus Kodları, Özel Oranlar ve Promo Kodlar',
+    title: 'Online Okey, Tavla, Batak Oyna - Ücretsiz Turnuvalar | AL KANKA',
     description:
-      'Güncel bonus kodları, özel oranlar ve promo kodlar tek yerde. Çark çevir, zar at, Kanka Coin topla, puan marketinden ödül al.',
-    keywords: ['bonus kodları', 'özel oranlar', 'promo kod', 'deneme bonusu', 'freespin', 'al kanka'],
+      'Okey, 101 Okey, Tavla, Batak, Pişti ve Bilardo’yu ücretsiz oyna. Turnuvalara katıl, görevleri tamamla, Kanka Coin topla ve marketten ödül al.',
+    keywords: ['online okey oyna', 'tavla oyna', 'batak oyna', 'pişti oyna', 'ücretsiz turnuva', 'al kanka'],
   },
   bonuslar: {
     path: '/bonuslar',
@@ -151,7 +151,6 @@ export function pageMeta(key: PageKey): Metadata {
   return {
     title: key === 'anasayfa' ? { absolute: page.title } : page.title,
     description: page.description,
-    keywords: page.keywords,
     alternates: { canonical: page.path },
     openGraph: { ...OG_BASE, title: page.title, description: page.description, url: page.path, images: [image] },
     twitter: { card: 'summary_large_image', title: page.title, description: page.description, images: [image.url] },

@@ -1,4 +1,5 @@
-import { pageMeta } from '@/lib/seo'
+import { jsonLd, pageMeta, SITE_URL } from '@/lib/seo'
+import { recordPath } from '@/lib/record-links'
 import { EditableHero } from '@/components/alkanka/editable-hero'
 import { TournamentLive } from '@/components/alkanka/arena/tournament-live'
 import { siteTournaments } from '@/lib/tournaments-site'
@@ -24,6 +25,17 @@ export default async function TournamentsPage() {
         pose="kazandi"
         speech="Masada görüşürüz kanka!"
       />
+      {list.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={jsonLd({
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            name: 'AL KANKA turnuvaları',
+            itemListElement: list.map((t, i) => ({ '@type': 'ListItem', position: i + 1, name: t.title, url: `${SITE_URL}${recordPath('turnuva', t.id)}` })),
+          })}
+        />
+      )}
       <TournamentLive initial={list} />
     </>
   )

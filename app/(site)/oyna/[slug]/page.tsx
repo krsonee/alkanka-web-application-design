@@ -12,6 +12,15 @@ export function generateStaticParams() {
   return LANDING_PAGES.map((p) => ({ slug: p.slug }))
 }
 
+/** These landing pages target the same searches as a main page; the main page gets the ranking. */
+const MAIN_PAGE: Record<string, string> = {
+  tavla: '/oyunlar/tavla',
+  okey: '/oyunlar/okey',
+  bilardo: '/oyunlar/bilardo',
+  turnuva: '/turnuvalar',
+  kankatv: '/kankatv',
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const p = getLandingPage(slug)
@@ -20,8 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: p.title,
     description: p.description,
-    keywords: p.keywords,
-    alternates: { canonical: url },
+    alternates: { canonical: `${SITE_URL}${MAIN_PAGE[p.slug] ?? `/oyna/${p.slug}`}` },
     openGraph: { ...OG_BASE, title: p.title, description: p.description, url, images: [shareImage(p.image)] },
     twitter: { card: 'summary_large_image', title: p.title, description: p.description, images: [shareImage(p.image).url] },
   }

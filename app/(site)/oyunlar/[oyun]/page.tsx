@@ -5,6 +5,8 @@ import { ArrowLeft, Lock } from 'lucide-react'
 import { GameStage } from '@/components/alkanka/games/game-stage'
 import { ArenaStage } from '@/components/alkanka/arena/arena-stage'
 import { GameTabs } from '@/components/alkanka/arena/game-tabs'
+import { GameGuide } from '@/components/alkanka/games/game-guide'
+import { GAME_GUIDES, guideLd } from '@/lib/game-guides'
 import { ARENA_GAMES, ARENA_META, isArenaGame, MINI_GAME_TITLES, type MiniGame } from '@/lib/arena'
 import { getArenaSettings } from '@/lib/arena-server'
 import { getHomeV2 } from '@/lib/home-v2'
@@ -124,6 +126,12 @@ export default async function GamePage({ params }: { params: Promise<{ oyun: str
             <p className="font-display text-xl font-bold uppercase text-foreground">{TITLES[oyun]} şu an kapalı</p>
             <p className="text-sm text-muted-foreground">Şu an bakımda. Telegram kanalımızdan duyuruları takip et.</p>
           </div>
+      )}
+      {GAME_GUIDES[oyun] && (
+        <>
+          <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(guideLd(TITLES[oyun], GAME_GUIDES[oyun]))} />
+          <GameGuide title={TITLES[oyun]} guide={GAME_GUIDES[oyun]} />
+        </>
       )}
     </div>
   )

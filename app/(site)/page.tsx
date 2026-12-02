@@ -26,6 +26,7 @@ import { listProducts, type MarketProduct } from '@/lib/market'
 import { gameCovers, mergeArena, type ArenaSettings } from '@/lib/arena'
 import { getHomeV2 } from '@/lib/home-v2'
 import { getTelegramAddresses } from '@/lib/telegram-channels'
+import { DEFAULT_SOCIAL_LINKS } from '@/lib/social-shared'
 import { MemberHomeV2 } from '@/components/alkanka/home/member-home-v2'
 import { GuestHomeV2, MemberHomeV2Page } from '@/components/alkanka/home/v2/home-v2'
 import { getMiniStatus } from '@/app/actions/wallet'
@@ -57,7 +58,7 @@ export const dynamic = 'force-dynamic'
 
 function SiteJsonLd({ telegram }: { telegram: string }) {
   const data = [
-    { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/app-icon-512.png`, sameAs: [telegram] },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/app-icon-512.png`, sameAs: [telegram, ...Object.values(DEFAULT_SOCIAL_LINKS)] },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: SITE_URL, inLanguage: 'tr-TR' },
   ]
   return <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(data)} />

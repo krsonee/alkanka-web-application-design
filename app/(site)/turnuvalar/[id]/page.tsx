@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { TournamentLive } from '@/components/alkanka/arena/tournament-live'
 import { ARENA_META } from '@/lib/arena'
 import { recordPath } from '@/lib/record-links'
-import { OG_BASE, shareImage } from '@/lib/seo'
+import { jsonLd, OG_BASE, shareImage, SITE_NAME, SITE_URL } from '@/lib/seo'
 import { siteTournaments } from '@/lib/tournaments-site'
 import type { Tournament } from '@/lib/tournaments-shared'
 
@@ -32,6 +32,24 @@ function summary(t: Tournament) {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+function tournamentLd(t: Tournament) {
+  const url = `${SITE_URL}${recordPath('turnuva', t.id)}`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: t.title,
+    description: summary(t),
+    url,
+    image: `${SITE_URL}/images/heroes/turnuvalar.png`,
+    startDate: new Date(t.startsAt).toISOString(),
+    eventStatus: 'https://schema.org/EventScheduled',
+    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+    location: { '@type': 'VirtualLocation', url },
+    organizer: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'TRY', url, availability: t.status === 'kayit' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' },
+  }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -60,6 +78,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
         <ArrowLeft className="size-4" aria-hidden="true" />
         Tüm turnuvalar
       </Link>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(tournamentLd(t))} />
       <h1 className="sr-only">{t.title}</h1>
       <TournamentLive initial={[t]} only={t.id} />
     </div>
