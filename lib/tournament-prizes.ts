@@ -1,6 +1,6 @@
 import { bracketChampion, isDecided, isRealMatch, passedOn, type Bracket } from './bracket'
 import { MAX_LEAGUE_PLAYERS, leagueStandings } from './league'
-import { MAX_TOURNAMENT_PLAYERS, TABLE_PASS, type TournamentFormat } from './tournaments-shared'
+import { MAX_TOURNAMENT_PLAYERS, TABLE_PASS, type PrizeTier, type TournamentFormat } from './tournaments-shared'
 
 type Format = TournamentFormat
 
@@ -61,15 +61,36 @@ export function prizePlaces(format: Format, maxPlayers: number, seats = 2): Priz
   for (let i = 1; i < seats; i++) {
     places.push({ label: `${i + 1}.`, hint: shared ? `final masasında ${TABLE_ORDINALS[i - 1] ?? `${i + 1}.`}` : 'finalde kaybeden', count: 1 })
   }
-  let taken = seats
-  for (let back = 1, tables = seats / pass; tables * pass < maxPlayers; back++, tables *= seats / pass) {
-    const count = tables * (seats - pass)
-    const name = ROUND_NAMES[back - 1]
-    const round = name ? (shared ? `${name} masalarında` : `${name}de`) : `son ${tables * seats} turunda`
-    places.push({ label: `${taken + 1}.-${taken + count}.`, hint: `${round} elenenler, kişi başı`, count })
-    taken += count
+  for (const { count, round } of knockoutRounds(maxPlayers, seats)) {
+    for (let i = 0; i < count; i++) places.push({ label: `${places.length + 1}.`, hint: `${round} elenen`, count: 1 })
   }
   return places
+}
+
+/** Rounds before the final, last first: how many players each one puts out and how the place is named. */
+function knockoutRounds(maxPlayers: number, seats: number) {
+  const shared = seats > 2
+  const pass = shared ? TABLE_PASS : 1
+  const out: { count: number; round: string }[] = []
+  for (let back = 1, tables = seats / pass; tables * pass < maxPlayers; back++, tables *= seats / pass) {
+    const name = ROUND_NAMES[back - 1]
+    out.push({ count: tables * (seats - pass), round: name ? (shared ? `${name} masalarında` : `${name}de`) : `son ${tables * seats} turunda` })
+  }
+  return out
+}
+
+/**
+ * Knockouts saved before every place was its own rank wrote one amount for each round's losers.
+ * The same amounts written place by place, so those tournaments pay what they promised.
+ */
+export function expandLegacyKnockout(prizes: number[], seats: number, maxPlayers: number): number[] {
+  const out = prizes.slice(0, seats)
+  knockoutRounds(maxPlayers, seats).forEach(({ count }, i) => {
+    const amount = prizes[seats + i] ?? 0
+    for (let n = 0; n < count; n++) out.push(amount)
+  })
+  while (out.length && !out[out.length - 1]) out.pop()
+  return out
 }
 
 /** Whole KC per place, cut to the places this tournament has, with empty trailing places dropped. */
@@ -126,7 +147,36 @@ export function tournamentPlacements(format: Format, bracket: Bracket | null, or
   const last = bracket.rounds.length - 1
   const champion = bracketChampion(bracket)
   const out: Placement[] = champion ? [{ key: champion, place: 0 }] : []
-  for (let r = last; r >= 0; r--) {
+  const signedUp = (key: string) => {
+    const i = order.indexOf(key)
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i
+  }
+  // Players put out in the same round played no match against each other; the earlier sign-up ranks higher.
+  let next = seats
+  for (let r = last - 1; r >= 0; r--) {
+    const units: { keys: string[]; slots: number; split?: number }[] = []
+    let slots = 0
+    for (const match of bracket.rounds[r]) {
+      if (!isRealMatch(match) || !isDecided(match)) continue
+      const players = match.players.filter((p): p is string => Boolean(p))
+      const through = passedOn(match)
+      const lost = players.filter((key) => !through.includes(key))
+      slots += Math.max(0, players.length - pass)
+      const shown = lost.filter((key) => present.has(key))
+      if (match.void) {
+        if (shown.length) units.push({ keys: shown, slots: Math.max(1, players.length - pass), split: players.length })
+      } else for (const key of shown) units.push({ keys: [key], slots: 1 })
+    }
+    units.sort((a, b) => Math.min(...a.keys.map(signedUp)) - Math.min(...b.keys.map(signedUp)))
+    let at = next
+    for (const unit of units) {
+      const places = Array.from({ length: unit.slots }, (_, i) => at + i)
+      for (const key of unit.keys) out.push(unit.split ? { key, place: at, places, split: unit.split } : { key, place: at })
+      at += unit.slots
+    }
+    next += Math.max(slots, at - next)
+  }
+  for (let r = last; r >= last; r--) {
     for (const match of bracket.rounds[r]) {
       if (!isRealMatch(match) || !isDecided(match)) continue
       const players = match.players.filter((p): p is string => Boolean(p))
@@ -194,4 +244,52 @@ export function tournamentPayouts(
   const share = Math.floor(seats.slice(0, left.length).reduce((sum, amount) => sum + amount, 0) / left.length)
   if (share > 0) for (const key of left) out.push({ key, place: -1, amount: share, label: 'paylaşım', shared: true })
   return out
+}
+
+export const MAX_PRIZE_TIERS = 40
+
+/**
+ * Ranking ranges for a league or points league, where every place is its own rank. Sorted, cut to the field,
+ * overlaps dropped. A knockout has no tiers: its losing semi-finalists cannot be told apart, so its places stay fixed.
+ */
+export function cleanTiers(raw: unknown, format: Format, maxPlayers: number): PrizeTier[] {
+  if (format === 'eleme' || !Array.isArray(raw)) return []
+  const most = Math.max(1, Math.min(format === 'lig' ? MAX_LEAGUE_PLAYERS : MAX_TOURNAMENT_PLAYERS, maxPlayers))
+  const list = raw
+    .map((t) => {
+      const o = (t ?? {}) as Record<string, unknown>
+      const from = Math.floor(Number(o.from))
+      const to = Math.floor(Number(o.to ?? o.from))
+      const amount = Math.round(Number(o.amount))
+      return { from, to, amount }
+    })
+    .filter((t) => Number.isFinite(t.from) && Number.isFinite(t.to) && t.from >= 1 && t.to >= t.from && t.from <= most && t.amount > 0)
+    .map((t) => ({ from: t.from, to: Math.min(t.to, most), amount: Math.min(MAX_PRIZE_KC, t.amount) }))
+    .sort((a, b) => a.from - b.from)
+  const out: PrizeTier[] = []
+  for (const t of list) {
+    const last = out[out.length - 1]
+    if (last && t.from <= last.to) continue
+    out.push(t)
+    if (out.length >= MAX_PRIZE_TIERS) break
+  }
+  return out
+}
+
+/** The same ranges written place by place, the form every payout reads. */
+export function tiersToPrizes(tiers: PrizeTier[]): number[] {
+  const out: number[] = []
+  for (const t of tiers) for (let p = t.from; p <= t.to; p++) out[p - 1] = t.amount
+  return Array.from({ length: out.length }, (_, i) => out[i] ?? 0)
+}
+
+export const tierLabel = (t: PrizeTier) => (t.from === t.to ? `${t.from}.` : `${t.from}.–${t.to}.`)
+
+/** Rows the site lists: one row for every paid place, each its own rank. */
+export function prizeRows(t: { format: Format; maxPlayers: number; tableSize: number; prizes: number[]; prizePool: number; tiers: PrizeTier[] }) {
+  const prizes = t.format !== 'eleme' && t.tiers.length ? tiersToPrizes(t.tiers) : effectivePrizes(t)
+  const places = prizePlaces(t.format, t.maxPlayers, t.tableSize)
+  return prizes.flatMap((amount, i) =>
+    amount > 0 && places[i] ? [{ key: `p${i}`, label: places[i].label, hint: places[i].hint.replace(', kişi başı', ''), amount, count: places[i].count, places: [i] }] : [],
+  )
 }

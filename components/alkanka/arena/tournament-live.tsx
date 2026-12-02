@@ -65,7 +65,12 @@ export function TournamentLive({ initial, only }: { initial: Tournament[]; only?
   const { member } = usePoints()
   const [filter, setFilter] = useState<Filter>('all')
   const [allPast, setAllPast] = useState(false)
-  const everything = data ?? initial
+  const all = data ?? initial
+  const [side, setSide] = useState<'all' | 'alkanka' | 'sponsor'>('all')
+  const hasSponsor = all.some((t) => t.kind === 'sponsor')
+  const hasAlkanka = all.some((t) => t.kind !== 'sponsor')
+  const sides = only == null && hasSponsor && hasAlkanka
+  const everything = sides && side !== 'all' ? all.filter((t) => (side === 'sponsor' ? t.kind === 'sponsor' : t.kind !== 'sponsor')) : all
   // A tournament's own page keeps reading the shared list and shows its one card from it.
   const list = useMemo(() => (only == null ? everything : everything.filter((t) => t.id === only)), [everything, only])
 
@@ -150,6 +155,31 @@ export function TournamentLive({ initial, only }: { initial: Tournament[]; only?
 
   return (
     <div className="flex flex-col gap-8">
+      {sides && (
+        <div role="radiogroup" aria-label="Turnuva türü" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 sm:inline-grid sm:w-fit">
+          {(
+            [
+              ['all', 'Hepsi'],
+              ['alkanka', 'Alkanka turnuvaları'],
+              ['sponsor', 'Sponsor turnuvaları'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={side === key}
+              onClick={() => setSide(key)}
+              className={cn(
+                'rounded-lg px-3 py-2 text-xs font-bold leading-tight transition-colors sm:text-sm',
+                side === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {tabs.length > 0 && (
         <div role="group" aria-label="Turnuvaları süz" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
           {tabs.map((tab) => (
