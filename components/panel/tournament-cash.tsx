@@ -41,14 +41,14 @@ export function TournamentCash({ id, sponsor }: { id: number; sponsor: Tournamen
       {prizes.length > 0 && (
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
           {prizes.map((p) => (
-            <li key={p.playerKey} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2">
-              <div className="flex min-w-0 flex-col">
-                <span className="truncate font-semibold text-foreground">{`${p.label} · ${p.name}`}</span>
-                <span className={cn('truncate text-xs', p.account ? 'text-muted-foreground' : 'text-destructive')}>
+            <li key={p.playerKey} className="flex flex-col gap-2 px-3 py-2.5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-3">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="break-words font-semibold text-foreground">{`${p.label} · ${p.name}`}</span>
+                <span className={cn('break-words text-xs leading-relaxed', p.account ? 'text-muted-foreground' : 'text-destructive')}>
                   {p.account ? `${sponsor.name} hesabı: ${p.account}` : `${sponsor.name} hesabı bağlı değil: ödemeden önce üyeyle iletişime geç`}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
                 <span className="font-bold tabular-nums text-foreground">{`${p.amount.toLocaleString('tr-TR')} ₺`}</span>
                 <button
                   type="button"
