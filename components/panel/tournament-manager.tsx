@@ -10,6 +10,7 @@ import { SideSheet } from '@/components/panel/side-sheet'
 import { TournamentGuide } from '@/components/panel/area-guides'
 import { Feedback, RunningForm, TournamentForm, field, labelCls, lengthText } from '@/components/panel/tournament-form'
 import { TournamentMatches } from '@/components/panel/tournament-matches'
+import { TournamentCash } from '@/components/panel/tournament-cash'
 import { Flash } from '@/components/panel/flash'
 import { ARENA_META } from '@/lib/arena'
 import {
@@ -299,6 +300,7 @@ function Standings({ t }: { t: Tournament }) {
         </div>
       )}
       {t.bracket && !points && <TournamentMatches id={t.id} running={running} />}
+      {t.kind === 'sponsor' && t.sponsor && t.status === 'bitti' && <TournamentCash id={t.id} sponsor={t.sponsor} />}
     </div>
   )
 }

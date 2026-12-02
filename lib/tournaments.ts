@@ -12,7 +12,7 @@ import { initState } from './pvp/rules'
 import { pickBotNames } from './pvp/tables'
 import { tournamentTable } from './tournament-games'
 import { livePointStandings, pointStandings, type PointWindow } from './tournament-points'
-import { cleanPrizes, prizeTotal, tournamentPayouts, type Payout } from './tournament-prizes'
+import { cleanPrizes, cleanTiers, prizeTotal, tiersToPrizes, tournamentPayouts, type Payout } from './tournament-prizes'
 import {
   MATCH_END_LABEL,
   matchHistoryMode,
@@ -20,6 +20,11 @@ import {
   PACE_MS,
   TABLE_PASS,
   TOURNAMENT_MONEY_GAME,
+  isTournamentKind,
+  type CashPrize,
+  type PrizeTier,
+  type TournamentKind,
+  type TournamentSponsor,
   cleanJoinMinutes,
   cleanLeague,
   cleanMatchLength,
@@ -77,6 +82,20 @@ const passed = (v: unknown) => Boolean(v) && toDate(v).getTime() <= Date.now()
 const joinMinutesOf = (row: Row) => cleanJoinMinutes((row.settings as { joinMinutes?: unknown } | null)?.joinMinutes)
 const matchLengthOf = (row: Row) => cleanMatchLength(String(row.game), (row.settings as { matchLength?: unknown } | null)?.matchLength)
 const leagueOf = (row: Row) => cleanLeague((row.settings as { league?: unknown } | null)?.league)
+const kindOf = (row: Row): TournamentKind => {
+  const k = (row.settings as { kind?: unknown } | null)?.kind
+  return isTournamentKind(k) ? k : 'alkanka'
+}
+const sponsorOf = (row: Row): TournamentSponsor | null => (kindOf(row) === 'sponsor' ? cleanSponsor((row.settings as { sponsor?: unknown } | null)?.sponsor) : null)
+const tiersOf = (row: Row) => cleanTiers((row.settings as { tiers?: unknown } | null)?.tiers, readFormat(row.format), Number(row.max_players))
+
+function cleanSponsor(raw: unknown): TournamentSponsor | null {
+  const o = (raw ?? {}) as Record<string, unknown>
+  const slug = String(o.slug ?? '').trim().slice(0, 80)
+  if (!slug) return null
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 500) : null)
+  return { slug, name: String(o.name ?? slug).slice(0, 80), logo: text(o.logo), link: text(o.link), needAccount: o.needAccount !== false }
+}
 
 /** The games a points league counts: from the moment it started until its end time, or until now while it has none. */
 const pointWindow = (row: Row, bracket: Bracket | null): PointWindow => ({
@@ -134,6 +153,9 @@ function mapRow(r: Row, entries: Row[], tables: Row[], livePoints?: PointRow[]):
     prizePool: Number(r.prize_pool),
     prizes: cleanPrizes(r.prizes, format, Number(r.max_players), tableSize),
     prizeNote: String(r.prize_note ?? ''),
+    kind: kindOf(r),
+    sponsor: sponsorOf(r),
+    tiers: tiersOf(r),
     maxPlayers: Number(r.max_players),
     tableSize,
     startsAt: new Date(String(r.starts_at)).toISOString(),
@@ -229,6 +251,10 @@ export type TournamentInput = {
   format: TournamentFormat
   /** A league's own settings: round pace and legs for a fixture league, counted games for a points league. */
   league?: Partial<LeagueSettings>
+  kind?: TournamentKind
+  sponsor?: TournamentSponsor | null
+  /** Ranking ranges for a league; when given they decide `prizes`. */
+  tiers?: PrizeTier[]
 }
 
 /** What may still change once the first matches are open. */
@@ -280,6 +306,12 @@ function ensureColumns() {
     await pool.query(`CREATE TABLE IF NOT EXISTS tournament_payouts (
       tournament_id int NOT NULL, player_key text NOT NULL, place int NOT NULL, amount int NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (tournament_id, player_key))`)
+    // A sponsor tournament pays cash outside the site: each place owed is kept here until the panel marks it paid.
+    await pool.query(`CREATE TABLE IF NOT EXISTS tournament_cash_prizes (
+      tournament_id int NOT NULL, player_key text NOT NULL, user_id text, name text NOT NULL, place int NOT NULL,
+      label text NOT NULL, amount int NOT NULL, sponsor text NOT NULL, account text,
+      status text NOT NULL DEFAULT 'bekliyor', paid_at timestamptz, paid_by text,
+      created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (tournament_id, player_key))`)
     // The clock looks up a tournament's open tables every time it runs; without this it reads every table on the site.
     if (!indexes.includes('game_tables_tournament_idx')) {
       await pool
@@ -297,7 +329,8 @@ function ensureColumns() {
 function prizeColumns(t: TournamentInput) {
   const seats = tournamentSeats(t.game) ?? 2
   const maxPlayers = clampPlayers(t.maxPlayers, t.format)
-  const prizes = cleanPrizes(t.prizes, t.format, maxPlayers, seats)
+  const tiers = cleanTiers(t.tiers, t.format, maxPlayers)
+  const prizes = cleanPrizes(tiers.length ? tiersToPrizes(tiers) : t.prizes, t.format, maxPlayers, seats)
   return { maxPlayers, seats, prizes: JSON.stringify(prizes), pool: prizeTotal(t.format, maxPlayers, prizes, seats) }
 }
 
@@ -307,6 +340,8 @@ const settingsOf = (t: TournamentInput) => {
     joinMinutes: cleanJoinMinutes(t.joinMinutes),
     ...(matchLength === null ? {} : { matchLength }),
     ...(t.format === 'eleme' ? {} : { league: cleanLeague(t.league) }),
+    ...(t.kind === 'sponsor' && t.sponsor ? { kind: 'sponsor', sponsor: cleanSponsor(t.sponsor) } : {}),
+    ...(t.format !== 'eleme' && t.tiers?.length ? { tiers: cleanTiers(t.tiers, t.format, clampPlayers(t.maxPlayers, t.format)) } : {}),
   })
 }
 
@@ -533,6 +568,7 @@ export async function joinTournament(m: Member, id: number) {
 async function joinTournamentLocked(m: Member, id: number) {
   // The wallet has to exist before the transaction: creating it inside would be rolled back with a refused entry.
   await Promise.all([ensureAll(), getBalance(m.id)])
+  await assertSponsorEntry(m.id, id)
   const paid = await withTournament(id, async (client, row) => {
     if (!row || row.status !== 'kayit') throw new Error('Bu turnuvanın kayıtları kapalı.')
     // Entries close at the start time itself, not whenever the start happens to be processed.
@@ -554,6 +590,26 @@ async function joinTournamentLocked(m: Member, id: number) {
     return { fee, title: String(row.title) }
   })
   if (paid.fee > 0) await noteFee(m.id, m.name, `Kayıt: ${paid.title}`, paid.fee, false)
+}
+
+/**
+ * A sponsor tournament pays cash into the member's account at that sponsor and is part of the sponsor area:
+ * the member must have confirmed being 18 and, when the panel asks for it, have an approved account there.
+ */
+async function assertSponsorEntry(userId: string, id: number) {
+  const r = await pool.query('SELECT settings, format, max_players FROM tournaments WHERE id = $1', [id])
+  const row = r.rows[0]
+  if (!row) return
+  const sponsor = sponsorOf(row)
+  if (!sponsor) return
+  const adult = await pool.query('SELECT 1 FROM member_adults WHERE user_id = $1', [userId]).then((x) => x.rowCount! > 0).catch(() => false)
+  if (!adult) throw new Error('Sponsor turnuvasına katılmak için önce Sponsorlar bölümünde 18 yaşından büyük olduğunu onayla.')
+  if (!sponsor.needAccount) return
+  const linked = await pool
+    .query(`SELECT 1 FROM sponsor_accounts WHERE user_id = $1 AND site_id = $2 AND status = 'approved'`, [userId, sponsor.slug])
+    .then((x) => x.rowCount! > 0)
+    .catch(() => false)
+  if (!linked) throw new Error(`Bu turnuvanın ödülü ${sponsor.name} hesabına nakit ödenir. Katılmak için Profil → Hesaplar bölümünden ${sponsor.name} hesabını bağla ve onaylanmasını bekle.`)
 }
 
 export async function leaveTournament(m: Member, id: number) {
@@ -830,9 +886,14 @@ async function finishTournament(client: PoolClient, row: Row, played: Bracket, r
     reason === 'sure',
   )
   const prizes: PaidPrize[] = []
+  const sponsor = sponsorOf(row)
   for (const p of payouts) {
     const player = entries.rows.find((x) => entryKey(x) === p.key)
     if (!player?.user_id) continue
+    if (sponsor) {
+      await oweCashIn(client, Number(row.id), sponsor, { userId: String(player.user_id), name: String(player.nickname), key: p.key }, p)
+      continue
+    }
     const paid = await payPrizeIn(client, Number(row.id), { userId: String(player.user_id), name: String(player.nickname), key: p.key }, p)
     if (paid) prizes.push(paid)
   }
@@ -861,6 +922,63 @@ async function payPrizeIn(client: PoolClient, tournamentId: number, player: { us
   }
   const what = prize.shared ? 'Süre bitimi ödül payı' : prize.place === 0 ? 'Şampiyonluk' : `${prize.label} sıra ödülü`
   return { userId: player.userId, name: player.name, amount: prize.amount, what }
+}
+
+/**
+ * A sponsor tournament's place: no coin moves, the place is written down for the sponsor to pay in cash.
+ * The member's approved account at that sponsor is copied so the panel knows where the money goes.
+ */
+async function oweCashIn(client: PoolClient, tournamentId: number, sponsor: TournamentSponsor, player: { userId: string; name: string; key: string }, prize: Payout) {
+  if (!Number.isInteger(prize.amount) || prize.amount <= 0) return
+  await client.query('SAVEPOINT cash_account')
+  const account = await client
+    .query(`SELECT username FROM sponsor_accounts WHERE user_id = $1 AND site_id = $2 AND status = 'approved' LIMIT 1`, [player.userId, sponsor.slug])
+    .then((r) => (r.rows[0]?.username ? String(r.rows[0].username) : null))
+    .catch(() => null)
+  await client.query(account === null ? 'ROLLBACK TO SAVEPOINT cash_account' : 'RELEASE SAVEPOINT cash_account')
+  const label = prize.shared ? 'Süre bitimi payı' : prize.label
+  await client.query(
+    `INSERT INTO tournament_cash_prizes (tournament_id, player_key, user_id, name, place, label, amount, sponsor, account)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (tournament_id, player_key) DO NOTHING`,
+    [tournamentId, player.key, player.userId, player.name, prize.place, label, prize.amount, sponsor.slug, account],
+  )
+}
+
+const cashRow = (r: Row): CashPrize => ({
+  tournamentId: Number(r.tournament_id),
+  playerKey: String(r.player_key),
+  userId: (r.user_id as string | null) ?? null,
+  name: String(r.name),
+  label: String(r.label),
+  amount: Number(r.amount),
+  account: (r.account as string | null) ?? null,
+  status: r.status === 'odendi' ? 'odendi' : 'bekliyor',
+  paidAt: isoOrNull(r.paid_at),
+})
+
+/** Cash places owed for one sponsor tournament, best place first. */
+export async function listCashPrizes(tournamentId: number): Promise<CashPrize[]> {
+  await ensureColumns()
+  const r = await pool.query('SELECT * FROM tournament_cash_prizes WHERE tournament_id = $1 ORDER BY place ASC, name ASC', [tournamentId])
+  return r.rows.map(cashRow)
+}
+
+/** Cash places still unpaid, across every sponsor tournament, for the panel's reminder. */
+export async function countUnpaidCash(): Promise<number> {
+  await ensureColumns()
+  const r = await pool.query(`SELECT count(*)::int AS n FROM tournament_cash_prizes WHERE status = 'bekliyor'`)
+  return Number(r.rows[0]?.n ?? 0)
+}
+
+export async function markCashPrize(tournamentId: number, playerKey: string, paid: boolean, by: string) {
+  await ensureColumns()
+  const r = await pool.query(
+    paid
+      ? `UPDATE tournament_cash_prizes SET status = 'odendi', paid_at = now(), paid_by = $3 WHERE tournament_id = $1 AND player_key = $2 AND status = 'bekliyor' RETURNING *`
+      : `UPDATE tournament_cash_prizes SET status = 'bekliyor', paid_at = NULL, paid_by = NULL WHERE tournament_id = $1 AND player_key = $2 AND status = 'odendi' AND $3::text IS NOT NULL RETURNING *`,
+    [tournamentId, playerKey, by],
+  )
+  return r.rows[0] ? cashRow(r.rows[0]) : null
 }
 
 /** Changes one match of a running tournament, then opens the next round or closes the tournament. */

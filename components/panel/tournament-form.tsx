@@ -38,9 +38,11 @@ import {
   type TournamentFormat,
   type TournamentTemplate,
 } from '@/lib/tournaments-shared'
-import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, effectivePrizes, isPlayerCount, playerOptions, prizePlaces, prizeTotal, snapPlayers } from '@/lib/tournament-prizes'
+import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, MAX_PRIZE_TIERS, effectivePrizes, tierLabel, isPlayerCount, playerOptions, prizePlaces, prizeTotal, snapPlayers } from '@/lib/tournament-prizes'
 import { MAX_LEAGUE_PLAYERS } from '@/lib/league'
-import { saveTournament } from '@/app/panel/arena-actions'
+import useSWR from 'swr'
+import { saveTournament, sponsorChoices } from '@/app/panel/arena-actions'
+import { KIND_LABEL, prizeUnit, type PrizeTier, type TournamentKind } from '@/lib/tournaments-shared'
 import type { ActionState } from '@/app/panel/actions'
 import { Flash } from '@/components/panel/flash'
 
@@ -102,6 +104,30 @@ export function Feedback({ state }: { state: ActionState }) {
 /** Prize rows a form opens with; more are added one place at a time. */
 const START_PRIZE_ROWS = 3
 
+type TierDraft = { from: string; to: string; amount: string }
+const toDraft = (t: PrizeTier): TierDraft => ({ from: String(t.from), to: String(t.to), amount: String(t.amount) })
+/** The ladder most sponsor tournaments are written with: the podium, then a shared range. */
+const DEFAULT_TIERS: PrizeTier[] = [
+  { from: 1, to: 1, amount: 0 },
+  { from: 2, to: 2, amount: 0 },
+  { from: 3, to: 3, amount: 0 },
+  { from: 4, to: 4, amount: 0 },
+  { from: 5, to: 8, amount: 0 },
+]
+const readDraft = (d: TierDraft) => ({ from: Math.floor(Number(d.from) || 0), to: Math.floor(Number(d.to) || 0), amount: Math.max(0, Math.round(Number(d.amount) || 0)) })
+
+/** What is wrong with a ladder, or null. Places must run in order, without overlap, inside the field. */
+function tierFault(drafts: TierDraft[], maxPlayers: number) {
+  let last = 0
+  for (const d of drafts.map(readDraft)) {
+    if (d.from < 1 || d.to < d.from) return 'Her satırda bitiş sırası başlangıçtan küçük olamaz.'
+    if (d.from <= last) return `${d.from}. sıra iki aralıkta birden var. Aralıklar sırayla ve çakışmadan yazılmalı.`
+    if (d.to > maxPlayers) return `Kontenjan ${maxPlayers} kişi; ${d.to}. sıraya ödül yazılamaz.`
+    last = d.to
+  }
+  return null
+}
+
 /** Tomorrow in Istanbul at the template's hour, so a weekly cup reopens with one date change at most. */
 function tomorrowAt(time: string) {
   return `${new Date(Date.now() + 27 * 3600000).toISOString().slice(0, 10)}T${time}`
@@ -143,6 +169,13 @@ export function TournamentForm({
   const [title, setTitle] = useState(from?.title ?? '')
   const [entryFee, setEntryFee] = useState(String(from?.entryFee ?? 100))
   const [joinMinutes, setJoinMinutes] = useState(from?.joinMinutes ?? DEFAULT_JOIN_MINUTES)
+  const [kind, setKind] = useState<TournamentKind>(t?.kind ?? 'alkanka')
+  const [sponsorSlug, setSponsorSlug] = useState(t?.sponsor?.slug ?? '')
+  const [needAccount, setNeedAccount] = useState(t?.sponsor?.needAccount ?? true)
+  const sponsors = useSWR(kind === 'sponsor' ? 'panel:sponsor-choices' : null, () => sponsorChoices())
+  const unit = prizeUnit(kind)
+  const [tierMode, setTierMode] = useState(Boolean(t?.tiers.length))
+  const [tiers, setTiers] = useState<TierDraft[]>(() => (t?.tiers.length ? t.tiers : DEFAULT_TIERS).map(toDraft))
   /** Opens the step a field sits in and lets the browser say what is wrong with it. */
   const showInvalid = (el: FormField) => {
     setStep(Number(el.closest<HTMLElement>('[data-step]')?.dataset.step ?? step))
@@ -184,7 +217,10 @@ export function TournamentForm({
   // A row is a place a prize was added for; a smaller field or another format has fewer places to offer.
   const rows = prizes.slice(0, places.length)
   const amounts = rows.map((v) => Math.max(0, Math.round(Number(v) || 0)))
-  const total = prizeTotal(format, maxPlayers, amounts, seats)
+  const ladder = tierMode && format !== 'eleme'
+  const fault = ladder ? tierFault(tiers, maxPlayers) : null
+  const total = ladder ? tiers.map(readDraft).reduce((sum, d) => sum + d.amount * Math.max(0, d.to - d.from + 1), 0) : prizeTotal(format, maxPlayers, amounts, seats)
+  const paidPlaces = ladder ? tiers.map(readDraft).filter((d) => d.amount > 0).length : amounts.filter((n) => n > 0).length
   const nextPlace = places[rows.length]
   const legacySize = Boolean(from && !isPlayerCount(format, from.maxPlayers, seats))
   const legacyFormat = Boolean(from && from.format !== format && from.game === game)
@@ -223,6 +259,9 @@ export function TournamentForm({
       <input type="hidden" name="id" value={t?.id ?? 0} />
       <input type="hidden" name="tz" value={ISTANBUL_OFFSET} />
       <input type="hidden" name="rules" value={from?.rules ?? ''} />
+      <input type="hidden" name="kind" value={kind} />
+      {kind === 'sponsor' && <input type="hidden" name="needAccount" value={needAccount ? '1' : '0'} />}
+      {ladder && <input type="hidden" name="tiers" value={JSON.stringify(tiers.map(readDraft).filter((d) => d.amount > 0))} />}
       <ol className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" aria-label="Form adımları">
         {STEPS.map((label, i) => (
           <li key={label}>
@@ -242,6 +281,56 @@ export function TournamentForm({
         ))}
       </ol>
       <div data-step={0} className={cn('grid gap-4 sm:grid-cols-2', step !== 0 && 'hidden')}>
+        <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:col-span-2">
+          <legend className="px-1 text-xs font-semibold text-muted-foreground">Turnuva türü</legend>
+          <div role="radiogroup" aria-label="Turnuva türü" className="grid gap-2 sm:grid-cols-2">
+            {(['alkanka', 'sponsor'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                disabled={Boolean(t) && t?.kind !== k && t?.entries.length ? true : false}
+                onClick={() => setKind(k)}
+                className={cn(
+                  'flex flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors disabled:opacity-50',
+                  kind === k ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary',
+                )}
+              >
+                <span className="text-sm font-bold text-foreground">{KIND_LABEL[k]}</span>
+                <span className="text-xs leading-relaxed text-muted-foreground">
+                  {k === 'alkanka' ? 'Ödüller Kanka Coin (KC). Turnuva bitince kazananın hesabına kendiliğinden yüklenir.' : 'Ödüller nakit (₺). Sponsor öder; site kazananları ve sponsor hesaplarını ödeme listesine yazar.'}
+                </span>
+              </button>
+            ))}
+          </div>
+          {kind === 'sponsor' && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={labelCls}>
+                Sponsor
+                <select name="sponsor" required value={sponsorSlug} onChange={(e) => setSponsorSlug(e.target.value)} className={field}>
+                  <option value="">{sponsors.isLoading ? 'Sponsorlar yükleniyor…' : 'Sponsor seç'}</option>
+                  {(sponsors.data ?? []).map((s) => (
+                    <option key={s.slug} value={s.slug} disabled={!s.active}>
+                      {s.name}
+                      {s.active ? '' : ' (kapalı)'}
+                    </option>
+                  ))}
+                </select>
+                {sponsors.error && <span className="font-normal text-destructive">Sponsor listesi okunamadı. Sayfayı yenile.</span>}
+              </label>
+              <label className="flex items-start gap-2 self-end rounded-lg border border-border px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                <input type="checkbox" checked={needAccount} onChange={(e) => setNeedAccount(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" />
+                <span>
+                  <span className="font-semibold text-foreground">Onaylı sponsor hesabı şart.</span> Üye bu sponsordaki hesabını bağlamadan ve hesap onaylanmadan kayıt olamaz; nakit ödül o hesaba gider.
+                </span>
+              </label>
+              <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
+                Sponsor turnuvası sitede &quot;Sponsor turnuvaları&quot; bölümünde, sponsor logosuyla görünür. Katılmak için üyenin 18 yaş onayı gerekir. Katılım ücreti yine KC olarak alınır; nakit ödül sitenin bakiyesine yüklenmez.
+              </p>
+            </div>
+          )}
+        </fieldset>
         <label className={labelCls}>
           Oyun
           <select
@@ -483,8 +572,30 @@ export function TournamentForm({
           <input type="number" name="entryFee" min={0} max={100000} required value={entryFee} onChange={(e) => setEntryFee(e.target.value)} className={field} />
         </label>
         <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:col-span-2">
-          <legend className="px-1 text-xs font-semibold text-muted-foreground">Sıralama ödülleri (KC)</legend>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <legend className="px-1 text-xs font-semibold text-muted-foreground">{`Sıralama ödülleri (${unit === '₺' ? '₺, nakit' : 'KC'})`}</legend>
+          {format !== 'eleme' && (
+            <div role="radiogroup" aria-label="Ödül yazma şekli" className="flex flex-wrap gap-2">
+              {[
+                [false, 'Sıra sıra yaz'],
+                [true, 'Sıra aralıklarıyla yaz (ör. 5.–8. kişi başı)'],
+              ].map(([value, label]) => (
+                <button
+                  key={String(value)}
+                  type="button"
+                  role="radio"
+                  aria-checked={tierMode === value}
+                  onClick={() => setTierMode(value as boolean)}
+                  className={cn('rounded-lg border px-3 py-1.5 text-xs font-bold', tierMode === value ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary')}
+                >
+                  {label as string}
+                </button>
+              ))}
+            </div>
+          )}
+          {ladder && (
+            <TierEditor tiers={tiers} setTiers={setTiers} unit={unit} maxPlayers={maxPlayers} fault={fault} />
+          )}
+          <div className={cn('grid gap-3 sm:grid-cols-2 lg:grid-cols-4', ladder && 'hidden')}>
             {rows.map((value, i) => {
               const place = places[i]
               return (
@@ -494,7 +605,8 @@ export function TournamentForm({
                   </span>
                   <input
                     type="number"
-                    name={`prize${i}`}
+                    name={ladder ? undefined : `prize${i}`}
+                    disabled={ladder}
                     min={0}
                     max={MAX_PRIZE_KC}
                     required
@@ -504,14 +616,14 @@ export function TournamentForm({
                   />
                   {place.count > 1 && (
                     <span className="font-normal">
-                      {`En fazla ${place.count} oyuncu · bu sıraya toplam ${(amounts[i] * place.count).toLocaleString('tr-TR')} KC`}
+                      {`En fazla ${place.count} oyuncu · bu sıraya toplam ${(amounts[i] * place.count).toLocaleString('tr-TR')} ${unit}`}
                     </span>
                   )}
                 </label>
               )
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={cn('flex flex-wrap items-center gap-2', ladder && 'hidden')}>
             {nextPlace && (
               <button
                 type="button"
@@ -535,10 +647,12 @@ export function TournamentForm({
             {!nextPlace && <span className="text-xs text-muted-foreground">Bu kontenjanda ödül yazılabilecek bütün sıralar eklendi.</span>}
           </div>
           <p className={cn('text-xs leading-relaxed text-muted-foreground', total > MAX_PRIZE_POOL_KC && 'text-destructive')} aria-live="polite">
-            Toplam ödül havuzu: <span className={cn('font-bold', total > MAX_PRIZE_POOL_KC ? 'text-destructive' : 'text-foreground')}>{total.toLocaleString('tr-TR')} KC</span>.{' '}
+            Toplam ödül havuzu: <span className={cn('font-bold', total > MAX_PRIZE_POOL_KC ? 'text-destructive' : 'text-foreground')}>{total.toLocaleString('tr-TR')} {unit}</span>.{' '}
             {total > MAX_PRIZE_POOL_KC
-              ? `Havuz en fazla ${MAX_PRIZE_POOL_KC.toLocaleString('tr-TR')} KC olabilir; kişi başı yazılan sıraların tutarını düşür.`
-              : 'Sitede bu toplam gösterilir. Turnuva bitince her sıranın ödülü o oyuncunun hesabına kendiliğinden yüklenir. İstediğin kadar kazanan sıra ekleyebilirsin; ödül vermek istemediğin sırayı 0 bırak.'}
+              ? `Havuz en fazla ${MAX_PRIZE_POOL_KC.toLocaleString('tr-TR')} ${unit} olabilir; kişi başı yazılan sıraların tutarını düşür.`
+              : kind === 'sponsor'
+                ? 'Sitede bu toplam nakit ödül olarak gösterilir. Turnuva bitince kazananlar ve sponsor hesapları panelde "Nakit ödül listesi"ne yazılır; ödemeyi sponsor yapar, sen "Ödendi" diye işaretlersin. Ödül vermek istemediğin sırayı 0 bırak.'
+                : 'Sitede bu toplam gösterilir. Turnuva bitince her sıranın ödülü o oyuncunun hesabına kendiliğinden yüklenir. İstediğin kadar kazanan sıra ekleyebilirsin; ödül vermek istemediğin sırayı 0 bırak.'}
             {pointsLeague
               ? ' Puan liginde her sıra tek oyuncudur, bitiş saatindeki puan tablosuna göre belirlenir. Sayılan bir oyunu olmayan oyuncu ödül alamaz; o sıranın ödülü ödenmez.'
               : shared
@@ -550,13 +664,14 @@ export function TournamentForm({
         </fieldset>
         <label className={cn(labelCls, 'sm:col-span-2')}>
           Ödül notu (isteğe bağlı)
-          <input name="prizeNote" maxLength={120} defaultValue={from?.prizeNote} placeholder="1. 3.000 KC · 2. 1.500 KC · 3. 500 KC" className={field} />
+          <input name="prizeNote" maxLength={120} defaultValue={from?.prizeNote} placeholder={kind === 'sponsor' ? 'Ödüller turnuva bitiminden sonra 48 saat içinde hesabına yatar' : '1. 3.000 KC · 2. 1.500 KC · 3. 500 KC'} className={field} />
         </label>
       </div>
       <div data-step={3} className={cn('flex flex-col gap-3', step !== 3 && 'hidden')}>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 rounded-xl border border-border p-4 text-sm">
           {(
             [
+              ['Tür', kind === 'sponsor' ? (sponsorSlug ? `${KIND_LABEL.sponsor} · ${sponsors.data?.find((s) => s.slug === sponsorSlug)?.name ?? sponsorSlug}${needAccount ? ' · onaylı hesap şart' : ''}` : null) : KIND_LABEL.alkanka],
               ['Turnuva', title.trim().length >= 3 ? title.trim() : null],
               ['Oyun', ARENA_META[game].title],
               [
@@ -571,7 +686,10 @@ export function TournamentForm({
               ['Bitiş', Number.isNaN(length) || length < MIN_TOURNAMENT_MINUTES || tooShort ? null : `${inputDayText(inputMs(times.end))} · ${lengthText(length)}`],
               ['Kontenjan', `${maxPlayers} oyuncu`],
               ['Katılım ücreti', Number(entryFee) > 0 ? `${Number(entryFee).toLocaleString('tr-TR')} KC` : 'Ücretsiz'],
-              ['Ödül havuzu', total > MAX_PRIZE_POOL_KC ? null : `${total.toLocaleString('tr-TR')} KC · ${amounts.filter((n) => n > 0).length} sıraya ödül`],
+              ['Ödül havuzu', total > MAX_PRIZE_POOL_KC || fault ? null : `${total.toLocaleString('tr-TR')} ${unit} · ${paidPlaces} ${ladder ? 'aralığa' : 'sıraya'} ödül`],
+              ...(ladder && !fault
+                ? [['Sıralama', tiers.map(readDraft).filter((d) => d.amount > 0).map((d) => `${tierLabel(d)} ${d.amount.toLocaleString('tr-TR')} ${unit}${d.to > d.from ? ' kişi başı' : ''}`).join(' · ') || 'Ödül yazılmadı'] as [string, string]]
+                : []),
               ...(pointsLeague ? [] : [['Maça giriş süresi', `${joinMinutes} dakika`] as [string, string]]),
               ...(!pointsLeague && matchLengthOf(game, matchLength) ? [['Maç uzunluğu', matchLengthOf(game, matchLength)?.label ?? ''] as [string, string]] : []),
             ] as [string, string | null][]
@@ -624,6 +742,89 @@ export function TournamentForm({
 }
 
 /** Players are paired and fees are paid: only the end time and the two texts can still change. */
+const MEDALS = ['bg-primary text-primary-foreground', 'bg-secondary text-foreground', 'bg-secondary text-foreground']
+
+/** Ranking ranges for a league: each row pays every place from its first to its last the same amount. */
+function TierEditor({
+  tiers,
+  setTiers,
+  unit,
+  maxPlayers,
+  fault,
+}: {
+  tiers: TierDraft[]
+  setTiers: (next: TierDraft[]) => void
+  unit: string
+  maxPlayers: number
+  fault: string | null
+}) {
+  const edit = (i: number, patch: Partial<TierDraft>) => setTiers(tiers.map((d, j) => (j === i ? { ...d, ...patch } : d)))
+  const last = tiers.length ? readDraft(tiers[tiers.length - 1]).to : 0
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-2 px-1 text-xs font-semibold text-muted-foreground sm:grid">
+        <span>İlk sıra</span>
+        <span>Son sıra</span>
+        <span>{`Kişi başı ödül (${unit})`}</span>
+        <span className="sr-only">Sil</span>
+      </div>
+      <ol className="flex flex-col gap-2">
+        {tiers.map((d, i) => {
+          const r = readDraft(d)
+          const count = Math.max(0, r.to - r.from + 1)
+          return (
+            <li key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 rounded-lg border border-border p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center sm:border-0 sm:p-0">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums', MEDALS[r.from - 1] ?? 'bg-secondary text-muted-foreground')}>{r.from || '?'}</span>
+                <span className="sr-only">{`${i + 1}. satır ilk sıra`}</span>
+                <input type="number" min={1} max={maxPlayers} value={d.from} onChange={(e) => edit(i, { from: e.target.value, ...(Number(d.to) < Number(e.target.value) ? { to: e.target.value } : {}) })} className={field} />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                <span className="sr-only">{`${i + 1}. satır son sıra`}</span>
+                <input type="number" min={1} max={maxPlayers} value={d.to} onChange={(e) => edit(i, { to: e.target.value })} className={field} />
+              </label>
+              <label className="col-span-2 flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-1">
+                <span className="sr-only">{`${i + 1}. satır kişi başı ödül`}</span>
+                <span className="flex items-center gap-2">
+                  <input type="number" min={0} max={MAX_PRIZE_KC} value={d.amount} onChange={(e) => edit(i, { amount: e.target.value })} className={field} />
+                  <span className="shrink-0 font-semibold text-foreground">{unit}</span>
+                </span>
+                {count > 1 && r.amount > 0 && <span>{`${tierLabel(r)} · ${count} kişi · toplam ${(r.amount * count).toLocaleString('tr-TR')} ${unit}`}</span>}
+              </label>
+              <button
+                type="button"
+                onClick={() => setTiers(tiers.filter((_, j) => j !== i))}
+                disabled={tiers.length <= 1}
+                aria-label={`${tierLabel(r)} satırını sil`}
+                className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-40 sm:col-span-1"
+              >
+                <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sm:sr-only">Sil</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={tiers.length >= MAX_PRIZE_TIERS || last >= maxPlayers}
+          onClick={() => setTiers([...tiers, { from: String(last + 1), to: String(Math.min(maxPlayers, last + 1)), amount: '0' }])}
+          className="flex items-center gap-1.5 rounded-lg border border-primary/50 px-3 py-2 text-xs font-bold text-foreground hover:bg-primary/10 disabled:opacity-40"
+        >
+          <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+          {last >= maxPlayers ? 'Kontenjandaki bütün sıralar yazıldı' : `Aralık ekle (${last + 1}. sıradan)`}
+        </button>
+      </div>
+      {fault && (
+        <p role="alert" className="text-xs font-semibold text-destructive">
+          {fault}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function RunningForm({ t, onSaved }: { t: Tournament; onSaved?: () => void }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, form) => {
     const next = await saveTournament(prev, form)

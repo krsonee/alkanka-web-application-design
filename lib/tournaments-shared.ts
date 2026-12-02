@@ -278,6 +278,11 @@ export type Tournament = {
   /** KC per finishing place, best first. Empty on older tournaments, where the champion takes the whole pool. */
   prizes: number[]
   prizeNote: string
+  /** `alkanka`: prizes are KC paid by the site. `sponsor`: prizes are cash (TL) the sponsor pays out by hand. */
+  kind: TournamentKind
+  sponsor: TournamentSponsor | null
+  /** Ranking ranges written in the panel ("5.–8. kişi başı"); empty when the prizes were written place by place. */
+  tiers: PrizeTier[]
   maxPlayers: number
   /** Players per table: 2 for a duel, 4 at shared tables. A running tournament keeps the size it started with. */
   tableSize: number
@@ -374,3 +379,38 @@ export type TournamentTemplate = {
 }
 
 export const displayName = (t: Pick<Tournament, 'names'>, key: string | null) => (key ? (t.names[key] ?? key) : null)
+
+export const TOURNAMENT_KINDS = ['alkanka', 'sponsor'] as const
+export type TournamentKind = (typeof TOURNAMENT_KINDS)[number]
+export const isTournamentKind = (v: unknown): v is TournamentKind => v === 'alkanka' || v === 'sponsor'
+export const KIND_LABEL: Record<TournamentKind, string> = { alkanka: 'Alkanka turnuvası', sponsor: 'Sponsor turnuvası' }
+
+/** Snapshot of the sponsor taken when the tournament is saved; `slug` is the sponsor's id in `sites` and `sponsor_accounts`. */
+export type TournamentSponsor = {
+  slug: string
+  name: string
+  logo: string | null
+  link: string | null
+  /** Entry needs an approved account at this sponsor, so the cash prize has somewhere to go. */
+  needAccount: boolean
+}
+
+/** Places `from` to `to` (1-based, inclusive) each get `amount`. */
+export type PrizeTier = { from: number; to: number; amount: number }
+
+export const prizeUnit = (kind: TournamentKind) => (kind === 'sponsor' ? '₺' : 'KC')
+export const prizeText = (amount: number, kind: TournamentKind) => `${amount.toLocaleString('tr-TR')} ${prizeUnit(kind)}`
+
+export type CashPrizeStatus = 'bekliyor' | 'odendi'
+/** A cash place owed by the sponsor of a finished sponsor tournament. */
+export type CashPrize = {
+  tournamentId: number
+  playerKey: string
+  userId: string | null
+  name: string
+  label: string
+  amount: number
+  account: string | null
+  status: CashPrizeStatus
+  paidAt: string | null
+}

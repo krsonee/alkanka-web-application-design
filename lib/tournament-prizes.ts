@@ -1,6 +1,6 @@
 import { bracketChampion, isDecided, isRealMatch, passedOn, type Bracket } from './bracket'
 import { MAX_LEAGUE_PLAYERS, leagueStandings } from './league'
-import { MAX_TOURNAMENT_PLAYERS, TABLE_PASS, type TournamentFormat } from './tournaments-shared'
+import { MAX_TOURNAMENT_PLAYERS, TABLE_PASS, type PrizeTier, type TournamentFormat } from './tournaments-shared'
 
 type Format = TournamentFormat
 
@@ -194,4 +194,62 @@ export function tournamentPayouts(
   const share = Math.floor(seats.slice(0, left.length).reduce((sum, amount) => sum + amount, 0) / left.length)
   if (share > 0) for (const key of left) out.push({ key, place: -1, amount: share, label: 'paylaşım', shared: true })
   return out
+}
+
+export const MAX_PRIZE_TIERS = 40
+
+/**
+ * Ranking ranges for a league or points league, where every place is its own rank. Sorted, cut to the field,
+ * overlaps dropped. A knockout has no tiers: its losing semi-finalists cannot be told apart, so its places stay fixed.
+ */
+export function cleanTiers(raw: unknown, format: Format, maxPlayers: number): PrizeTier[] {
+  if (format === 'eleme' || !Array.isArray(raw)) return []
+  const most = Math.max(1, Math.min(format === 'lig' ? MAX_LEAGUE_PLAYERS : MAX_TOURNAMENT_PLAYERS, maxPlayers))
+  const list = raw
+    .map((t) => {
+      const o = (t ?? {}) as Record<string, unknown>
+      const from = Math.floor(Number(o.from))
+      const to = Math.floor(Number(o.to ?? o.from))
+      const amount = Math.round(Number(o.amount))
+      return { from, to, amount }
+    })
+    .filter((t) => Number.isFinite(t.from) && Number.isFinite(t.to) && t.from >= 1 && t.to >= t.from && t.from <= most && t.amount > 0)
+    .map((t) => ({ from: t.from, to: Math.min(t.to, most), amount: Math.min(MAX_PRIZE_KC, t.amount) }))
+    .sort((a, b) => a.from - b.from)
+  const out: PrizeTier[] = []
+  for (const t of list) {
+    const last = out[out.length - 1]
+    if (last && t.from <= last.to) continue
+    out.push(t)
+    if (out.length >= MAX_PRIZE_TIERS) break
+  }
+  return out
+}
+
+/** The same ranges written place by place, the form every payout reads. */
+export function tiersToPrizes(tiers: PrizeTier[]): number[] {
+  const out: number[] = []
+  for (const t of tiers) for (let p = t.from; p <= t.to; p++) out[p - 1] = t.amount
+  return Array.from({ length: out.length }, (_, i) => out[i] ?? 0)
+}
+
+export const tierLabel = (t: PrizeTier) => (t.from === t.to ? `${t.from}.` : `${t.from}.–${t.to}.`)
+
+/** Rows the site lists: the panel's ranges when it wrote some, otherwise one row per paid place. */
+export function prizeRows(t: { format: Format; maxPlayers: number; tableSize: number; prizes: number[]; prizePool: number; tiers: PrizeTier[] }) {
+  if (t.format !== 'eleme' && t.tiers.length) {
+    return t.tiers.map((tier) => ({
+      key: `t${tier.from}`,
+      label: tierLabel(tier),
+      hint: tier.from === 1 && tier.to === 1 ? 'şampiyon' : tier.to > tier.from ? 'kişi başı' : 'puan durumuna göre',
+      amount: tier.amount,
+      count: tier.to - tier.from + 1,
+      places: Array.from({ length: tier.to - tier.from + 1 }, (_, i) => tier.from - 1 + i),
+    }))
+  }
+  const prizes = effectivePrizes(t)
+  const places = prizePlaces(t.format, t.maxPlayers, t.tableSize)
+  return prizes.flatMap((amount, i) =>
+    amount > 0 && places[i] ? [{ key: `p${i}`, label: places[i].label, hint: places[i].hint.replace(', kişi başı', ''), amount, count: places[i].count, places: [i] }] : [],
+  )
 }

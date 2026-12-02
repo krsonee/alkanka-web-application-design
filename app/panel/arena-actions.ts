@@ -15,6 +15,8 @@ import {
   createTournament,
   deleteTournament,
   getTournament,
+  listCashPrizes,
+  markCashPrize,
   removeEntry,
   startTournament,
   updateRunningTournament,
@@ -43,7 +45,9 @@ import {
   type MatchRecord,
 } from '@/lib/tournaments-shared'
 import { MAX_LEAGUE_PLAYERS } from '@/lib/league'
-import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, cleanPrizes, isPlayerCount, playerRuleText, prizePlaces, prizeTotal } from '@/lib/tournament-prizes'
+import { MAX_PRIZE_KC, MAX_PRIZE_POOL_KC, cleanPrizes, cleanTiers, isPlayerCount, playerRuleText, prizePlaces, prizeTotal, tiersToPrizes } from '@/lib/tournament-prizes'
+import { listSites } from '@/lib/sites'
+import { isTournamentKind, prizeUnit, type TournamentKind, type TournamentSponsor } from '@/lib/tournaments-shared'
 import type { ActionState } from './actions'
 
 const MAX_BET_OPTIONS = 8
@@ -146,6 +150,32 @@ const readTexts = (form: FormData) => ({
   prizeNote: String(form.get('prizeNote') ?? '').trim().slice(0, 120),
 })
 
+/** Which kind of tournament the form is for, with the sponsor it belongs to. A sponsor tournament needs an open sponsor. */
+async function readKind(form: FormData): Promise<{ kind: TournamentKind; sponsor: TournamentSponsor | null }> {
+  const raw = form.get('kind')
+  const kind: TournamentKind = isTournamentKind(raw) ? raw : 'alkanka'
+  if (kind === 'alkanka') return { kind, sponsor: null }
+  const slug = String(form.get('sponsor') ?? '').trim()
+  if (!slug) throw new Error('Sponsor turnuvası için sponsor seç.')
+  const site = (await listSites()).find((x) => x.slug === slug)
+  if (!site) throw new Error('Seçilen sponsor bulunamadı. Sayfayı yenile.')
+  if (!site.active) throw new Error(`${site.name} sponsor listesinde kapalı. Önce Sponsorlar bölümünden aç.`)
+  return {
+    kind,
+    sponsor: { slug: site.slug, name: site.name, logo: site.logoUrl || null, link: site.url || null, needAccount: form.get('needAccount') === '1' },
+  }
+}
+
+function readTiers(form: FormData) {
+  const raw = String(form.get('tiers') ?? '').trim()
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as unknown
+  } catch {
+    throw new Error('Sıra aralıkları okunamadı. Sayfayı yenileyip tekrar dene.')
+  }
+}
+
 function readTournament(form: FormData): TournamentInput {
   const game = String(form.get('game'))
   if (!isArenaGame(game)) throw new Error('Oyun seç.')
@@ -179,15 +209,25 @@ function readTournament(form: FormData): TournamentInput {
       `Bu lig ${leagueRounds(maxPlayers, league.legs)} tur sürer ve ${PACE_SHORT[league.pace]} açılır. Bitiş en erken ${istanbulText(earliest)} olmalı; yoksa son turlar oynanmadan lig kapanır.`,
     )
   }
+  const unit = prizeUnit(isTournamentKind(form.get('kind')) ? (form.get('kind') as TournamentKind) : 'alkanka')
+  // A league can be written as ranking ranges ("5.–8. kişi başı"); a knockout keeps its fixed places.
+  const tierInput = format === 'eleme' ? null : readTiers(form)
+  const tiers = tierInput ? cleanTiers(tierInput, format, maxPlayers) : []
+  if (tierInput && Array.isArray(tierInput) && tierInput.length && !tiers.length) throw new Error('Sıra aralıklarında geçerli bir satır yok. Başlangıç, bitiş ve tutarı kontrol et.')
+  if (tierInput && Array.isArray(tierInput) && tiers.length < tierInput.filter((t) => Number((t as { amount?: unknown })?.amount) > 0).length) {
+    throw new Error('Sıra aralıkları çakışıyor ya da kontenjanı aşıyor. Her sıra yalnızca bir aralıkta olmalı.')
+  }
   // The form only sends the places a prize was added for; the rest pay nothing.
   const prizes = cleanPrizes(
-    prizePlaces(format, maxPlayers, seats).map((_, i) => (form.get(`prize${i}`) == null ? 0 : int(form, `prize${i}`, 'Sıralama ödülü', 0, MAX_PRIZE_KC))),
+    tiers.length
+      ? tiersToPrizes(tiers)
+      : prizePlaces(format, maxPlayers, seats).map((_, i) => (form.get(`prize${i}`) == null ? 0 : int(form, `prize${i}`, 'Sıralama ödülü', 0, MAX_PRIZE_KC))),
     format,
     maxPlayers,
     seats,
   )
   if (prizeTotal(format, maxPlayers, prizes, seats) > MAX_PRIZE_POOL_KC) {
-    throw new Error(`Toplam ödül havuzu en fazla ${MAX_PRIZE_POOL_KC.toLocaleString('tr-TR')} KC olabilir. Kişi başı yazılan sıralarda tutar o sıradaki oyuncu sayısıyla çarpılır.`)
+    throw new Error(`Toplam ödül havuzu en fazla ${MAX_PRIZE_POOL_KC.toLocaleString('tr-TR')} ${unit} olabilir. Kişi başı yazılan sıralarda tutar o sıradaki oyuncu sayısıyla çarpılır.`)
   }
   return {
     format,
@@ -197,6 +237,7 @@ function readTournament(form: FormData): TournamentInput {
     rules: String(form.get('rules') ?? '').trim().slice(0, 2000),
     entryFee: int(form, 'entryFee', 'Katılım ücreti', 0, 100000),
     prizes,
+    tiers,
     maxPlayers,
     startsAt,
     endsAt,
@@ -253,11 +294,11 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
       await logPanel('tournaments', 'Devam eden turnuva güncellendi', current.title, `bitiş ${input.endsAt}`)
       return { ok: true, message: 'Bitiş saati, açıklama ve ödül notu kaydedildi. Başlamış turnuvada başka bir şey değişmez.' }
     }
-    const input = readTournament(form)
+    const input = { ...readTournament(form), ...(await readKind(form)) }
     if (!id) await createTournament(input)
     else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
-    await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} KC · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
+    await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
     return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.' }
   } catch (e) {
     return fail(e, 'Kaydedilemedi.')
@@ -371,4 +412,37 @@ export async function adminCancelTable(_: ActionState, form: FormData): Promise<
   } catch (e) {
     return fail(e, 'Masa kapatılamadı.')
   }
+}
+
+/** Cash places of a finished sponsor tournament, read when the panel opens its payout list. */
+export async function loadCashPrizes(id: number) {
+  try {
+    await requireAdmin('tournaments')
+    return { prizes: await listCashPrizes(Number(id)) }
+  } catch (e) {
+    return { message: e instanceof Error ? e.message : 'Ödül listesi okunamadı.' }
+  }
+}
+
+/** Marks one cash place as paid by the sponsor, or takes the mark back. */
+export async function setCashPrizePaid(id: number, playerKey: string, paid: boolean): Promise<ActionState> {
+  try {
+    await requireAdmin('tournaments')
+    const t = await getTournament(Number(id))
+    if (!t || t.kind !== 'sponsor') return { message: 'Sponsor turnuvası bulunamadı.' }
+    const by = 'panel'
+    const row = await markCashPrize(t.id, String(playerKey), paid, by)
+    if (!row) return { message: 'Bu satır az önce değişti. Listeyi yenile.' }
+    await logPanel('tournaments', paid ? 'Nakit ödül ödendi işaretlendi' : 'Nakit ödül işareti kaldırıldı', t.title, `${row.label} ${row.name} · ${row.amount} ₺${row.account ? ` · hesap ${row.account}` : ''}`)
+    refresh()
+    return { ok: true, message: paid ? 'Ödendi olarak işaretlendi.' : 'İşaret kaldırıldı.' }
+  } catch (e) {
+    return fail(e, 'Kaydedilemedi.')
+  }
+}
+
+/** Sponsors a sponsor tournament can belong to, for the tournament form. */
+export async function sponsorChoices(): Promise<{ slug: string; name: string; active: boolean }[]> {
+  await requireAdmin('tournaments')
+  return (await listSites()).map((s) => ({ slug: s.slug, name: s.name, active: s.active }))
 }

@@ -8,6 +8,8 @@ import { Check, ChevronDown, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ARENA_META } from '@/lib/arena'
 import { effectivePrizes } from '@/lib/tournament-prizes'
+import { prizeUnit } from '@/lib/tournaments-shared'
+import { SponsorMark } from './sponsor-mark'
 import { STATUS_LABEL, matchHref, type Tournament, type TournamentStatus } from '@/lib/tournaments-shared'
 import { enterTournament, exitTournament } from '@/app/actions/arena'
 import { formatAC, usePoints } from '../points-context'
@@ -164,6 +166,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
               <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {meta.title} · {formatLine(t)}
               </p>
+              {t.sponsor && <SponsorMark sponsor={t.sponsor} />}
               <h3 className="truncate font-display text-base font-bold uppercase leading-tight text-foreground @2xl:text-lg">{t.title}</h3>
               {t.status === 'iptal' ? (
                 <p className="truncate text-sm text-muted-foreground">İptal edildi</p>
@@ -180,7 +183,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
           <dl className="flex flex-1 items-center gap-5 whitespace-nowrap @2xl:flex-none @2xl:gap-6">
             <div className="flex flex-col">
               <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ödül</dt>
-              <dd className="font-display text-sm font-bold text-foreground">{formatAC(t.prizePool)} KC</dd>
+              <dd className="font-display text-sm font-bold text-foreground">{formatAC(t.prizePool)} {prizeUnit(t.kind)}</dd>
             </div>
             <div className="hidden flex-col @md:flex">
               <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Oyuncu</dt>
@@ -217,7 +220,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
 
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border @2xl:grid-cols-4">
             <Stat label="Ödül havuzu" note={paidPlaces > 1 ? `${paidPlaces} sıraya dağıtılır` : 'tamamı şampiyona'}>
-              <span className="text-primary">{formatAC(t.prizePool)} KC</span>
+              <span className="text-primary">{formatAC(t.prizePool)} {prizeUnit(t.kind)}</span>
             </Stat>
             <Stat label="Katılım" note={t.entryFee ? 'kayıtta bir kez kesilir' : 'ücret kesilmez'}>
               {t.entryFee ? `${formatAC(t.entryFee)} KC` : 'Ücretsiz'}
