@@ -81,7 +81,7 @@ export function SponsorAccountsCard({ accounts, sites }: { accounts: Account[]; 
           Sponsor hesaplarım
         </h3>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Sponsor sitedeki kullanıcı adını bağla. Onaylandıktan sonra çevrimin aylık sıralamaya girer, ödüllerden pay alırsın ve sponsor etkinliklerinde kupon girebilirsin.
+          Sponsor sitedeki kullanıcı adını bağla. Hesabın hemen onaylanır: çevrimin aylık sıralamaya girer, ödüllerden pay alırsın ve sponsor etkinliklerinde kupon girebilirsin. Başkasının kullanıcı adını yazan hesabın onayı ekip tarafından kaldırılır.
           Kullanıcı adı bir kez yazılır ve sonradan değiştirilemez; dikkatle yaz.
         </p>
       </div>
@@ -149,7 +149,7 @@ export function SponsorAccountsCard({ accounts, sites }: { accounts: Account[]; 
       )}
       {fixed.size > 0 && (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Onay bekleyen ya da onaylı bir kullanıcı adı değiştirilemez ve kaldırılamaz. Yanlış yazdıysan destekle iletişime geç; ekibimiz kaydı reddedince doğrusunu yazabilirsin.
+          Bağlanan kullanıcı adı değiştirilemez ve kaldırılamaz. Yanlış yazdıysan destekle iletişime geç; ekibimiz kaydı reddedince doğrusunu yazabilirsin.
         </p>
       )}
     </div>

@@ -296,8 +296,12 @@ export async function linkSponsorAccount(userId: string, siteId: string, rawUser
   // A username is written once: the request staff is checking must not change under them, and an
   // approved account must not turn into another one. Only an account staff turned down is written again.
   // The condition sits in the write itself, so two requests sent at the same moment cannot both pass.
-  const saved = await rows(sql`INSERT INTO sponsor_accounts (user_id, site_id, username) VALUES (${userId}, ${siteId}, ${username})
-    ON CONFLICT (user_id, site_id) DO UPDATE SET username = EXCLUDED.username, status = 'pending', note = NULL, updated_at = now()
+  // A member's own entry is approved at once (the username index keeps it to one member); staff can still
+  // turn it down. Writing back the very name staff turned down goes to staff again instead.
+  const saved = await rows(sql`INSERT INTO sponsor_accounts (user_id, site_id, username, status) VALUES (${userId}, ${siteId}, ${username}, 'approved')
+    ON CONFLICT (user_id, site_id) DO UPDATE SET username = EXCLUDED.username,
+      status = CASE WHEN lower(sponsor_accounts.username) = lower(EXCLUDED.username) THEN 'pending' ELSE 'approved' END,
+      note = NULL, updated_at = now()
       WHERE sponsor_accounts.status = 'rejected'
     RETURNING username`).catch((error) => {
     // Another member took the name between the check above and this write.
