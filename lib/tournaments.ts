@@ -360,11 +360,13 @@ const settingsOf = (t: TournamentInput) => {
 export async function createTournament(t: TournamentInput) {
   await ensureColumns()
   const p = prizeColumns(t)
-  await pool.query(
+  const { rows: made } = await pool.query<{ id: string | number }>(
     `INSERT INTO tournaments (game, title, description, rules, entry_fee, prize_pool, prize_note, max_players, starts_at, format, table_size, prizes, ends_at, settings)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11::jsonb,$12,$13::jsonb)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11::jsonb,$12,$13::jsonb)
+     RETURNING id`,
     [t.game, t.title, t.description, t.rules, t.entryFee, p.pool, t.prizeNote, p.maxPlayers, t.startsAt, t.format, p.prizes, t.endsAt ?? null, settingsOf(t), p.seats],
   )
+  return { id: Number(made[0]?.id), prizePool: Number(p.pool) || 0, maxPlayers: Number(p.maxPlayers) || 0 }
 }
 
 /** Everything can change while entries are open. False when the tournament has already started or closed. */

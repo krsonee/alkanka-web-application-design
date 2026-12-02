@@ -295,8 +295,19 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
       return { ok: true, message: 'Bitiş saati, açıklama ve ödül notu kaydedildi. Başlamış turnuvada başka bir şey değişmez.' }
     }
     const input = { ...readTournament(form), ...(await readKind(form)) }
-    if (!id) await createTournament(input)
-    else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
+    if (!id) {
+      const made = await createTournament(input)
+      const { notifyOpened } = await import('@/lib/tournament-notify')
+      await notifyOpened({
+        id: made.id,
+        title: input.title,
+        startsAt: input.startsAt,
+        entryFee: input.entryFee,
+        prizePool: made.prizePool,
+        prizeUnit: prizeUnit(input.kind),
+        maxPlayers: made.maxPlayers,
+      }).catch((e) => console.error('[tournaments] açılış duyurusu', (e as Error).message))
+    } else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
     await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
     return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.' }
