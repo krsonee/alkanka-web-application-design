@@ -1,7 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { listPosts } from '@/lib/blog'
 import { latestDealByBrand, listDeals } from '@/lib/deals'
-import { LANDING_PAGES } from '@/lib/landing-pages'
 import { listProducts } from '@/lib/market'
 import { recordPath } from '@/lib/record-links'
 import { siteTournaments } from '@/lib/tournaments-site'
@@ -13,7 +12,7 @@ import { getHidden } from '@/lib/catalog'
 import { isHidden } from '@/lib/hidden-shared'
 import { LEGAL_DEFAULTS } from '@/lib/legal-shared'
 
-export const revalidate = 3600
+export const revalidate = 900
 
 const DAILY = new Set(['/'])
 
@@ -35,8 +34,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return !acc || d > acc ? d : acc
   }, undefined)
 
+  const latestTournament = tournaments
+    .filter((t) => t.status !== 'iptal')
+    .reduce<Date | undefined>((acc, t) => {
+      const d = new Date(t.startsAt)
+      return !acc || d > acc ? d : acc
+    }, undefined)
+
   const lastModifiedFor = (path: string) => {
     if (path === '/rehber') return latestPost
+    if (path === '/turnuvalar') return latestTournament
     if (DAILY.has(path)) return latestDeal
     return undefined
   }
@@ -55,11 +62,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .filter((g) => !isHidden(hidden, 'mini', g))
       .map((g) => ({ url: `${SITE_URL}/oyunlar/${g}`, changeFrequency: 'weekly' as const, priority: 0.5 })),
     ...LEGAL_DEFAULTS.map((d) => ({ url: `${SITE_URL}/yasal/${d.slug}`, changeFrequency: 'yearly' as const, priority: 0.2 })),
-    ...LANDING_PAGES.map((p) => ({ url: `${SITE_URL}/oyna/${p.slug}`, changeFrequency: 'monthly' as const, priority: 0.7 })),
     ...posts.map((p) => ({ url: `${SITE_URL}/rehber/${p.slug}`, lastModified: new Date(p.updatedAt), changeFrequency: 'monthly' as const, priority: 0.7 })),
     ...tournaments
       .filter((t) => t.status !== 'iptal')
-      .map((t) => ({ url: `${SITE_URL}${recordPath('turnuva', t.id)}`, changeFrequency: t.status === 'bitti' ? ('monthly' as const) : ('daily' as const), priority: t.status === 'bitti' ? 0.3 : 0.6 })),
+      .map((t) => ({ url: `${SITE_URL}${recordPath('turnuva', t.id)}`, lastModified: new Date(t.startsAt), changeFrequency: t.status === 'bitti' ? ('monthly' as const) : ('daily' as const), priority: t.status === 'bitti' ? 0.3 : 0.6 })),
     ...products.map((p) => ({ url: `${SITE_URL}${recordPath('market', p.id)}`, changeFrequency: 'weekly' as const, priority: 0.4 })),
   ]
 }

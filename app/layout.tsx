@@ -23,7 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: home.title, template: `%s | ${SITE_NAME}` },
     description: home.description,
-    keywords: home.keywords,
     applicationName: SITE_NAME,
     // No canonical or og:url here: every page would inherit "/" and tell search engines it is the home page.
     openGraph: {

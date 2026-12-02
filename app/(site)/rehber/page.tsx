@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { PageHero } from '@/components/alkanka/page-hero'
 import { listPosts } from '@/lib/blog'
-import { pageMeta } from '@/lib/seo'
+import { jsonLd, pageMeta, SITE_URL } from '@/lib/seo'
 
 export const metadata = pageMeta('rehber')
 export const revalidate = 600
@@ -10,6 +10,17 @@ export default async function GuidePage() {
   const posts = await listPosts()
   return (
     <>
+      {posts.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={jsonLd({
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            name: 'AL KANKA rehberleri',
+            itemListElement: posts.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.title, url: `${SITE_URL}/rehber/${p.slug}` })),
+          })}
+        />
+      )}
       <PageHero
         compact
         eyebrow="Rehber"
