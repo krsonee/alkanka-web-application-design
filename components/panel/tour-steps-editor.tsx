@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Eye, EyeOff, Flag, Pencil, Plus, Trash2 } from 'lucide-react'
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { SideSheet } from '@/components/panel/side-sheet'
 import { SortableList } from '@/components/panel/sortable-list'
 import { cn } from '@/lib/utils'
@@ -104,6 +105,7 @@ function StepSheet({ step, isNew, onApply, onClose }: { step: TourStep; isNew: b
         <ImageField
           label="Görsel (isteğe bağlı)"
           hint="Metnin üstünde, kartın genişliğinde görünür. Yatay görsel en iyi sonucu verir."
+          spec={IMAGE_SPECS.tourStep}
           value={draft.image}
           onChange={(image) => set({ image })}
           uploadId={`tour-${draft.id}`}
