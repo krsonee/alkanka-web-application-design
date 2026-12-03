@@ -48,7 +48,7 @@ export const newBotMemory = (): BotMemory => ({
 const LEVEL: Record<BotLevel, { react: number; noise: number; kick: number; slack: number; power: number; look: number }> = {
   easy: { react: 14, noise: 70, kick: 0.45, slack: 0.25, power: 220, look: 32 },
   mid: { react: 6, noise: 24, kick: 0.8, slack: 0.08, power: 90, look: 60 },
-  hard: { react: 2, noise: 3, kick: 1, slack: 0, power: 20, look: 90 },
+  hard: { react: 2, noise: 3, kick: 1, slack: 0.18, power: 20, look: 90 },
 }
 
 /**
@@ -101,9 +101,11 @@ export function botInput(w: World, seat: 0 | 1, level: BotLevel, m: BotMemory): 
     target += (Math.random() - 0.5) * L.noise
 
     // Anti stalemate: pinning the ball in a corner for too long sends the bot out to open play.
+    // Measured: in basketball the hard bot scores more when it keeps working the corner a little longer.
     const inCorner = (ball.x < 130 || ball.x > W - 130) && ball.y > GROUND - 150 && Math.abs(ball.x - me.x) < 140
     m.cornerFor = inCorner ? m.cornerFor + L.react : 0
-    if (m.escapeTo === null && m.cornerFor > (w.sport === 'basket' ? 50 : 110)) {
+    const cornerLimit = w.sport === 'basket' ? (level === 'hard' ? 80 : 50) : 110
+    if (m.escapeTo === null && m.cornerFor > cornerLimit) {
       m.escapeTo = W * (0.35 + Math.random() * 0.3)
       m.escapeFor = 70
       m.cornerFor = 0
@@ -117,7 +119,9 @@ export function botInput(w: World, seat: 0 | 1, level: BotLevel, m: BotMemory): 
     if (--m.escapeFor <= 0) m.escapeTo = null
   }
 
-  const slacking = Math.random() < L.slack
+  // Measured: the idle share keeps the hard bot from locking onto the rival in football, but weakens it in basketball.
+  const slackChance = level === 'hard' && w.sport === 'basket' ? 0 : L.slack
+  const slacking = Math.random() < slackChance
   if (!slacking) {
     if (me.x < targetX - 10) k.right = true
     else if (me.x > targetX + 10) k.left = true
