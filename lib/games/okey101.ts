@@ -1,4 +1,4 @@
-import { chooseDiscard, createDeck, isJoker, okeyFrom, type Okey, type Tile } from '@/components/alkanka/arena/okey-engine'
+import { createDeck, isJoker, okeyFrom, type Okey, type Tile } from '@/components/alkanka/arena/okey-engine'
 
 export type MeldKind = 'run' | 'set' | 'pair'
 export type Meld101 = { id: number; owner: number; kind: MeldKind; tiles: Tile[] }
@@ -62,6 +62,99 @@ const realOf = (t: Tile, ok: Okey) => (t.fake ? { color: ok.color, num: ok.num }
 
 /** Points a tile counts as when it is left in hand at the end of a hand. */
 export const tilePoints = (t: Tile, ok: Okey) => (isJoker(t, ok) ? ok.num : realOf(t, ok).num)
+
+/** How strongly a tile ties into the rest of the hand: same number in another colour, or a near neighbour in its colour. */
+function tileLinks(t: Tile, hand: Tile[], ok: Okey) {
+  const v = realOf(t, ok)
+  let links = 0
+  for (const o of hand) {
+    if (o.id === t.id || isJoker(o, ok)) continue
+    const w = realOf(o, ok)
+    if (w.num === v.num) {
+      if (w.color !== v.color) links += 2
+      continue
+    }
+    if (w.color !== v.color) continue
+    const gap = Math.min(Math.abs(w.num - v.num), 13 - Math.abs(w.num - v.num))
+    if (gap === 1) links += 2
+    else if (gap === 2) links += 1
+  }
+  return links
+}
+
+type Live = (color: number, num: number) => number
+
+/** Copies of a tile the seat has not seen yet: its own hand, every discard pile and the table are visible to it. */
+function liveCounter(s: Okey101State, seat: number, ok: Okey): Live {
+  const seen = new Map<number, number>()
+  const add = (t: Tile) => {
+    if (isJoker(t, ok)) return
+    const v = realOf(t, ok)
+    const key = v.color * 16 + v.num
+    seen.set(key, (seen.get(key) ?? 0) + 1)
+  }
+  s.hands[seat].forEach(add)
+  s.discards.forEach((d) => d.forEach(add))
+  s.melds.forEach((m) => m.tiles.forEach(add))
+  return (color, num) => {
+    if (num < 1) return 0
+    const n = num > 13 ? num - 13 : num
+    return Math.max(0, 2 - (seen.get(color * 16 + n) ?? 0))
+  }
+}
+
+/** Unseen tiles that would turn this tile and one hand partner into a meld: a dead link is worth nothing. */
+function liveLinks(t: Tile, hand: Tile[], ok: Okey, live: Live) {
+  const v = realOf(t, ok)
+  let value = 0
+  for (const o of hand) {
+    if (o.id === t.id || isJoker(o, ok)) continue
+    const w = realOf(o, ok)
+    if (w.num === v.num) {
+      if (w.color === v.color) continue
+      for (let c = 0; c < 4; c++) if (c !== v.color && c !== w.color) value += live(c, v.num)
+      continue
+    }
+    if (w.color !== v.color) continue
+    const lo = Math.min(v.num, w.num)
+    const hi = Math.max(v.num, w.num)
+    if (hi - lo === 1) value += live(v.color, lo - 1) + live(v.color, hi + 1)
+    else if (hi - lo === 2) value += live(v.color, lo + 1)
+    else if (lo === 1 && hi === 13) value += live(v.color, 12)
+    else if (lo === 1 && hi === 12) value += live(v.color, 13)
+  }
+  return value
+}
+
+const SERI_LINK = 1
+const CIFT_TWIN = 2
+
+/** Opened: every tile left at hand end is a penalty, so shed high points unless an unseen tile can still complete it. */
+function pickOpenedDiscard(pool: Tile[], hand: Tile[], ok: Okey, mode: 'seri' | 'cift', live: Live): Tile {
+  const cost = (t: Tile) => {
+    const v = realOf(t, ok)
+    const hope = mode === 'cift' ? live(v.color, v.num) * CIFT_TWIN : liveLinks(t, hand, ok, live) * SERI_LINK
+    return hope - tilePoints(t, ok)
+  }
+  return pool.reduce((best, t) => (cost(t) < cost(best) ? t : best), pool[0])
+}
+
+/**
+ * Unopened: keep everything that already counts towards the 101 and throw the loosest tile.
+ * Opened: every tile left at hand end is a penalty, so shed high points unless the tile is close to a new meld.
+ */
+function pick101Discard(pool: Tile[], hand: Tile[], ok: Okey, opened: boolean): Tile {
+  const kept = opened ? new Set<number>() : new Set(bestPartition(hand, ok).groups.flat().map((t) => t.id))
+  // With five pairs already in hand the pair opening is close, so pairs are kept like melds.
+  if (!opened) {
+    const pairs = findPairs(hand, ok)
+    if (pairs.length >= PAIR_MIN) pairs.flat().forEach((t) => kept.add(t.id))
+  }
+  const loose = pool.filter((t) => !kept.has(t.id))
+  const from = loose.length ? loose : pool
+  const cost = (t: Tile) => (opened ? tileLinks(t, hand, ok) * 4 - tilePoints(t, ok) : tileLinks(t, hand, ok) * 20 + tilePoints(t, ok))
+  return from.reduce((best, t) => (cost(t) < cost(best) ? t : best), from[0])
+}
 
 type Analysis = { kind: MeldKind; value: number; ordered: Tile[] }
 
@@ -625,6 +718,33 @@ export function okey101Step(s: Okey101State, seat: number, a: Act): Step101 {
 }
 
 /** Full turn for a bot (or for a human whose clock ran out). */
+/** Penalty points each pair beyond the minimum is worth when weighing a pair opening against a run opening. */
+const PAIR_STEP_POINTS = 15
+
+/** Points left in hand after laying these groups, as the hand-end score would write them. */
+function restAfter(hand: Tile[], groups: Tile[][], ok: Okey) {
+  const used = new Set(groups.flat().map((t) => t.id))
+  return hand.reduce((sum, t) => (used.has(t.id) ? sum : sum + (isJoker(t, ok) ? PENALTY : tilePoints(t, ok))), 0)
+}
+
+/**
+ * When both ways to open are possible, picks the one expected to leave the smaller hand-end score:
+ * a pair opener's leftovers count double, but every pair beyond the minimum brings the finish closer.
+ */
+function chooseOpening(hand: Tile[], ok: Okey, taken: number | null): { mode: 'seri' | 'cift'; groups: Tile[][] } | null {
+  const takenOk = (gs: Tile[][]) => taken == null || gs.flat().some((t) => t.id === taken)
+  const runs = leaveOne(bestPartition(hand, ok).groups, hand.length, ok)
+  const value = runs.reduce((sum, g) => sum + (analyzeMeld(g, ok)?.value ?? 0), 0)
+  const pairs = leaveOne(findPairs(hand, ok), hand.length, ok)
+  const seri = value >= OPEN_MIN && takenOk(runs)
+  const cift = pairs.length >= PAIR_MIN && takenOk(pairs)
+  if (seri && !cift) return { mode: 'seri', groups: runs }
+  if (!seri) return cift ? { mode: 'cift', groups: pairs } : null
+  const seriCost = restAfter(hand, runs, ok)
+  const ciftCost = restAfter(hand, pairs, ok) * 2 - PAIR_STEP_POINTS * (pairs.length - PAIR_MIN + 1)
+  return ciftCost < seriCost ? { mode: 'cift', groups: pairs } : { mode: 'seri', groups: runs }
+}
+
 export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   let s = state
   const ok = okeyFrom(s.indicator)
@@ -638,7 +758,7 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
     const top = s.discards[leftOf101(seat, s.seats)].at(-1)
     let from: 'pile' | 'discard' = 'pile'
     if (top && !s.noTake) {
-      if (s.opened[seat]) from = canAddToTable(top, s.melds, ok) ? 'discard' : 'pile'
+      if (s.opened[seat]) from = canUseSideTile(s, seat, top) ? 'discard' : 'pile'
       else if (canOpenWithTile(s.hands[seat], top, ok)) from = 'discard'
     }
     const r = run({ type: 'draw', from })
@@ -646,17 +766,8 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   }
 
   if (!s.opened[seat]) {
-    const hand = s.hands[seat]
-    const best = bestPartition(hand, ok)
-    const groups = leaveOne(best.groups, hand.length, ok)
-    const value = groups.reduce((sum, g) => sum + (analyzeMeld(g, ok)?.value ?? 0), 0)
-    const takenOk = (gs: Tile[][]) => s.taken == null || gs.flat().some((t) => t.id === s.taken)
-    if (value >= OPEN_MIN && takenOk(groups)) {
-      run({ type: 'open', mode: 'seri', groups: groups.map((g) => g.map((t) => t.id)) })
-    } else {
-      const pairs = leaveOne(findPairs(hand, ok), hand.length, ok)
-      if (pairs.length >= PAIR_MIN && takenOk(pairs)) run({ type: 'open', mode: 'cift', groups: pairs.map((g) => g.map((t) => t.id)) })
-    }
+    const choice = chooseOpening(s.hands[seat], ok, s.taken)
+    if (choice) run({ type: 'open', mode: choice.mode, groups: choice.groups.map((g) => g.map((t) => t.id)) })
     if (s.taken != null) {
       run({ type: 'giveBack' })
       const r = run({ type: 'draw', from: 'pile' })
@@ -697,7 +808,8 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   else {
     const safe = hand.filter((t) => !isJoker(t, ok) && !canAddToTable(t, s.melds, ok))
     const pool = safe.length ? safe : hand
-    out = s.opened[seat] ? [...pool].sort((x, y) => tilePoints(y, ok) - tilePoints(x, ok))[0] : chooseDiscard(pool, ok)
+    const mode = s.opened[seat]
+    out = mode ? pickOpenedDiscard(pool, hand, ok, mode, liveCounter(s, seat, ok)) : pick101Discard(pool, hand, ok, false)
   }
   return run({ type: 'discard', tileId: out.id })
 }
