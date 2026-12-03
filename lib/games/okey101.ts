@@ -88,6 +88,11 @@ function tileLinks(t: Tile, hand: Tile[], ok: Okey) {
  */
 function pick101Discard(pool: Tile[], hand: Tile[], ok: Okey, opened: boolean): Tile {
   const kept = opened ? new Set<number>() : new Set(bestPartition(hand, ok).groups.flat().map((t) => t.id))
+  // With five pairs already in hand the pair opening is close, so pairs are kept like melds.
+  if (!opened) {
+    const pairs = findPairs(hand, ok)
+    if (pairs.length >= PAIR_MIN) pairs.flat().forEach((t) => kept.add(t.id))
+  }
   const loose = pool.filter((t) => !kept.has(t.id))
   const from = loose.length ? loose : pool
   const cost = (t: Tile) => (opened ? tileLinks(t, hand, ok) * 4 - tilePoints(t, ok) : tileLinks(t, hand, ok) * 20 + tilePoints(t, ok))
@@ -656,6 +661,33 @@ export function okey101Step(s: Okey101State, seat: number, a: Act): Step101 {
 }
 
 /** Full turn for a bot (or for a human whose clock ran out). */
+/** Penalty points each pair beyond the minimum is worth when weighing a pair opening against a run opening. */
+const PAIR_STEP_POINTS = 15
+
+/** Points left in hand after laying these groups, as the hand-end score would write them. */
+function restAfter(hand: Tile[], groups: Tile[][], ok: Okey) {
+  const used = new Set(groups.flat().map((t) => t.id))
+  return hand.reduce((sum, t) => (used.has(t.id) ? sum : sum + (isJoker(t, ok) ? PENALTY : tilePoints(t, ok))), 0)
+}
+
+/**
+ * When both ways to open are possible, picks the one expected to leave the smaller hand-end score:
+ * a pair opener's leftovers count double, but every pair beyond the minimum brings the finish closer.
+ */
+function chooseOpening(hand: Tile[], ok: Okey, taken: number | null): { mode: 'seri' | 'cift'; groups: Tile[][] } | null {
+  const takenOk = (gs: Tile[][]) => taken == null || gs.flat().some((t) => t.id === taken)
+  const runs = leaveOne(bestPartition(hand, ok).groups, hand.length, ok)
+  const value = runs.reduce((sum, g) => sum + (analyzeMeld(g, ok)?.value ?? 0), 0)
+  const pairs = leaveOne(findPairs(hand, ok), hand.length, ok)
+  const seri = value >= OPEN_MIN && takenOk(runs)
+  const cift = pairs.length >= PAIR_MIN && takenOk(pairs)
+  if (seri && !cift) return { mode: 'seri', groups: runs }
+  if (!seri) return cift ? { mode: 'cift', groups: pairs } : null
+  const seriCost = restAfter(hand, runs, ok)
+  const ciftCost = restAfter(hand, pairs, ok) * 2 - PAIR_STEP_POINTS * (pairs.length - PAIR_MIN + 1)
+  return ciftCost < seriCost ? { mode: 'cift', groups: pairs } : { mode: 'seri', groups: runs }
+}
+
 export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   let s = state
   const ok = okeyFrom(s.indicator)
@@ -677,17 +709,8 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   }
 
   if (!s.opened[seat]) {
-    const hand = s.hands[seat]
-    const best = bestPartition(hand, ok)
-    const groups = leaveOne(best.groups, hand.length, ok)
-    const value = groups.reduce((sum, g) => sum + (analyzeMeld(g, ok)?.value ?? 0), 0)
-    const takenOk = (gs: Tile[][]) => s.taken == null || gs.flat().some((t) => t.id === s.taken)
-    if (value >= OPEN_MIN && takenOk(groups)) {
-      run({ type: 'open', mode: 'seri', groups: groups.map((g) => g.map((t) => t.id)) })
-    } else {
-      const pairs = leaveOne(findPairs(hand, ok), hand.length, ok)
-      if (pairs.length >= PAIR_MIN && takenOk(pairs)) run({ type: 'open', mode: 'cift', groups: pairs.map((g) => g.map((t) => t.id)) })
-    }
+    const choice = chooseOpening(s.hands[seat], ok, s.taken)
+    if (choice) run({ type: 'open', mode: choice.mode, groups: choice.groups.map((g) => g.map((t) => t.id)) })
     if (s.taken != null) {
       run({ type: 'giveBack' })
       const r = run({ type: 'draw', from: 'pile' })
