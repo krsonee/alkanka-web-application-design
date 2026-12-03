@@ -101,9 +101,11 @@ export function botInput(w: World, seat: 0 | 1, level: BotLevel, m: BotMemory): 
     target += (Math.random() - 0.5) * L.noise
 
     // Anti stalemate: pinning the ball in a corner for too long sends the bot out to open play.
+    // Measured: in basketball the hard bot scores more when it keeps working the corner a little longer.
     const inCorner = (ball.x < 130 || ball.x > W - 130) && ball.y > GROUND - 150 && Math.abs(ball.x - me.x) < 140
     m.cornerFor = inCorner ? m.cornerFor + L.react : 0
-    if (m.escapeTo === null && m.cornerFor > (w.sport === 'basket' ? 50 : 110)) {
+    const cornerLimit = w.sport === 'basket' ? (level === 'hard' ? 80 : 50) : 110
+    if (m.escapeTo === null && m.cornerFor > cornerLimit) {
       m.escapeTo = W * (0.35 + Math.random() * 0.3)
       m.escapeFor = 70
       m.cornerFor = 0
