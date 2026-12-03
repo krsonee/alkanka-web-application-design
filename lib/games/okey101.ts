@@ -82,6 +82,63 @@ function tileLinks(t: Tile, hand: Tile[], ok: Okey) {
   return links
 }
 
+type Live = (color: number, num: number) => number
+
+/** Copies of a tile the seat has not seen yet: its own hand, every discard pile and the table are visible to it. */
+function liveCounter(s: Okey101State, seat: number, ok: Okey): Live {
+  const seen = new Map<number, number>()
+  const add = (t: Tile) => {
+    if (isJoker(t, ok)) return
+    const v = realOf(t, ok)
+    const key = v.color * 16 + v.num
+    seen.set(key, (seen.get(key) ?? 0) + 1)
+  }
+  s.hands[seat].forEach(add)
+  s.discards.forEach((d) => d.forEach(add))
+  s.melds.forEach((m) => m.tiles.forEach(add))
+  return (color, num) => {
+    if (num < 1) return 0
+    const n = num > 13 ? num - 13 : num
+    return Math.max(0, 2 - (seen.get(color * 16 + n) ?? 0))
+  }
+}
+
+/** Unseen tiles that would turn this tile and one hand partner into a meld: a dead link is worth nothing. */
+function liveLinks(t: Tile, hand: Tile[], ok: Okey, live: Live) {
+  const v = realOf(t, ok)
+  let value = 0
+  for (const o of hand) {
+    if (o.id === t.id || isJoker(o, ok)) continue
+    const w = realOf(o, ok)
+    if (w.num === v.num) {
+      if (w.color === v.color) continue
+      for (let c = 0; c < 4; c++) if (c !== v.color && c !== w.color) value += live(c, v.num)
+      continue
+    }
+    if (w.color !== v.color) continue
+    const lo = Math.min(v.num, w.num)
+    const hi = Math.max(v.num, w.num)
+    if (hi - lo === 1) value += live(v.color, lo - 1) + live(v.color, hi + 1)
+    else if (hi - lo === 2) value += live(v.color, lo + 1)
+    else if (lo === 1 && hi === 13) value += live(v.color, 12)
+    else if (lo === 1 && hi === 12) value += live(v.color, 13)
+  }
+  return value
+}
+
+const SERI_LINK = 1
+const CIFT_TWIN = 2
+
+/** Opened: every tile left at hand end is a penalty, so shed high points unless an unseen tile can still complete it. */
+function pickOpenedDiscard(pool: Tile[], hand: Tile[], ok: Okey, mode: 'seri' | 'cift', live: Live): Tile {
+  const cost = (t: Tile) => {
+    const v = realOf(t, ok)
+    const hope = mode === 'cift' ? live(v.color, v.num) * CIFT_TWIN : liveLinks(t, hand, ok, live) * SERI_LINK
+    return hope - tilePoints(t, ok)
+  }
+  return pool.reduce((best, t) => (cost(t) < cost(best) ? t : best), pool[0])
+}
+
 /**
  * Unopened: keep everything that already counts towards the 101 and throw the loosest tile.
  * Opened: every tile left at hand end is a penalty, so shed high points unless the tile is close to a new meld.
@@ -751,7 +808,8 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   else {
     const safe = hand.filter((t) => !isJoker(t, ok) && !canAddToTable(t, s.melds, ok))
     const pool = safe.length ? safe : hand
-    out = pick101Discard(pool, hand, ok, s.opened[seat] != null)
+    const mode = s.opened[seat]
+    out = mode ? pickOpenedDiscard(pool, hand, ok, mode, liveCounter(s, seat, ok)) : pick101Discard(pool, hand, ok, false)
   }
   return run({ type: 'discard', tileId: out.id })
 }
