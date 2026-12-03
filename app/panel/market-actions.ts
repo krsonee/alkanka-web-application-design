@@ -3,7 +3,7 @@
 import { logPanel } from '@/lib/panel-log'
 import { revalidatePath } from 'next/cache'
 import { canPanel } from '@/lib/admin-auth'
-import { deleteProduct, resolveRequest, saveProduct, type ProductInput } from '@/lib/market'
+import { deleteProduct, reorderProducts, resolveRequest, saveProduct, type ProductInput } from '@/lib/market'
 
 type Result = { ok: true; message?: string } | { ok: false; error: string }
 
@@ -32,6 +32,15 @@ export async function deleteMarketProductAction(id: string) {
     await deleteProduct(id)
     await logPanel('market', 'Ürün silindi', id)
     return 'Ürün silindi.'
+  })
+}
+
+export async function reorderMarketProductsAction(ids: string[]) {
+  return guard(async () => {
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) throw new Error('Sıra okunamadı.')
+    await reorderProducts(ids)
+    await logPanel('market', 'Ürün sırası değişti', `${ids.length} ürün`)
+    return 'Sıra kaydedildi.'
   })
 }
 

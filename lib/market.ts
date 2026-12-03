@@ -7,6 +7,7 @@ import { noteCoins } from '@/lib/wallet-ledger'
 import { stockWarning } from '@/lib/market-stock'
 import type { SponsorReminder } from '@/lib/sponsor-reminders'
 import { isAllowedImage } from '@/lib/site-registry'
+import { rewardDef, type DeliveryMode, type RewardKind } from '@/lib/market-shared'
 
 export type MarketKind = 'alkanka' | 'sponsor'
 export type RequestStatus = 'beklemede' | 'onaylandi' | 'reddedildi'
@@ -31,6 +32,11 @@ export type MarketProduct = {
   needsUsername: boolean
   active: boolean
   sort: number
+  /** `auto`: the reward below lands on the account at purchase. `manual`: the purchase waits in the staff queue. */
+  deliveryMode: DeliveryMode
+  rewardKind: RewardKind
+  rewardAmount: number
+  featured: boolean
 }
 
 export type MarketRequest = {
@@ -85,12 +91,31 @@ function ensure() {
       created_at timestamptz NOT NULL DEFAULT now(),
       resolved_at timestamptz)`)
     await rows(sql`CREATE INDEX IF NOT EXISTS market_requests_status_idx ON market_requests (status, created_at DESC)`)
-    // In-site rewards are defined in code and synced automatically; staff only add sponsor bonuses by hand.
+    await rows(sql`ALTER TABLE market_items ADD COLUMN IF NOT EXISTS delivery_mode text`)
+    await rows(sql`ALTER TABLE market_items ADD COLUMN IF NOT EXISTS reward_kind text NOT NULL DEFAULT 'none'`)
+    await rows(sql`ALTER TABLE market_items ADD COLUMN IF NOT EXISTS reward_amount int NOT NULL DEFAULT 0`)
+    await rows(sql`ALTER TABLE market_items ADD COLUMN IF NOT EXISTS featured boolean NOT NULL DEFAULT false`)
+    // Products from before the delivery setting: keep the order members already see, and call automatic
+    // only what the site really puts on the account. The rest waits for a staff member.
+    const legacy = await rows<{ id: string }>(sql`SELECT id FROM market_items WHERE delivery_mode IS NULL LIMIT 1`)
+    if (legacy.length) {
+      await rows(sql`UPDATE market_items m SET sort = r.n FROM (
+        SELECT id, (row_number() OVER (ORDER BY kind DESC, sort, created_at))::int AS n FROM market_items) r WHERE m.id = r.id`)
+      for (const [id, reward] of Object.entries(LEGACY_REWARDS)) {
+        await rows(sql`UPDATE market_items SET delivery_mode = 'auto', reward_kind = ${reward.kind}, reward_amount = ${reward.amount}
+          WHERE id = ${id} AND kind = 'alkanka' AND delivery_mode IS NULL`)
+      }
+      await rows(sql`UPDATE market_items SET delivery_mode = 'manual' WHERE delivery_mode IS NULL`)
+    }
+    // The starter in-site products are defined in code and added once; staff edit them and add more from the panel.
     let sort = 0
     for (const i of MARKET_ITEMS) {
-      await rows(sql`INSERT INTO market_items (id, kind, type, name, description, delivery, rules, image, price, stock, total, per_user, needs_username, sort)
+      const reward = LEGACY_REWARDS[i.id]
+      await rows(sql`INSERT INTO market_items (id, kind, type, name, description, delivery, rules, image, price, stock, total, per_user, needs_username, sort,
+          delivery_mode, reward_kind, reward_amount)
         VALUES (${i.id}, 'alkanka', ${i.type}, ${i.name}, ${i.description}, ${i.delivery}, ${JSON.stringify(i.rules)}::jsonb, ${i.image},
-          ${i.price}, ${i.stock}, ${i.total}, ${i.limit}, ${Boolean(i.refOnly)}, ${sort++}) ON CONFLICT (id) DO NOTHING`)
+          ${i.price}, ${i.stock}, ${i.total}, ${i.limit}, ${Boolean(i.refOnly)}, ${sort++},
+          ${reward ? 'auto' : 'manual'}, ${reward?.kind ?? 'none'}, ${reward?.amount ?? 0}) ON CONFLICT (id) DO NOTHING`)
     }
   })().catch((e) => {
     ready = null
@@ -103,14 +128,33 @@ type ItemRow = {
   id: string; kind: MarketKind; sponsor_id: string | null; sponsor_name: string | null; type: string; name: string
   description: string; delivery: string; rules: string[]; image: string; price: number; stock: number; total: number
   per_user: number; needs_username: boolean; active: boolean; sort: number
+  delivery_mode: string | null; reward_kind: string; reward_amount: number; featured: boolean
 }
 
-const toProduct = (r: ItemRow): MarketProduct => ({
-  id: r.id, kind: r.kind, sponsorId: r.sponsor_id, sponsorName: r.sponsor_name, sponsorSlug: null, type: r.type, name: r.name,
-  description: r.description, delivery: r.delivery, rules: Array.isArray(r.rules) ? r.rules : [], image: r.image,
-  price: r.price, stock: r.stock, total: r.total, perUser: r.per_user, needsUsername: r.needs_username || r.kind === 'sponsor',
-  active: r.active, sort: r.sort,
-})
+/** What the starter products have always put on the account, from before delivery became a setting. */
+const LEGACY_REWARDS: Record<string, { kind: RewardKind; amount: number }> = {
+  'cark-hakki': { kind: 'cark', amount: 3 },
+  'zar-hakki': { kind: 'zar', amount: 5 },
+  'seri-kalkani': { kind: 'kalkan', amount: 1 },
+}
+
+const AUTO_DONE_NOTE = 'Otomatik teslim edildi.'
+const AUTO_FAILED_NOTE = 'Otomatik teslim yapılamadı. Üyenin hesabını kontrol et; eklenmediyse elle teslim edip onayla ya da reddedip iade et.'
+
+const toProduct = (r: ItemRow): MarketProduct => {
+  // A sponsor bonus is paid out on the partner site, so it can never be automatic.
+  const reward = r.delivery_mode === 'auto' && r.kind !== 'sponsor' ? rewardDef(r.reward_kind) : null
+  const amount = Math.floor(Number(r.reward_amount) || 0)
+  const auto = reward !== null && amount > 0
+  return {
+    id: r.id, kind: r.kind, sponsorId: r.sponsor_id, sponsorName: r.sponsor_name, sponsorSlug: null, type: r.type, name: r.name,
+    description: r.description, delivery: r.delivery, rules: Array.isArray(r.rules) ? r.rules : [], image: r.image,
+    price: r.price, stock: r.stock, total: r.total, perUser: r.per_user, needsUsername: r.needs_username || r.kind === 'sponsor',
+    active: r.active, sort: r.sort,
+    deliveryMode: auto ? 'auto' : 'manual', rewardKind: auto ? reward.id : 'none', rewardAmount: auto ? amount : 0,
+    featured: Boolean(r.featured),
+  }
+}
 
 async function withSponsorSlugs(items: MarketProduct[]) {
   const { listSites } = await import('@/lib/sites')
@@ -126,8 +170,8 @@ async function withSponsorSlugs(items: MarketProduct[]) {
 export async function listProducts(opts: { includeInactive?: boolean } = {}): Promise<MarketProduct[]> {
   await ensure()
   const r = opts.includeInactive
-    ? await rows<ItemRow>(sql`SELECT * FROM market_items ORDER BY kind DESC, sort, created_at`)
-    : await rows<ItemRow>(sql`SELECT * FROM market_items WHERE active ORDER BY kind DESC, sort, created_at`)
+    ? await rows<ItemRow>(sql`SELECT * FROM market_items ORDER BY sort, created_at`)
+    : await rows<ItemRow>(sql`SELECT * FROM market_items WHERE active ORDER BY sort, created_at`)
   const items = await withSponsorSlugs(r.map(toProduct))
   if (opts.includeInactive) return items
   return items.filter((item) => item.kind !== 'sponsor' || item.sponsorSlug)
@@ -179,16 +223,39 @@ export async function saveProduct(input: ProductInput) {
   const total = int(input.total, 0, MAX_STOCK)
   if (total > 0 && Number(input.stock) > total) throw new Error(`Kalan stok (${Number(input.stock)}) toplam stoktan (${total}) fazla olamaz.`)
   const stock = Math.min(int(input.stock, 0, MAX_STOCK), total || MAX_STOCK)
-  await rows(sql`INSERT INTO market_items (id, kind, sponsor_id, sponsor_name, type, name, description, delivery, rules, image, price, stock, total, per_user, needs_username, active, sort)
+  const auto = input.deliveryMode === 'auto'
+  if (auto && kind === 'sponsor') throw new Error('Sponsor bonusu sponsor sitede elle yüklenir. Teslim türünü "Elle" seç.')
+  const reward = auto ? rewardDef(input.rewardKind) : null
+  if (auto && !reward) throw new Error('Otomatik teslim için hesaba ne ekleneceğini seç.')
+  const rewardAmount = reward ? Math.floor(Number(input.rewardAmount) || 0) : 0
+  if (reward && (rewardAmount < 1 || rewardAmount > reward.max)) {
+    throw new Error(`${reward.label} miktarı 1 ile ${reward.max.toLocaleString('tr-TR')} arasında olmalı.`)
+  }
+  // The place in the list only changes by dragging; a new product goes to the end.
+  const next = await rows<{ n: number }>(sql`SELECT COALESCE(max(sort), 0) + 1 AS n FROM market_items`)
+  await rows(sql`INSERT INTO market_items (id, kind, sponsor_id, sponsor_name, type, name, description, delivery, rules, image, price, stock, total, per_user, needs_username, active, sort,
+      delivery_mode, reward_kind, reward_amount, featured)
     VALUES (${id}, ${kind}, ${kind === 'sponsor' ? clean(input.sponsorId, 80) || null : null}, ${sponsorName}, ${clean(input.type, 30) || 'HEDİYE'}, ${name},
       ${clean(input.description, 600)}, ${clean(input.delivery, 300)}, ${JSON.stringify(rules)}::jsonb, ${image},
       ${int(input.price, 1, MAX_PRICE)}, ${stock}, ${total}, ${int(input.perUser, 1, 100)}, ${Boolean(input.needsUsername) || kind === 'sponsor'},
-      ${input.active !== false}, ${int(input.sort, 0, 9999)})
+      ${input.active !== false}, ${Number(next[0]?.n ?? 0)},
+      ${reward ? 'auto' : 'manual'}, ${reward?.id ?? 'none'}, ${rewardAmount}, ${Boolean(input.featured)})
     ON CONFLICT (id) DO UPDATE SET kind = EXCLUDED.kind, sponsor_id = EXCLUDED.sponsor_id, sponsor_name = EXCLUDED.sponsor_name,
       type = EXCLUDED.type, name = EXCLUDED.name, description = EXCLUDED.description, delivery = EXCLUDED.delivery, rules = EXCLUDED.rules,
       image = EXCLUDED.image, price = EXCLUDED.price, stock = EXCLUDED.stock, total = EXCLUDED.total, per_user = EXCLUDED.per_user,
-      needs_username = EXCLUDED.needs_username, active = EXCLUDED.active, sort = EXCLUDED.sort`)
+      needs_username = EXCLUDED.needs_username, active = EXCLUDED.active,
+      delivery_mode = EXCLUDED.delivery_mode, reward_kind = EXCLUDED.reward_kind, reward_amount = EXCLUDED.reward_amount, featured = EXCLUDED.featured`)
   return id
+}
+
+/** Saves the dragged order. `ids` is the whole list, first to last. */
+export async function reorderProducts(ids: string[]) {
+  await ensure()
+  const list = [...new Set(ids.map(String))].slice(0, 1000)
+  if (!list.length) return
+  await rows(sql`UPDATE market_items m SET sort = o.n::int FROM (
+      SELECT value AS id, ordinality AS n FROM jsonb_array_elements_text(${JSON.stringify(list)}::jsonb) WITH ORDINALITY) o
+    WHERE m.id = o.id`)
 }
 
 export async function deleteProduct(id: string) {
@@ -226,46 +293,64 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
     throw new Error('Kanka Coin bakiyen yetersiz.')
   }
 
-  // In-site rewards are delivered instantly; only sponsor bonuses need a staff member to pay out on the partner site.
-  const autoApprove = item.kind !== 'sponsor'
-  const delivered = autoApprove ? await deliverInSiteItem(member.id, item.id) : null
+  // An automatic product lands on the account right here. Anything the site did not deliver waits for a
+  // staff member, so a paid purchase is never marked as handed over when nothing was.
+  let delivered: Delivered = null
+  let failed = false
+  if (item.deliveryMode === 'auto') {
+    try {
+      delivered = await deliverReward(member.id, item)
+    } catch (e) {
+      console.error('[market] otomatik teslim yapılamadı', item.id, e)
+      failed = true
+    }
+  }
+  const autoApprove = delivered !== null
   await rows(sql`INSERT INTO market_requests (item_id, item_name, sponsor_name, user_id, user_name, site_username, price, status, note, resolved_at)
     VALUES (${item.id}, ${item.name}, ${item.sponsorName}, ${member.id}, ${member.name}, ${username || null}, ${price},
-      ${autoApprove ? 'onaylandi' : 'beklemede'}, ${autoApprove ? 'Site içi ürün, otomatik teslim edildi.' : null}, ${autoApprove ? new Date().toISOString() : null})`)
+      ${autoApprove ? 'onaylandi' : 'beklemede'}, ${autoApprove ? AUTO_DONE_NOTE : failed ? AUTO_FAILED_NOTE : null}, ${autoApprove ? new Date().toISOString() : null})`)
   await recordHistory({ userId: member.id, userName: member.name, game: 'market', mode: 'harcama', opponent: item.name, stake: price, result: 'loss', delta: -price })
-  if (autoApprove) return { ...item, price, delivered }
+  if (autoApprove) return { ...item, price, delivered, auto: true }
   const { notifyApproval } = await import('@/lib/telegram-bots')
   await notifyApproval('market', {
     uye: member.name,
     detay: `${item.name} (${price} KC${pct ? `, %${pct} indirimli` : ''})${username ? ` · Site kullanıcı adı: ${username}` : ''}`,
   }).catch(() => {})
-  return { ...item, price, delivered }
-}
-
-const EXTRA_PLAY_ITEMS: Record<string, { game: 'cark' | 'zar' | 'sandik'; amount: number }> = {
-  'cark-hakki': { game: 'cark', amount: 3 },
-  'zar-hakki': { game: 'zar', amount: 5 },
+  return { ...item, price, delivered, auto: false }
 }
 
 /** What an in-site purchase put on the account, so the buyer can be told the exact new total. */
 export type Delivered =
   | { kind: 'plays'; game: 'cark' | 'zar' | 'sandik'; amount: number; total: number }
   | { kind: 'shield'; total: number }
+  | { kind: 'coins'; amount: number }
   | null
 
 /** Puts an in-site product on the account. Null means the site cannot deliver this product by itself. */
 export async function deliverInSiteItem(userId: string, itemId: string): Promise<Delivered> {
-  const extra = EXTRA_PLAY_ITEMS[itemId]
-  if (extra) {
+  await ensure()
+  const found = await rows<ItemRow>(sql`SELECT * FROM market_items WHERE id = ${itemId}`)
+  const item = found[0] ? toProduct(found[0]) : null
+  return item?.deliveryMode === 'auto' ? deliverReward(userId, item) : null
+}
+
+async function deliverReward(userId: string, item: Pick<MarketProduct, 'name' | 'rewardKind' | 'rewardAmount'>): Promise<Delivered> {
+  const amount = item.rewardAmount
+  if (amount <= 0) return null
+  if (item.rewardKind === 'cark' || item.rewardKind === 'zar' || item.rewardKind === 'sandik') {
     const { grantExtraPlays } = await import('@/lib/mini-extras')
-    const total = await grantExtraPlays(userId, extra.game, extra.amount)
-    return { kind: 'plays', ...extra, total }
+    const total = await grantExtraPlays(userId, item.rewardKind, amount)
+    return { kind: 'plays', game: item.rewardKind, amount, total }
   }
-  if (itemId === 'seri-kalkani') {
+  if (item.rewardKind === 'kc') {
+    await credit(userId, amount, `Market ödülü: ${item.name}`)
+    return { kind: 'coins', amount }
+  }
+  if (item.rewardKind === 'kalkan') {
     await rows(sql`CREATE TABLE IF NOT EXISTS streak_shields (user_id text PRIMARY KEY, count int NOT NULL DEFAULT 0, used int NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now())`)
-    const [r] = await rows<{ count: number }>(sql`INSERT INTO streak_shields (user_id, count) VALUES (${userId}, 1)
-      ON CONFLICT (user_id) DO UPDATE SET count = streak_shields.count + 1, updated_at = now() RETURNING count`)
-    return { kind: 'shield', total: Number(r?.count ?? 1) }
+    const [r] = await rows<{ count: number }>(sql`INSERT INTO streak_shields (user_id, count) VALUES (${userId}, ${amount})
+      ON CONFLICT (user_id) DO UPDATE SET count = streak_shields.count + ${amount}, updated_at = now() RETURNING count`)
+    return { kind: 'shield', total: Number(r?.count ?? amount) }
   }
   return null
 }
@@ -292,6 +377,14 @@ export async function myRequests(userId: string): Promise<MarketRequest[]> {
   await ensure()
   const r = await rows<ReqRow>(sql`SELECT * FROM market_requests WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 20`)
   return r.map(toRequest)
+}
+
+/** How many of each product the member already holds a request for; a rejected one gives the right back. */
+export async function myBought(userId: string): Promise<Record<string, number>> {
+  await ensure()
+  const r = await rows<{ item_id: string; c: string }>(sql`SELECT item_id, count(*) AS c FROM market_requests
+    WHERE user_id = ${userId} AND status <> 'reddedildi' GROUP BY item_id`)
+  return Object.fromEntries(r.map((row) => [row.item_id, Number(row.c)]))
 }
 
 export async function pendingCount(): Promise<number> {
