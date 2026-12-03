@@ -16,6 +16,7 @@ import {
   Ticket,
   Trash2,
   UserPlus,
+  Reply,
   Volume2,
   VolumeX,
   X,
@@ -220,7 +221,9 @@ function ConnectedAs({ me, url, label }: { me: TelegramAccess; url: string; labe
   )
 }
 
-function Composer({ data, onSent }: { data: ChatResponse; onSent: () => void }) {
+type ReplyTarget = { id: number; author: string; text: string }
+
+function Composer({ data, onSent, replyTo, onClearReply }: { data: ChatResponse; onSent: () => void; replyTo: ReplyTarget | null; onClearReply: () => void }) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -231,15 +234,27 @@ function Composer({ data, onSent }: { data: ChatResponse; onSent: () => void }) 
     if (!message || pending) return
     startTransition(async () => {
       setError(null)
-      const res = await sendChatMessage(message)
-      if (res.ok) setText('')
-      else setError(res.message ?? 'Mesaj gönderilemedi.')
+      const res = await sendChatMessage(message, replyTo?.id ?? null)
+      if (res.ok) {
+        setText('')
+        onClearReply()
+      } else setError(res.message ?? 'Mesaj gönderilemedi.')
       onSent()
     })
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1.5">
+      {replyTo && (
+        <div className="flex items-center gap-2 rounded-lg border-l-2 border-primary bg-secondary px-2.5 py-1.5 text-xs">
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            <span className="font-semibold text-primary">{replyTo.author}</span> adlı kişiye cevap: {replyTo.text}
+          </span>
+          <button type="button" onClick={onClearReply} aria-label="Cevabı iptal et" className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground">
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div className="flex items-end gap-2">
         <label htmlFor="live-chat-input" className="sr-only">
           Mesajın
@@ -400,7 +415,9 @@ function ChatPanel({
   const locked = Boolean(data?.configured && data.locked)
   const isMod = Boolean(data?.me.mod)
   const [modNote, setModNote] = useState<ModNote | null>(null)
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
   const total = data?.messages.length ?? 0
+  const canReply = Boolean(data?.configured && data.me.joined)
 
   return (
     <>
@@ -458,7 +475,25 @@ function ChatPanel({
                 <time dateTime={m.createdAt} className="ml-auto text-[10px] text-muted-foreground tabular-nums">
                   {timeFormat.format(new Date(m.createdAt))}
                 </time>
+                {canReply && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyTo({ id: m.id, author: m.author, text: m.text || (m.media ? 'Görsel' : '') })
+                      document.getElementById('live-chat-input')?.focus()
+                    }}
+                    aria-label={`${m.author} adlı kişiye cevap ver`}
+                    className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    <Reply className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
               </span>
+              {m.reply && (
+                <p className="line-clamp-2 rounded-md border-l-2 border-primary/60 bg-secondary/60 px-2 py-1 text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-semibold text-foreground">{m.reply.author}</span> {m.reply.text}
+                </p>
+              )}
               {m.media?.type === 'photo' && (
                 <a href={m.media.url} target="_blank" rel="noopener noreferrer" className="block">
                   {/* eslint-disable-next-line @next/next/no-img-element -- Proxied Telegram file, not a static asset. */}
@@ -487,7 +522,7 @@ function ChatPanel({
           )}
           {data.configured && data.me.joined ? (
             <>
-              <Composer data={data} onSent={onRefresh} />
+              <Composer data={data} onSent={onRefresh} replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
               <ConnectedAs me={data.me} url={inviteUrl} label={"Telegram'da aç"} />
             </>
           ) : (

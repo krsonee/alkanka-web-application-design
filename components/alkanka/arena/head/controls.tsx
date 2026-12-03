@@ -11,7 +11,7 @@ import { CHARACTERS, POWERS_ON, type BotLevel, type Keys, type NetEvent, type Sp
 
 export type ControlPrefs = { size: 's' | 'm' | 'l'; opacity: 'low' | 'mid' | 'high'; haptics: boolean; bot: BotLevel; char: string }
 const PREFS_KEY = 'alkanka:head-controls'
-const DEFAULT_PREFS: ControlPrefs = { size: 'm', opacity: 'mid', haptics: true, bot: 'mid', char: 'jako' }
+const DEFAULT_PREFS: ControlPrefs = { size: 'm', opacity: 'mid', haptics: true, bot: 'hard', char: 'jako' }
 let prefs = DEFAULT_PREFS
 let prefsLoaded = false
 const prefListeners = new Set<() => void>()

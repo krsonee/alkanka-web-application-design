@@ -3,7 +3,7 @@
 import { logPanel } from '@/lib/panel-log'
 import { revalidatePath } from 'next/cache'
 import { canPanel } from '@/lib/admin-auth'
-import { deleteComplaint, deleteReview, setReviewStatus, updateComplaint, type Complaint } from '@/lib/community'
+import { deleteComplaint, deleteReview, setReviewStatus, updateComplaint, updateReview, type Complaint } from '@/lib/community'
 import {
   addLeagueMatch,
   autoSettleLeague,
@@ -66,6 +66,14 @@ export async function moderateReview(id: number, status: 'approved' | 'rejected'
     await setReviewStatus(id, status, reason)
     await logPanel('community', status === 'approved' ? 'Yorum yayınlandı' : 'Yorum reddedildi', `Yorum #${id}`, reason || null)
     return status === 'rejected' && reason ? 'Yorum reddedildi, sebep üyeye mesajla bildirildi.' : undefined
+  })
+}
+
+export async function editReview(id: number, rating: number, body: string) {
+  return guard(async () => {
+    await updateReview(id, rating, body)
+    await logPanel('community', 'Yorum düzenlendi', `Yorum #${id}`, `Puan ${rating}`)
+    return 'Yorum güncellendi.'
   })
 }
 

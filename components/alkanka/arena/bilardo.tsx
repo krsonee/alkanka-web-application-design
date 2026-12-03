@@ -570,7 +570,7 @@ export function Bilardo({ finish, remote }: { finish?: GameApi['finish']; remote
     spinRef.current = v
     setSpinState(v)
   }
-  const [level, setLevelState] = useState<BotLevel>('orta')
+  const [level, setLevelState] = useState<BotLevel>('zor')
   const levelRef = useRef(level)
   const setLevel = (v: BotLevel) => {
     levelRef.current = v

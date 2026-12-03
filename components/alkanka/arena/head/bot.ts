@@ -46,9 +46,9 @@ export const newBotMemory = (): BotMemory => ({
 
 /** react: steps between re-plans, noise: aim error in px, kick: chance to take a shot, slack: chance to idle a step. */
 const LEVEL: Record<BotLevel, { react: number; noise: number; kick: number; slack: number; power: number; look: number }> = {
-  easy: { react: 26, noise: 140, kick: 0.2, slack: 0.52, power: 400, look: 16 },
-  mid: { react: 11, noise: 52, kick: 0.5, slack: 0.22, power: 180, look: 40 },
-  hard: { react: 3, noise: 6, kick: 1, slack: 0, power: 30, look: 80 },
+  easy: { react: 14, noise: 70, kick: 0.45, slack: 0.25, power: 220, look: 32 },
+  mid: { react: 6, noise: 24, kick: 0.8, slack: 0.08, power: 90, look: 60 },
+  hard: { react: 2, noise: 3, kick: 1, slack: 0, power: 20, look: 90 },
 }
 
 /**

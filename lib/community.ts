@@ -376,6 +376,16 @@ export async function publishedReviews() {
   return (await rows(sql`SELECT * FROM site_reviews WHERE status = 'approved' ORDER BY created_at DESC LIMIT 100`)).map(mapReview)
 }
 
+export async function updateReview(id: number, rating: number, body: string) {
+  await ensureCommunity()
+  const score = Math.round(Number(rating))
+  if (!Number.isFinite(score) || score < 1 || score > 5) throw new Error('Puan 1 ile 5 arasında olmalı.')
+  const text = String(body ?? '').trim()
+  if (text.length < 3) throw new Error('Yorum metni boş olamaz.')
+  const [row] = await rows(sql`UPDATE site_reviews SET rating = ${score}, body = ${text.slice(0, 2000)} WHERE id = ${id} RETURNING id`)
+  if (!row) throw new Error('Yorum bulunamadı.')
+}
+
 export async function deleteReview(id: number) {
   await ensureCommunity()
   await rows(sql`DELETE FROM site_reviews WHERE id = ${id}`)

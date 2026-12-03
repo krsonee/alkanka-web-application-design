@@ -4,8 +4,8 @@
 import { askConfirm, askReason } from '@/components/panel/confirm-dialog'
 import { COMPLAINT_REPLIES, REVIEW_REJECT_REASONS } from '@/components/panel/community-presets'
 import { useState } from 'react'
-import { Check, Star, Trash2, X } from 'lucide-react'
-import { answerComplaint, moderateReview, removeComplaint, removeReview } from '@/app/panel/community-actions'
+import { Check, Pencil, Star, Trash2, X } from 'lucide-react'
+import { answerComplaint, editReview, moderateReview, removeComplaint, removeReview } from '@/app/panel/community-actions'
 import type { Complaint, Review } from '@/lib/community'
 import type { LeagueMatch } from '@/lib/predictions'
 import { COMPLAINT_STATUS } from '@/components/alkanka/community/labels'
@@ -59,8 +59,31 @@ export function CommunityManager({ reviews, published, complaints, matches, site
   )
 }
 
+function ReviewEditor({ review, pending, onSave, onCancel }: { review: Review; pending: boolean; onSave: (rating: number, body: string) => void; onCancel: () => void }) {
+  const [rating, setRating] = useState(review.rating)
+  const [body, setBody] = useState(review.body)
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-1" role="radiogroup" aria-label="Puan">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} puan`} onClick={() => setRating(n)} className="flex size-8 items-center justify-center rounded-lg text-primary hover:bg-secondary">
+            <Star className={cn('size-5', n <= rating ? 'fill-current' : 'opacity-40')} aria-hidden />
+          </button>
+        ))}
+      </div>
+      <label className="sr-only" htmlFor={`review-${review.id}`}>Yorum metni</label>
+      <textarea id={`review-${review.id}`} value={body} onChange={(e) => setBody(e.target.value)} rows={4} className="w-full rounded-lg border border-border bg-background p-2 text-sm leading-relaxed text-foreground" />
+      <div className="flex gap-2">
+        <button disabled={pending || body.trim().length < 3} onClick={() => onSave(rating, body)} className="h-9 flex-1 rounded-lg bg-primary text-xs font-bold text-primary-foreground disabled:opacity-50">Kaydet</button>
+        <button disabled={pending} onClick={onCancel} className="h-9 flex-1 rounded-lg bg-secondary text-xs font-bold text-secondary-foreground disabled:opacity-50">Vazgeç</button>
+      </div>
+    </div>
+  )
+}
+
 function Reviews({ reviews, published, siteNames }: { reviews: Review[]; published: Review[]; siteNames: Record<string, string> }) {
   const { pending, status, run } = useAction()
+  const [editing, setEditing] = useState<number | null>(null)
   return (
     <div className="flex flex-col gap-3">
       <StatusLine status={status} />
@@ -98,7 +121,15 @@ function Reviews({ reviews, published, siteNames }: { reviews: Review[]; publish
       <h3 className="mt-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">Yayındaki yorumlar ({published.length})</h3>
       {published.length ? (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {published.map((r) => (
+          {published.map((r) => editing === r.id ? (
+            <li key={r.id} className="p-3">
+              <ReviewEditor review={r} pending={pending} onCancel={() => setEditing(null)} onSave={(rating, body) => run(async () => {
+                const res = await editReview(r.id, rating, body)
+                if (res.ok) setEditing(null)
+                return res
+              })} />
+            </li>
+          ) : (
             <li key={r.id} className="flex items-start gap-3 p-3">
               <span className="flex shrink-0 items-center gap-0.5 text-sm font-bold text-primary"><Star className="size-3.5 fill-current" aria-hidden />{r.rating}</span>
               <div className="flex min-w-0 flex-1 flex-col">
@@ -106,6 +137,9 @@ function Reviews({ reviews, published, siteNames }: { reviews: Review[]; publish
                 <p className="line-clamp-2 text-sm text-foreground">{r.body}</p>
               </div>
               <div className="flex shrink-0 gap-1">
+                <button disabled={pending} onClick={() => setEditing(r.id)} aria-label="Yorumu düzenle" className="flex size-8 items-center justify-center rounded-lg bg-secondary text-secondary-foreground disabled:opacity-50">
+                  <Pencil className="size-4" aria-hidden />
+                </button>
                 <button disabled={pending} onClick={() => run(() => moderateReview(r.id, 'rejected'))} className="h-8 rounded-lg bg-secondary px-2.5 text-xs font-bold text-secondary-foreground disabled:opacity-50">Gizle</button>
                 <button
                   disabled={pending}

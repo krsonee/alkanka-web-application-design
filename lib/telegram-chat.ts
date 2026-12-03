@@ -16,6 +16,8 @@ export type ChatMessage = {
   createdAt: string
   media: { type: ChatMediaType; url: string } | null
   buttons?: ChatButton[]
+  /** The message this one answers, shortened for the quote box. */
+  reply?: { id: number; author: string; text: string } | null
 }
 
 export type ChatMediaType = 'photo' | 'video' | 'animation'
@@ -82,6 +84,8 @@ export function ensureChatTables() {
     await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS checked_at timestamptz`)
     // Link buttons under a post ([{ text, url }]), shown under the message on the site.
     await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS buttons text`)
+    // The site row this message answers (Telegram reply or the site's "Cevapla").
+    await rows(sql`ALTER TABLE tg_chat_messages ADD COLUMN IF NOT EXISTS reply_to int`)
     await rows(sql`CREATE INDEX IF NOT EXISTS tg_chat_messages_chat_idx ON tg_chat_messages (chat_id, id DESC)`)
     await rows(sql`CREATE UNIQUE INDEX IF NOT EXISTS tg_chat_messages_tg_uniq ON tg_chat_messages (chat_id, tg_message_id)
       WHERE tg_message_id IS NOT NULL`)
@@ -351,9 +355,11 @@ export async function handleUpdate(update: TgUpdate) {
   }
   const link = await rows<{ user_id: string }>(sql`SELECT user_id FROM tg_links WHERE tg_id = ${m.from.id}`)
   // The guard bot gets the same update in parallel; skip anything it already removed from the group.
-  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, media_type, media_file_id, buttons)
+  const answered = m.reply_to_message?.message_id ?? null
+  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, media_type, media_file_id, buttons, reply_to)
     SELECT ${config.chatId}, ${m.message_id}, ${m.from.id}, ${link[0]?.user_id ?? null}, ${displayName(m.from)},
-      ${text.slice(0, 1500)}, 'telegram', ${media?.type ?? null}, ${media?.fileId ?? null}, ${buttons}
+      ${text.slice(0, 1500)}, 'telegram', ${media?.type ?? null}, ${media?.fileId ?? null}, ${buttons},
+      (SELECT id FROM tg_chat_messages WHERE chat_id = ${config.chatId} AND tg_message_id = ${answered} LIMIT 1)
     WHERE NOT EXISTS (SELECT 1 FROM tg_site_removed WHERE chat_id = ${config.chatId} AND tg_message_id = ${m.message_id})
       AND NOT EXISTS (SELECT 1 FROM chat_mutes WHERE tg_id = ${m.from.id} AND until > now())
     ON CONFLICT DO NOTHING`)
@@ -439,7 +445,10 @@ export async function getFeed(): Promise<ChatFeed> {
   const [members, settings, r] = await Promise.all([
     memberCount(config),
     getSettings(['chat_pinned']),
-    rows(sql`SELECT id, author, user_id, text, origin, created_at, media_type, buttons FROM tg_chat_messages WHERE chat_id = ${config.chatId} ORDER BY id DESC LIMIT 50`),
+    rows(sql`SELECT m.id, m.author, m.user_id, m.text, m.origin, m.created_at, m.media_type, m.buttons,
+        q.id AS q_id, q.author AS q_author, left(q.text, 140) AS q_text, q.media_type AS q_media
+      FROM tg_chat_messages m LEFT JOIN tg_chat_messages q ON q.id = m.reply_to
+      WHERE m.chat_id = ${config.chatId} ORDER BY m.id DESC LIMIT 50`),
   ])
   return {
     configured: true,
@@ -456,11 +465,14 @@ export async function getFeed(): Promise<ChatFeed> {
       createdAt: new Date(String(m.created_at)).toISOString(),
       media: m.media_type ? { type: String(m.media_type) as ChatMediaType, url: `/api/chat/media/${Number(m.id)}` } : null,
       buttons: parseButtons(m.buttons),
+      reply: m.q_id
+        ? { id: Number(m.q_id), author: String(m.q_author), text: String(m.q_text ?? '') || (m.q_media ? 'Görsel' : '') }
+        : null,
     })),
   }
 }
 
-export async function sendFromSite(userId: string, rawText: string) {
+export async function sendFromSite(userId: string, rawText: string, replyTo?: number | null) {
   const text = rawText.replace(/\s+/g, ' ').trim()
   if (!text) throw new Error('Mesaj boş olamaz.')
   if (text.length > MAX_TEXT) throw new Error(`Mesaj en fazla ${MAX_TEXT} karakter olabilir.`)
@@ -505,13 +517,20 @@ export async function sendFromSite(userId: string, rawText: string) {
   if (member.status === 'restricted' && member.can_send_messages === false) throw new Error('Bu grupta yazma iznin kısıtlanmış.')
 
   const author = link[0].tg_name
+  const target = Number.isInteger(replyTo) && Number(replyTo) > 0
+    ? (await rows<{ id: number; tg_message_id: string | null }>(sql`SELECT id, tg_message_id FROM tg_chat_messages
+        WHERE id = ${Number(replyTo)} AND chat_id = ${config.chatId}`))[0] ?? null
+    : null
   const sent = await callBot<{ message_id: number }>(token, 'sendMessage', {
     chat_id: config.chatId,
     text: tgMemberMessage(author, await memberMark(userId), text),
     ...TG_HTML,
+    ...(target?.tg_message_id
+      ? { reply_parameters: { message_id: Number(target.tg_message_id), allow_sending_without_reply: true } }
+      : {}),
   })
-  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin)
-    VALUES (${config.chatId}, ${sent.message_id}, ${Number(link[0].tg_id)}, ${userId}, ${author}, ${text}, 'site')
+  await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, reply_to)
+    VALUES (${config.chatId}, ${sent.message_id}, ${Number(link[0].tg_id)}, ${userId}, ${author}, ${text}, 'site', ${target ? Number(target.id) : null})
     ON CONFLICT DO NOTHING`)
 }
 

@@ -1295,7 +1295,11 @@ export function TavlaPvp({ remote }: { remote: Remote<TavlaState> }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, remote.busy, remote.myTurn, s.phase, legal])
 
-  const rollKey = remote.version * 10 + (s.phase === 'move' ? 1 : 0)
+  // Every checker move bumps `version`; only a fresh roll (entering the move phase) may throw the dice again.
+  const rollSeen = useRef({ phase: s.phase, key: 0 })
+  if (s.phase === 'move' && rollSeen.current.phase !== 'move') rollSeen.current.key++
+  rollSeen.current.phase = s.phase
+  const rollKey = rollSeen.current.key
   const highlight = new Set(s.lastMoves.map((m) => (typeof m.to === 'number' ? m.to : -1)))
   const oppName = remote.names[remote.seat === 0 ? 1 : 0] || 'Rakip'
 

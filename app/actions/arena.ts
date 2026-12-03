@@ -7,8 +7,8 @@ import { withBotPayoutGate } from '@/lib/bot-gate'
 import { notifyTable } from '@/lib/pvp/table-events'
 import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
-import { CLIENT_SETTLED, botProfitToday } from '@/lib/solo-sessions'
-import { ARENA_META, BOT_DAILY_PROFIT_CAP, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
+import { CLIENT_SETTLED } from '@/lib/solo-sessions'
+import { ARENA_META, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
 import {
   bjAct,
   bjActionCost,
@@ -147,17 +147,12 @@ export async function finishBotGame(sessionId: string, result: 'win' | 'loss' | 
       const s = (await getArenaSettings())[game]
       let gross = botMatchGross(game, s, stake, final, score)
       if (gross > stake) {
-        // A running campaign multiplies the profit only, never the returned stake; the daily ceiling below still holds.
+        // A running campaign multiplies the profit only, never the returned stake.
         const { boostedBy, multLabel } = await import('@/lib/boosts')
         const lift = await boostedBy('arena', gross - stake)
         if (lift.mult > 1) {
           gross = stake + lift.amount
           note = `Kampanya çarpanı ${multLabel(lift.mult)} işledi: kârın ${lift.amount.toLocaleString('tr-TR')} KC oldu.`
-        }
-        const room = Math.max(0, BOT_DAILY_PROFIT_CAP - (await botProfitToday(m.id)))
-        if (gross - stake > room) {
-          gross = stake + room
-          note = room ? 'Bot maçlarında günlük kazanç sınırına ulaştın.' : 'Bot maçlarında günlük kazanç sınırı doldu; bahsin iade edildi.'
         }
       }
       const payout = await capPayout(m.id, stake, gross)

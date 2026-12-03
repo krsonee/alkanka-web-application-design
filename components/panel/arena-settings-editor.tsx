@@ -6,7 +6,6 @@ import { Loader2, Lock, Save } from 'lucide-react'
 import {
   ARENA_GAMES,
   ARENA_META,
-  BOT_DAILY_PROFIT_CAP,
   BOT_TABLE_EXTRA_COMMISSION,
   MARS_MIN_MULTIPLIER,
   MAX_COMMISSION,
@@ -176,7 +175,7 @@ export function ArenaSettingsEditor({ settings, winRate = 40 }: { settings: Aren
           </li>
           <li>Blackjack ve Rulet kendi oranlarıyla öder; ne çarpan ne masa payı kullanır.</li>
           <li>
-            Botlara karşı kazanılan KC, çarpan kaç olursa olsun günde en fazla {BOT_DAILY_PROFIT_CAP.toLocaleString('tr-TR')} KC&apos;dir. Değişiklik kaydedildiği anda geçerli olur; o sırada süren maç da bittiğinde yeni değerle ödenir.
+            Botlara karşı kazanılan KC için günlük sınır yoktur; üyeye özel gizli kazanç sınırı (Üyeler) yine işler. Değişiklik kaydedildiği anda geçerli olur; o sırada süren maç da bittiğinde yeni değerle ödenir.
           </li>
         </ul>
       </section>
