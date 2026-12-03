@@ -669,7 +669,7 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
     const top = s.discards[leftOf101(seat, s.seats)].at(-1)
     let from: 'pile' | 'discard' = 'pile'
     if (top && !s.noTake) {
-      if (s.opened[seat]) from = canAddToTable(top, s.melds, ok) ? 'discard' : 'pile'
+      if (s.opened[seat]) from = canUseSideTile(s, seat, top) ? 'discard' : 'pile'
       else if (canOpenWithTile(s.hands[seat], top, ok)) from = 'discard'
     }
     const r = run({ type: 'draw', from })
