@@ -142,6 +142,7 @@ export function findWinningDiscard(hand: Tile[], ok: Okey, exclude?: number | nu
 function tileScore(t: Tile, hand: Tile[], ok: Okey) {
   if (isJoker(t, ok)) return 100
   const v = valueOf(t, ok)
+  const holdsJoker = hand.some((o) => o.id !== t.id && isJoker(o, ok))
   let s = 0
   for (const o of hand) {
     if (o.id === t.id || isJoker(o, ok)) continue
@@ -150,7 +151,7 @@ function tileScore(t: Tile, hand: Tile[], ok: Okey) {
       const d = Math.abs(w.num - v.num)
       const wrap = (w.num === 1 && v.num === 13) || (w.num === 13 && v.num === 1)
       if (d === 1 || wrap) s += 3
-      else if (d === 2) s += 1.2
+      else if (d === 2) s += holdsJoker ? 2.2 : 1.2
       else if (d === 0) s += 1
     } else if (w.num === v.num) s += 2.6
   }
@@ -159,6 +160,84 @@ function tileScore(t: Tile, hand: Tile[], ok: Okey) {
 
 export function handScore(hand: Tile[], ok: Okey) {
   return hand.reduce((acc, t) => acc + Math.min(tileScore(t, hand, ok), 9), 0)
+}
+
+/** Pairs held (jokers fill singles); a hand with many pairs is better played towards çift. */
+function pairShape(hand: Tile[], ok: Okey) {
+  const { counts, jokers } = toCounts(hand, ok)
+  let pairs = 0
+  for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) pairs += Math.floor(counts[c][n] / 2)
+  return pairs + jokers * 0.5
+}
+
+/** Most tiles that fit into sets and runs at once; the rest are the hand's dead tiles. */
+function meldCover(counts: Counts, jokers: number, memo: Map<string, number>): number {
+  const f = first(counts)
+  if (!f) return 0
+  const key = counts.map((r) => r.join('')).join('|') + jokers
+  const seen = memo.get(key)
+  if (seen !== undefined) return seen
+  const [c, n] = f
+  counts[c][n]--
+  let best = meldCover(counts, jokers, memo)
+
+  const others = [0, 1, 2, 3].filter((o) => o !== c && counts[o][n] > 0)
+  for (let mask = 0; mask < 1 << others.length; mask++) {
+    const picked = others.filter((_, i) => mask & (1 << i))
+    for (let j = 0; j <= Math.min(jokers, 2); j++) {
+      const size = 1 + picked.length + j
+      if (size < 3 || size > 4) continue
+      picked.forEach((o) => counts[o][n]--)
+      best = Math.max(best, size + meldCover(counts, jokers - j, memo))
+      picked.forEach((o) => counts[o][n]++)
+    }
+  }
+
+  const walk = (num: number, len: number, j: number) => {
+    if (len >= 3) best = Math.max(best, len + meldCover(counts, j, memo))
+    if (num > 14 || len >= 13) return
+    const actual = num === 14 ? 1 : num
+    if (counts[c][actual] > 0) {
+      counts[c][actual]--
+      walk(num + 1, len + 1, j)
+      counts[c][actual]++
+    }
+    if (j > 0) walk(num + 1, len + 1, j - 1)
+  }
+  walk(n + 1, 1, jokers)
+
+  counts[c][n]++
+  memo.set(key, best)
+  return best
+}
+
+function meldTiles(hand: Tile[], ok: Okey) {
+  const { counts, jokers } = toCounts(hand, ok)
+  return Math.min(hand.length, meldCover(counts, jokers, new Map()))
+}
+
+/** Strength of a 14-tile hand: meld potential, or the çift route once it is clearly ahead. */
+function handValue(hand: Tile[], ok: Okey) {
+  const seri = meldTiles(hand, ok) * 5 + handScore(hand, ok) * 0.5
+  const pairs = pairShape(hand, ok)
+  const cift = pairs >= 5 ? pairs * 14 : 0
+  return Math.max(seri, cift)
+}
+
+function bestAfterDiscard(hand: Tile[], ok: Okey, opts: { exclude?: number | null; avoid?: Tile[] }) {
+  const pool = hand.filter((t) => t.id !== opts.exclude && !isJoker(t, ok))
+  const options = pool.length ? pool : hand.filter((t) => t.id !== opts.exclude)
+  let tile = options[0] ?? hand[0]
+  let value = -Infinity
+  for (const t of options) {
+    const rest = hand.filter((x) => x.id !== t.id)
+    const v = handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + Math.random() * 0.05
+    if (v > value) {
+      value = v
+      tile = t
+    }
+  }
+  return { tile, value }
 }
 
 /** How useful a tile looks to a player who has been collecting `taken` from the floor. */
@@ -175,24 +254,17 @@ function feedRisk(t: Tile, taken: Tile[], ok: Okey) {
 }
 
 export function chooseDiscard(hand: Tile[], ok: Okey, opts: { exclude?: number | null; avoid?: Tile[] } = {}): Tile {
-  const pool = hand.filter((t) => t.id !== opts.exclude && !isJoker(t, ok))
-  const options = pool.length ? pool : hand.filter((t) => t.id !== opts.exclude)
-  let worst = options[0] ?? hand[0]
-  let worstScore = Infinity
-  for (const t of options) {
-    const s = tileScore(t, hand, ok) + feedRisk(t, opts.avoid ?? [], ok) + Math.random() * 0.3
-    if (s < worstScore) {
-      worstScore = s
-      worst = t
-    }
-  }
-  return worst
+  return bestAfterDiscard(hand, ok, opts).tile
 }
 
+/** Take the floor tile only when the hand after the next discard beats keeping the current one. */
 export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey) {
   if (isJoker(tile, ok)) return true
-  if (findWinningDiscard([...hand, tile], ok)) return true
-  return tileScore(tile, [...hand, tile], ok) >= 5.5
+  const grown = [...hand, tile]
+  if (findWinningDiscard(grown, ok, tile.id)) return true
+  if (hand.length !== 14) return tileScore(tile, grown, ok) >= 5.5
+  const taken = bestAfterDiscard(grown, ok, { exclude: tile.id }).value
+  return taken > handValue(hand, ok) + 2.5
 }
 
 export function sortHand(hand: Tile[], ok: Okey, mode: 'seri' | 'cift'): Tile[] {
