@@ -12,12 +12,12 @@ type Result = { ok: boolean; message?: string; url?: string }
 
 const errorText = (error: unknown) => String((error as Error).message ?? error)
 
-export async function sendChatMessage(text: string): Promise<Result> {
+export async function sendChatMessage(text: string, replyTo: number | null = null): Promise<Result> {
   const member = await getMember()
   if (!member) return { ok: false, message: 'Yazmak için giriş yap.' }
   if (await hitRateLimit(`chat:${member.id}`, 6, 15)) return { ok: false, message: RATE_LIMIT_MESSAGE }
   try {
-    await sendFromSite(member.id, text)
+    await sendFromSite(member.id, text, replyTo)
     chatFeedChanged()
     return { ok: true }
   } catch (error) {
