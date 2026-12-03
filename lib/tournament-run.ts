@@ -1,10 +1,16 @@
 import 'server-only'
 import { pool } from '@/lib/db'
 import { listTournamentTablesDue, nudgeTournamentTable } from './pvp/tables'
-import { cutTournament, openDueRound, startDueTournament } from './tournaments'
+import { claimDueReminders, cutTournament, openDueRound, startDueTournament } from './tournaments'
+import { notifyStartingSoon } from './tournament-notify'
 
 /** Tables looked at in one pass. The rest wait for the next one, a minute later at most while anyone is on the site. */
 const TABLES_PER_TICK = 60
+
+async function remindStartingSoon() {
+  const due = await claimDueReminders()
+  for (const t of due) await notifyStartingSoon(t)
+}
 
 /**
  * Moves every tournament's clock: starts the ones whose time has come, forfeits matches whose players
@@ -14,6 +20,7 @@ const TABLES_PER_TICK = 60
  * is due or running.
  */
 export async function tournamentTick() {
+  await remindStartingSoon().catch((error) => console.error('[tournaments] başlangıç hatırlatması', error))
   const due = await pool.query<{ id: number; status: string; format: string; ends_at: Date | null }>(
     `SELECT id, status, format, ends_at FROM tournaments WHERE status = 'basladi' OR (status = 'kayit' AND starts_at <= now()) ORDER BY starts_at ASC`,
   )
