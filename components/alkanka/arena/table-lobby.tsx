@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import useSWR, { useSWRConfig } from 'swr'
 import { ArrowLeft, Check, Clock, Coins, Eye, Flag, Loader2, LogOut, Plus, Swords, Trophy, Users, X } from 'lucide-react'
-import { ARENA_META, BOT_DAILY_PROFIT_CAP, TURN_SECONDS, botFillSeconds, isFullPotGame, tablePot, type ArenaGame, type ArenaGameSettings } from '@/lib/arena'
+import { ARENA_META, TURN_SECONDS, botFillSeconds, isFullPotGame, tablePot, type ArenaGame, type ArenaGameSettings } from '@/lib/arena'
 import { TableChat } from './table-chat'
 import { useEscape } from '@/lib/use-escape'
 import { MobileTableChat } from './mobile-table-chat'
@@ -937,7 +937,7 @@ export function TableLobby({
             {game === 'papaz'
               ? `Pot kurtulma sırasına göre bölünür: ilk kurtulan en çok alır, eşsiz kartla kalan kaybeder. %${settings.commission} kesinti uygulanır.`
               : `Oyuncu masasında pot kazanana gider, %${formPot.cut} kesinti uygulanır.`} Masa iptal olursa bahis iade edilir.
-            {formPot.botStake && isFullPotGame(game) ? ` Her bot kendi bahsini koyar; botlu masalarda günde en çok ${formatAC(BOT_DAILY_PROFIT_CAP)} KC kâr edilir.` : ''}
+            {formPot.botStake && isFullPotGame(game) ? ' Her bot kendi bahsini koyar.' : ''}
             {seatRule && humanSeats === 1 ? ' Tek gerçek oyuncuyla oyun hemen botlara karşı başlar.' : ''}
           </p>
           <button

@@ -3,9 +3,8 @@ import 'server-only'
 import { pool } from '@/lib/db'
 import { credit, debit, recordHistory, type Member } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
-import { botProfitToday } from '@/lib/solo-sessions'
 import { withBotPayoutGate } from '@/lib/bot-gate'
-import { BOT_DAILY_PROFIT_CAP, TURN_SECONDS, botFillSeconds, botWinMultiplier, isBotTableGame, isFullPotGame, quickSeats, tablePot } from '@/lib/arena'
+import { TURN_SECONDS, botFillSeconds, botWinMultiplier, isBotTableGame, isFullPotGame, quickSeats, tablePot } from '@/lib/arena'
 import {
   autoMove,
   applyAction,
@@ -997,12 +996,8 @@ async function finishTable(t: TableRow, outcome: NonNullable<Outcome>, end: Tabl
     // Okeyle or çiftten finish doubles the payout, both together quadruple it: penalty is 2, 4 or 8.
     const reveal = t.state?.kind === 'okey' ? t.state.reveal : null
     const factor = won && reveal && reveal.seat === p.seat ? Math.max(1, reveal.penalty / 2) : 1
-    let gross = won ? Math.floor(t.stake * botWinMultiplier('okey', settings) * factor) : 0
+    const gross = won ? Math.floor(t.stake * botWinMultiplier('okey', settings) * factor) : 0
     await withBotPayoutGate([p.id], async () => {
-      if (gross > t.stake) {
-        const room = Math.max(0, BOT_DAILY_PROFIT_CAP - (await botProfitToday(p.id)))
-        gross = Math.min(gross, t.stake + room)
-      }
       const payout = await capPayout(p.id, t.stake, gross)
       if (payout) await credit(p.id, payout, `Masa ödemesi (${t.game})`)
       await recordHistory({ userId: p.id, userName: p.name, game: t.game, mode: 'bot', opponent: 'Alkanka Bot', stake: t.stake, result: won ? 'win' : 'loss', delta: payout - t.stake, tableId: t.id, quit: !won && Boolean(end.quit?.includes(p.id)) })
@@ -1030,15 +1025,10 @@ async function finishTable(t: TableRow, outcome: NonNullable<Outcome>, end: Tabl
     const paid = new Map<string, number>()
     for (const p of humanWinners) {
       const share = totalWeight ? Math.floor((net * weightOf(p)) / totalWeight) : 0
-      const overBotCap = botBonus > 0 && (await botWinsToday(p.id)) >= BOT_DAILY_PAID_WINS
-      const prizeEach = overBotCap ? Math.min(share, t.stake) : share
+      const prizeEach = share
       // The weekend festival multiplies only the profit, never the returned stake.
       const profit = Math.max(0, prizeEach - t.stake)
-      let boostedPrize = t.stake > 0 ? Math.min(prizeEach, t.stake) + (await boosted('arena', profit)) : prizeEach
-      if (botBonus > 0 && isFullPotGame(t.game) && boostedPrize > t.stake) {
-        const room = Math.max(0, BOT_DAILY_PROFIT_CAP - (await botProfitToday(p.id)))
-        boostedPrize = Math.min(boostedPrize, t.stake + room)
-      }
+      const boostedPrize = t.stake > 0 ? Math.min(prizeEach, t.stake) + (await boosted('arena', profit)) : prizeEach
       const amount = await capPayout(p.id, t.stake, boostedPrize)
       paid.set(p.id, amount)
       await credit(p.id, amount, `Masa kazancı (${t.game})`)

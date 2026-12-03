@@ -395,8 +395,8 @@ export const BOT_LEVELS: { id: BotLevel; label: string }[] = [
   { id: 'orta', label: 'Orta' },
   { id: 'zor', label: 'Zor' },
 ]
-const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.03, orta: 0.011, zor: 0.003 }
-const SIM_BUDGET: Record<BotLevel, number> = { kolay: 8, orta: 36, zor: 90 }
+const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.014, orta: 0.006, zor: 0.0015 }
+const SIM_BUDGET: Record<BotLevel, number> = { kolay: 24, orta: 60, zor: 120 }
 
 /** True when the segment is free of balls (other than `skip`) for a ball of radius R travelling along it. */
 export function clearPath(balls: Ball[], x1: number, y1: number, x2: number, y2: number, skip: number[]) {

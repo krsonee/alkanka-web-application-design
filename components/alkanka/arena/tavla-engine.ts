@@ -148,7 +148,8 @@ export function botPlan(b: Board, dice: number[]): Move[] {
     const legal = left.length ? legalMoves(board, 'b', left) : []
     if (!legal.length) {
       explored++
-      const s = evaluate(board) + Math.random() * 0.5
+      // A hair of noise only breaks exact ties; it never trades a better position for a worse one.
+      const s = evaluate(board) + Math.random() * 0.01
       if (s > bestScore) {
         bestScore = s
         bestSeq = seq
