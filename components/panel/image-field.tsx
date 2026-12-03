@@ -108,6 +108,12 @@ export function ImageField({
               src={url}
               alt=""
               className="size-full object-contain"
+              ref={(img) => {
+                // A server-rendered image can finish loading before hydration, so onLoad never fires for it.
+                if (img?.complete && img.naturalWidth > 0 && measured?.src !== url) {
+                  setMeasured({ src: url, w: img.naturalWidth, h: img.naturalHeight })
+                }
+              }}
               onLoad={(e) => setMeasured({ src: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
             />
           ) : (
@@ -172,31 +178,31 @@ export function ImageField({
               </button>
             )}
           </div>
-          {spec && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              <span className="font-semibold text-foreground">{specLine(spec)}</span> {spec.note}
-            </p>
-          )}
-          {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
-          {problem ? (
-            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-foreground">
-              {problem}
-            </p>
-          ) : (
-            spec &&
-            dims && (
-              <p role="status" className="text-xs leading-relaxed text-success">
-                {`Görsel ${dims.w} × ${dims.h} piksel, bu alana uygun.`}
-              </p>
-            )
-          )}
-          {error && (
-            <p role="alert" className="text-xs text-live">
-              {error}
-            </p>
-          )}
         </div>
       </div>
+      {spec && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          <span className="font-semibold text-foreground">{specLine(spec)}</span> {spec.note}
+        </p>
+      )}
+      {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+      {problem ? (
+        <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+          {problem}
+        </p>
+      ) : (
+        spec &&
+        dims && (
+          <p role="status" className="text-xs leading-relaxed text-success">
+            {`Görsel ${dims.w} × ${dims.h} piksel, bu alana uygun.`}
+          </p>
+        )
+      )}
+      {error && (
+        <p role="alert" className="text-xs text-live">
+          {error}
+        </p>
+      )}
       {picker && library && (
         <ul className="grid max-h-64 grid-cols-3 gap-2 overflow-y-auto rounded-lg border border-border bg-background p-2 sm:grid-cols-5">
           {library.map((src, i) => (
