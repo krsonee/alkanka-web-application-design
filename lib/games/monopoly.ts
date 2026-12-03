@@ -661,7 +661,7 @@ function nextTurn(s: MonopolyState) {
   s.players[next].doubles = 0
 }
 
-const BOT_BUILDS_PER_TURN = 2
+const BOT_BUILDS_PER_TURN = 6
 
 function roll(s: MonopolyState, seat: number) {
   const p = s.players[seat]
@@ -1168,6 +1168,25 @@ export function monopolyStep(state: MonopolyState, seat: number, a: Act): Monopo
 
 // ---------- Bot ----------
 
+/** Highest rent one landing on a rival's square could cost `seat` right now. */
+function rivalDanger(s: MonopolyState, seat: number) {
+  let max = 0
+  for (let i = 0; i < BOARD.length; i++) {
+    const o = s.owner[i]
+    if (o == null || o === seat || s.players[o].out) continue
+    max = Math.max(max, rentOf(s, i, 7))
+  }
+  return max
+}
+
+/** True when every other deed of this colour belongs to one rival, so buying it stops their set. */
+function blocksRival(s: MonopolyState, seat: number, pos: number) {
+  const sq = BOARD[pos]
+  if (sq.type !== 'property') return false
+  const others = GROUP_SQUARES[sq.group].filter((i) => i !== pos).map((i) => s.owner[i])
+  return others.length > 0 && others.every((o) => o != null && o === others[0] && o !== seat)
+}
+
 function botBid(s: MonopolyState, seat: number): Act {
   const a = s.auction!
   const p = s.players[seat]
@@ -1175,14 +1194,9 @@ function botBid(s: MonopolyState, seat: number): Act {
   const after = [...s.owner]
   after[pos] = seat
   let value = deedValue(after, seat, pos, false)
-  const sq = BOARD[pos]
-  if (sq.type === 'property') {
-    // Blocking a rival who already holds the rest of the colour is worth paying for.
-    const others = GROUP_SQUARES[sq.group].filter((i) => i !== pos).map((i) => s.owner[i])
-    if (others.length && others.every((o) => o != null && o === others[0] && o !== seat)) value *= 1.5
-  }
-  value *= 0.9 + Math.random() * 0.2
-  const reserve = s.round < 6 ? 60 : 30
+  // Blocking a rival who already holds the rest of the colour is worth paying for.
+  if (blocksRival(s, seat, pos)) value *= 1.6
+  const reserve = Math.max(s.round < 6 ? 60 : 30, Math.round(rivalDanger(s, seat) * 0.6))
   const max = Math.floor(Math.min(value, p.money - reserve))
   const step = round10(sqPrice(pos) * 0.06)
   const next = a.leader == null ? Math.min(round10(sqPrice(pos) * 0.5), max) : a.bid + step
@@ -1253,7 +1267,7 @@ function botSwapIdea(s: MonopolyState, seat: number): Act | null {
 function botTradeIdea(s: MonopolyState, seat: number): Act | null {
   const p = s.players[seat]
   // No haggling while the board is still being bought up, and at most one idea every few rounds.
-  if (s.round < 3 || (p.tradeRound ?? -10) > s.round - 4) return null
+  if (s.round < 2 || (p.tradeRound ?? -10) > s.round - 2) return null
   const swap = botSwapIdea(s, seat)
   if (swap) return swap
   for (const pos of lastMissing(s, seat)) {
@@ -1295,8 +1309,13 @@ function botAct(s: MonopolyState, seat: number): Act {
     const sq = BOARD[pos]
     const price = sqPrice(pos)
     const completes = sq.type === 'property' && GROUP_SQUARES[sq.group].every((i) => i === pos || s.owner[i] === seat)
-    const reserve = s.round < 8 ? 60 : 140
-    return { type: p.money >= price && (p.money - price >= reserve || completes) ? 'buy' : 'pass' }
+    if (human) {
+      const reserve = s.round < 8 ? 60 : 140
+      return { type: p.money >= price && (p.money - price >= reserve || completes) ? 'buy' : 'pass' }
+    }
+    const reserve = Math.max(s.round < 8 ? 40 : 100, Math.round(rivalDanger(s, seat) * 0.7))
+    const must = completes || blocksRival(s, seat, pos)
+    return { type: p.money >= price && (p.money - price >= reserve || must) ? 'buy' : 'pass' }
   }
   if (!human) {
     const reserve = s.round < 10 ? 150 : 80
