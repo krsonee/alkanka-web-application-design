@@ -283,7 +283,36 @@ const TOURNAMENT_COLUMNS: [string, string][] = [
   ['finish_reason', 'text'],
   // `winner` is the name shown on the site; the member behind it is kept so a win can be counted for that member.
   ['winner_id', 'text'],
-]
+  // Set when the "starts soon" post went out, so it goes out once however many servers run the clock.
+  ['reminded_at', 'timestamptz'],
+  ]
+
+/** Minutes before the start at which the reminder goes out. */
+export const REMIND_BEFORE_MIN = 30
+
+/**
+ * Claims every tournament that starts within the next `REMIND_BEFORE_MIN` minutes and has not been reminded yet.
+ * The claim is a single UPDATE, so two clocks running at once never post the same reminder twice.
+ */
+export async function claimDueReminders() {
+  await ensureColumns()
+  const r = await pool.query<{ id: number; title: string; starts_at: Date; entry_fee: number; max_players: number; entrants: number }>(
+    `UPDATE tournaments t SET reminded_at = now()
+      WHERE t.status = 'kayit' AND t.reminded_at IS NULL
+        AND t.starts_at > now() AND t.starts_at <= now() + make_interval(mins => $1)
+      RETURNING t.id, t.title, t.starts_at, t.entry_fee, t.max_players,
+        (SELECT count(*)::int FROM tournament_entries e WHERE e.tournament_id = t.id) AS entrants`,
+    [REMIND_BEFORE_MIN],
+  )
+  return r.rows.map((row) => ({
+    id: Number(row.id),
+    title: row.title,
+    startsAt: row.starts_at,
+    entryFee: Number(row.entry_fee),
+    maxPlayers: Number(row.max_players),
+    entrants: Number(row.entrants),
+  }))
+}
 
 /**
  * A table still open for a tournament that is deleted, cancelled or finished can never close by itself:
