@@ -17,6 +17,7 @@ import {
   RAIL_ICONS,
 } from '@/lib/home-v2-shared'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { useSiblingTabs } from '@/components/panel/telegram-tabs'
 
 const RAIL_ICON_LABEL: Record<string, string> = {
@@ -236,7 +237,7 @@ export function HomeV2Editor({ initial, part }: { initial: HomeV2Settings; part:
               <input className={input} aria-label="Başlık" value={t.title} maxLength={40} onChange={(e) => setFree(i, { title: e.target.value })} />
               <input className={input} aria-label="Alt yazı" value={t.sub} maxLength={60} onChange={(e) => setFree(i, { sub: e.target.value })} />
               <input className={input} aria-label="Link" value={t.href} maxLength={200} onChange={(e) => setFree(i, { href: e.target.value })} />
-              <ImageField label="Görsel" value={t.image} onChange={(image) => setFree(i, { image })} uploadId={`home-v2-free-${i}`} compact />
+              <ImageField label="Görsel" value={t.image} onChange={(image) => setFree(i, { image })} uploadId={`home-v2-free-${i}`} spec={IMAGE_SPECS.homeFree} compact />
             </div>
           ))}
         </div>
@@ -267,7 +268,7 @@ export function HomeV2Editor({ initial, part }: { initial: HomeV2Settings; part:
                 <input className={input} aria-label="Buton" value={p.cta} maxLength={24} onChange={(e) => setPromo(i, { cta: e.target.value })} />
                 <input className={input} aria-label="Link" value={p.href} maxLength={200} onChange={(e) => setPromo(i, { href: e.target.value })} />
               </div>
-              <ImageField label="Görsel" value={p.image} onChange={(image) => setPromo(i, { image })} uploadId={`home-v2-promo-${i}`} compact />
+              <ImageField label="Görsel" value={p.image} onChange={(image) => setPromo(i, { image })} uploadId={`home-v2-promo-${i}`} spec={IMAGE_SPECS.homePromo} compact />
             </div>
           ))}
         </div>
@@ -352,7 +353,8 @@ export function HomeV2Editor({ initial, part }: { initial: HomeV2Settings; part:
           value={home.heroImage}
           onChange={(heroImage) => setHome({ heroImage })}
           uploadId="home-v2-hero"
-          hint="Bu görselin üstüne başlık, etiketler ve düğmeler gelir; sol tarafı karartılır. Boş bırakırsan hazır okey görseli kullanılır."
+          spec={IMAGE_SPECS.homeResume}
+          hint="Boş bırakırsan hazır okey görseli kullanılır."
         />
       </Section>
       )}
@@ -380,7 +382,7 @@ export function HomeV2Editor({ initial, part }: { initial: HomeV2Settings; part:
               <Field label="Link">
                 <input className={input} value={t.href} maxLength={200} onChange={(e) => setTile(i, { href: e.target.value })} />
               </Field>
-              <ImageField label="Görsel" value={t.image} onChange={(image) => setTile(i, { image })} uploadId={`home-v2-tile-${i}`} compact />
+              <ImageField label="Görsel" value={t.image} onChange={(image) => setTile(i, { image })} uploadId={`home-v2-tile-${i}`} spec={IMAGE_SPECS.homeTile} compact />
             </div>
           ))}
         </div>

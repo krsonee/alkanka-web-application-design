@@ -23,6 +23,7 @@ import {
 import { saveArenaSettings } from '@/app/panel/arena-actions'
 import { HideButton } from '@/components/panel/hide-button'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import type { ActionState } from '@/app/panel/actions'
 
 const field = 'rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none'
@@ -145,7 +146,7 @@ function GameCard({ game, settings }: { game: ArenaGame; settings: ArenaGameSett
           </label>
         )}
         <PayoutExample game={game} stake={exampleStake(bets)} multiplier={Math.max(1, num(multiplier, settings.multiplier))} commission={Math.min(MAX_COMMISSION, Math.max(0, Math.round(num(commission, settings.commission))))} />
-        <ImageField name={`${game}:image`} label="Kapak görseli (boş bırakırsan varsayılan görsel kullanılır)" defaultValue={settings.image ?? ''} uploadId={`arena-${game}`} compact />
+        <ImageField name={`${game}:image`} label="Kapak görseli (boş bırakırsan varsayılan görsel kullanılır)" defaultValue={settings.image ?? ''} uploadId={`arena-${game}`} spec={IMAGE_SPECS.gameCover} compact />
         <label className="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
           <input type="checkbox" name={`${game}:imageBare`} defaultChecked={settings.imageBare === true} className="mt-0.5 size-4 shrink-0 accent-primary" />
           <span>

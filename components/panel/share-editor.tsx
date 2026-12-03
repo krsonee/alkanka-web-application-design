@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react'
 import { saveShare, type ActionState } from '@/app/panel/actions'
 import type { ShareSettings } from '@/lib/share'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 
 const input =
   'h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none'
@@ -139,10 +140,11 @@ export function ShareEditor({ saved }: { saved: ShareSettings }) {
           </label>
           <ImageField
             name="image"
-            label="Görsel (1200×630)"
+            label="Görsel"
             value={draft.image}
             onChange={(url) => setDraft((d) => ({ ...d, image: url }))}
             uploadId="og"
+            spec={IMAGE_SPECS.share}
             hint="Bilgisayardan yükle, galeriden seç ya da link yapıştır."
           />
         </div>

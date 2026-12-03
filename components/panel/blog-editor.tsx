@@ -26,6 +26,7 @@ import type { BlogPost } from '@/lib/blog'
 import { analyzePost, BlogBody } from '@/lib/blog-format'
 import { formatLocal } from '@/lib/schedule'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 
 const input =
   'rounded-xl border border-input bg-background px-3 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none'
@@ -245,7 +246,7 @@ export function BlogEditor({ posts, siteUrl }: { posts: BlogPost[]; siteUrl: str
 
         <label className={label}>
           Kapak görseli (1280×720 önerilir)
-          <ImageField key={editing?.slug ?? 'new'} name="cover" defaultValue={draft.cover} uploadId="guide-cover" onChange={(url) => set('cover', url)} />
+          <ImageField key={editing?.slug ?? 'new'} name="cover" defaultValue={draft.cover} uploadId="guide-cover" spec={IMAGE_SPECS.blogCover} onChange={(url) => set('cover', url)} />
         </label>
         <label className="flex items-center gap-2 text-sm text-foreground">
           <input type="checkbox" name="published" defaultChecked={editing?.published ?? true} className="size-4 accent-primary" />
