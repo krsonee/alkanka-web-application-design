@@ -395,8 +395,11 @@ export const BOT_LEVELS: { id: BotLevel; label: string }[] = [
   { id: 'orta', label: 'Orta' },
   { id: 'zor', label: 'Zor' },
 ]
-const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.014, orta: 0.006, zor: 0.0015 }
-const SIM_BUDGET: Record<BotLevel, number> = { kolay: 24, orta: 60, zor: 120 }
+const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.014, orta: 0.006, zor: 0.0008 }
+const SIM_BUDGET: Record<BotLevel, number> = { kolay: 24, orta: 60, zor: 200 }
+/** Zor re-plays its best pots with this aim error and keeps the one that still drops. */
+const ROBUST_DRIFT = 0.004
+const ROBUST_PICKS = 6
 
 /** True when the segment is free of balls (other than `skip`) for a ball of radius R travelling along it. */
 export function clearPath(balls: Ball[], x1: number, y1: number, x2: number, y2: number, skip: number[]) {
@@ -496,8 +499,8 @@ export function planShot(
 
   type Cand = { input: ShotInput; cue: { x: number; y: number } | null; call: number | null; pre: number }
   const cands: Cand[] = []
-  const powers = level === 'kolay' ? [0] : level === 'orta' ? [0, 0.15] : [-0.1, 0, 0.18]
-  const spins = level === 'zor' ? [0, -0.45, 0.4] : level === 'orta' ? [0, -0.3] : [0]
+  const powers = level === 'kolay' ? [0] : level === 'orta' ? [0, 0.15] : [-0.12, -0.05, 0, 0.1, 0.2]
+  const spins = level === 'zor' ? [0, -0.5, -0.25, 0.25, 0.45] : level === 'orta' ? [0, -0.3] : [0]
   for (const spot of cueSpots) {
     const placed = spot === cueSpots[0] ? null : spot
     for (const op of directOptions(start, spot.x, spot.y, legal)) {
@@ -529,28 +532,45 @@ export function planShot(
     if (r.keep) {
       const next = directOptions(balls, balls[0].x, balls[0].y, legalFor(balls, r.groups, o.seat))
       const bestCut = next.reduce((m, n) => Math.max(m, n.cut), 0)
-      return { score: 200 + next.length * (level === 'kolay' ? 0 : 12) + bestCut * 40, call }
+      const perBall = level === 'kolay' ? 0 : level === 'zor' ? 15 : 12
+      return { score: 200 + next.length * perBall + bestCut * (level === 'zor' ? 70 : 40), call }
     }
     // Missed but legal: prefer leaving the rival as little as possible.
     const opp = directOptions(balls, balls[0].x, balls[0].y, legalFor(balls, r.groups, other))
-    return { score: -40 - opp.length * 15 - opp.reduce((m, n) => Math.max(m, n.cut), 0) * 30, call }
+    const oppCut = opp.reduce((m, n) => Math.max(m, n.cut), 0)
+    return { score: -40 - opp.length * (level === 'zor' ? 20 : 15) - oppCut * (level === 'zor' ? 45 : 30), call }
   }
 
   let best: { c: Cand; score: number; call: number | null } | null = null
+  const pots: { c: Cand; score: number; call: number | null }[] = []
   const budget = SIM_BUDGET[level]
   for (const c of cands.slice(0, budget)) {
     const e = evaluate(c)
+    if (e.score >= 200) pots.push({ c, score: e.score, call: e.call })
     if (!best || e.score > best.score) best = { c, score: e.score, call: e.call }
     if (level !== 'zor' && e.score >= 200) break
   }
 
+  if (level === 'zor' && pots.length > 1) {
+    const turned = (c: Cand, by: number): Cand => {
+      const a = Math.atan2(c.input.dy, c.input.dx) + by
+      return { ...c, input: { ...c.input, dx: Math.cos(a), dy: Math.sin(a) } }
+    }
+    let steadiest: { c: Cand; score: number; call: number | null; held: number } | null = null
+    for (const p of pots.sort((a, b) => b.score - a.score).slice(0, ROBUST_PICKS)) {
+      const held = (p.score + evaluate(turned(p.c, ROBUST_DRIFT)).score + evaluate(turned(p.c, -ROBUST_DRIFT)).score) / 3
+      if (!steadiest || held > steadiest.held) steadiest = { ...p, held }
+    }
+    if (steadiest) best = steadiest
+  }
+
   // Nothing pots: try banks and safeties by sweeping around the table.
   if (!best || best.score < 200) {
-    const sweep = level === 'kolay' ? 10 : level === 'orta' ? 28 : 56
+    const sweep = level === 'kolay' ? 10 : level === 'orta' ? 28 : 72
     const spot = best?.c.cue ?? (o.ballInHand ? cueSpots[cueSpots.length > 1 ? 1 : 0] : null)
     for (let i = 0; i < sweep; i++) {
       const ang = (i / sweep) * Math.PI * 2 + rand() * 0.05
-      for (const pow of level === 'zor' ? [0.3, 0.55] : [0.45]) {
+      for (const pow of level === 'zor' ? [0.25, 0.4, 0.6] : [0.45]) {
         const c: Cand = { input: { dx: Math.cos(ang), dy: Math.sin(ang), pow, spinX: 0, spinY: 0 }, cue: spot && spot !== cueSpots[0] ? spot : null, call: null, pre: 0 }
         const e = evaluate(c)
         if (!best || e.score > best.score) best = { c, score: e.score, call: e.call }
