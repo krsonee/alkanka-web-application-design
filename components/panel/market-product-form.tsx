@@ -7,6 +7,7 @@ import { TR_TZ } from '@/lib/tr-time'
 import type { MarketKind, ProductInput } from '@/lib/market'
 import { REWARD_KINDS, rewardMeta, type DeliveryMode, type RewardKind } from '@/lib/market-shared'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { SideSheet } from '@/components/panel/side-sheet'
 
 export type SponsorOption = { id: string; name: string }
@@ -166,7 +167,7 @@ export function MarketProductForm({
           <textarea value={v.description} onChange={(e) => set('description', e.target.value)} rows={2} maxLength={600} className={cn(field, 'h-auto py-2')} />
         </Label>
         <Label text="Görsel" wide>
-          <ImageField value={v.image} onChange={(url) => set('image', url)} uploadId="market" placeholder="/images/tile-market.png veya https://..." />
+          <ImageField value={v.image} onChange={(url) => set('image', url)} uploadId="market" spec={IMAGE_SPECS.marketProduct} placeholder="/images/tile-market.png veya https://..." />
         </Label>
 
         <Group>Fiyat ve stok</Group>

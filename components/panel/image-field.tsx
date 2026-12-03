@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { ImageIcon, Images, Loader2, Upload, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DIRECT_UPLOAD_OVER_BYTES, checkImageUpload, uploadId as cleanUploadId } from '@/lib/upload-limits'
+import { type ImageSpec, sizeProblem, specLine } from '@/lib/image-specs'
 
 /** "/images/slides/okey-masa.webp" -> "okey masa", so a gallery thumbnail has a name a screen reader can say. */
 function imageName(src: string) {
@@ -49,7 +50,9 @@ export function ImageField({
   placeholder = 'https://… veya /images/…',
   previewClassName = 'aspect-video w-full',
   compact = false,
+  spec,
 }: {
+  spec?: ImageSpec
   name?: string
   label?: string
   hint?: string
@@ -72,6 +75,9 @@ export function ImageField({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [picker, setPicker] = useState(false)
+  const [measured, setMeasured] = useState<{ src: string; w: number; h: number } | null>(null)
+  const dims = measured && measured.src === url ? measured : null
+  const problem = spec && dims ? sizeProblem(spec, dims.w, dims.h) : null
 
   async function handleFile(file: File) {
     setBusy(true)
@@ -98,7 +104,12 @@ export function ImageField({
         >
           {url ? (
             // eslint-disable-next-line @next/next/no-img-element -- preview of uploaded or linked image
-            <img src={url} alt="" className="size-full object-contain" />
+            <img
+              src={url}
+              alt=""
+              className="size-full object-contain"
+              onLoad={(e) => setMeasured({ src: url, w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            />
           ) : (
             <ImageIcon className="size-6 text-muted-foreground" aria-hidden="true" />
           )}
@@ -161,7 +172,24 @@ export function ImageField({
               </button>
             )}
           </div>
+          {spec && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              <span className="font-semibold text-foreground">{specLine(spec)}</span> {spec.note}
+            </p>
+          )}
           {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+          {problem ? (
+            <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs leading-relaxed text-foreground">
+              {problem}
+            </p>
+          ) : (
+            spec &&
+            dims && (
+              <p role="status" className="text-xs leading-relaxed text-success">
+                {`Görsel ${dims.w} × ${dims.h} piksel, bu alana uygun.`}
+              </p>
+            )
+          )}
           {error && (
             <p role="alert" className="text-xs text-live">
               {error}

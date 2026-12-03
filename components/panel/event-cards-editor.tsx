@@ -6,6 +6,7 @@ import { saveEventCards } from '@/app/panel/catalog-actions'
 import { askConfirm, notify } from '@/components/panel/confirm-dialog'
 import { HideButton } from '@/components/panel/hide-button'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { SideSheet } from '@/components/panel/side-sheet'
 import { SortableList, useOrder } from '@/components/panel/sortable-list'
 import { EVENT_KINDS } from '@/lib/catalog-shared'
@@ -247,7 +248,7 @@ function CardEditor({
             ))}
           </select>
         </label>
-        <ImageField label="Görsel" value={v.image} onChange={(image) => set('image', image)} library={library} uploadId="event-card" placeholder="Boşsa hazır etkinlik görseli kullanılır" hint="Kartın üstündeki görsel. Önerilen boyut 800×400." />
+        <ImageField label="Görsel" value={v.image} onChange={(image) => set('image', image)} library={library} uploadId="event-card" placeholder="Boşsa hazır etkinlik görseli kullanılır" spec={IMAGE_SPECS.event} />
         {isNew && (
           <p className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed text-muted-foreground text-pretty">
             Yeni etkinlik ücretsiz ve 7 günlük açılır, otomatik sıralaması kapalıdır. Tarihini, katılım ücretini, kurallarını ve ödüllerini kaydettikten sonra İçerik takvimi → Etkinlik & bilet ekranından ayarla.
