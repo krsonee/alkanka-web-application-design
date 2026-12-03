@@ -2,6 +2,7 @@
 
 import { HideButton } from '@/components/panel/hide-button'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { useId, useState, useTransition, type ReactNode } from 'react'
 import { BarChart3, Check, Copy, CopyPlus, Eye, EyeOff, Link2, Loader2, Pencil, Plus, Save, Search, TriangleAlert } from 'lucide-react'
 import { SideSheet } from '@/components/panel/side-sheet'
@@ -656,7 +657,8 @@ function SiteForm({
           onChange={(logoUrl) => set('logoUrl', logoUrl)}
           uploadId={`sponsor-logo-${v.id ?? 'yeni'}`}
           compact
-          hint="Sponsor kartlarında baş harflerin yerine görünür. Kare ya da şeffaf arka planlı PNG/SVG en iyi sonucu verir; bilgisayardan yükle ya da link yapıştır."
+          spec={IMAGE_SPECS.sponsorLogo}
+          hint="Sponsor kartlarında baş harflerin yerine görünür; bilgisayardan yükle ya da link yapıştır."
         />
       </div>
       </StepPanel>

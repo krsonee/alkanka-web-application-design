@@ -3,6 +3,7 @@
 
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS, type ImageSpec } from '@/lib/image-specs'
 import { useRef, useState, useTransition } from 'react'
 import { useUrlTab } from '@/components/panel/use-url-tab'
 import { CatalogCalendar, type CalendarTournament } from '@/components/panel/catalog-calendar'
@@ -26,7 +27,7 @@ type Item = Record<string, unknown>
 type Option = { id: string; name: string; logo?: string; initials?: string }
 
 type Field =
-  | { key: string; label: string; type: 'text' | 'textarea' | 'image'; max?: number; wide?: boolean }
+  | { key: string; label: string; type: 'text' | 'textarea' | 'image'; max?: number; wide?: boolean; spec?: ImageSpec }
   | { key: string; label: string; type: 'number' }
   | { key: string; label: string; type: 'datetime' }
   | { key: string; label: string; type: 'select'; options: string[] }
@@ -57,7 +58,7 @@ const SCHEMAS: Record<Kind, { title: string; hint: string; field: string; fields
       { key: 'game', label: 'Sayılan oyun · çekilişte kullanılmaz', type: 'choice', options: EVENT_GAME_OPTIONS },
       { key: 'payouts', label: 'Otomatik ödül (KC)', type: 'pairs', hint: 'Satır başına: sıra | KC · örnek: 1 | 5000 ve 2-10 | 1000', a: 'rank', b: 'kc', numericB: true },
       { key: 'prize', label: 'Ödül yazısı · kartta görünür', type: 'text', max: 60 },
-      { key: 'image', label: 'Görsel', type: 'image', wide: true },
+      { key: 'image', label: 'Görsel', type: 'image', wide: true, spec: IMAGE_SPECS.event },
       { key: 'description', label: 'Açıklama', type: 'textarea', max: 600, wide: true },
       { key: 'steps', label: 'Nasıl katılınır', type: 'lines', hint: 'Her satır bir adım' },
       { key: 'rules', label: 'Kurallar', type: 'lines', hint: 'Her satır bir kural' },
@@ -95,7 +96,7 @@ const SCHEMAS: Record<Kind, { title: string; hint: string; field: string; fields
       { key: 'startsAt', label: 'Başlangıç tarihi', type: 'datetime' },
       { key: 'endsAt', label: 'Bitiş tarihi', type: 'datetime' },
       { key: 'url', label: 'Yönlendirme linki · boşsa sponsorun linki kullanılır', type: 'text', max: 400, wide: true },
-      { key: 'image', label: 'Görsel', type: 'image', wide: true },
+      { key: 'image', label: 'Görsel', type: 'image', wide: true, spec: IMAGE_SPECS.campaign },
       { key: 'logo', label: 'Görselin ortasında sponsor logosu', type: 'sponsorLogo', sponsor: 'sponsorId', image: 'image', wide: true },
       { key: 'description', label: 'Açıklama', type: 'textarea', max: 300, wide: true },
     ],
@@ -308,6 +309,7 @@ function FieldInput({ field, item, set, sponsors, library, used = [] }: { field:
           onChange={(url) => set({ [field.key]: url })}
           library={library}
           uploadId={`catalog-${field.key}`}
+          spec={field.spec}
           placeholder="/images/... veya https://..."
         />
       ) : (
