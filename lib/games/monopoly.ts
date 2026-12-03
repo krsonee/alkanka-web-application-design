@@ -661,7 +661,7 @@ function nextTurn(s: MonopolyState) {
   s.players[next].doubles = 0
 }
 
-const BOT_BUILDS_PER_TURN = 2
+const BOT_BUILDS_PER_TURN = 6
 
 function roll(s: MonopolyState, seat: number) {
   const p = s.players[seat]
@@ -929,24 +929,62 @@ function deedValue(owner: (number | null)[], seat: number, pos: number, mortgage
 }
 
 /** Bot view of a trade where it is the `to` side. Returns the extra cash it would want if it says no. */
-export function judgeTrade(s: MonopolyState, t: Trade) {
-  const bot = t.to
-  const before = s.owner
+/** How often a colour is landed on compared to an average colour (orange and red are the busiest). */
+const TRAFFIC: Record<Group, number> = { brown: 0.85, lightblue: 0.95, pink: 1, orange: 1.2, red: 1.1, yellow: 1.05, green: 1, darkblue: 0.95 }
+/** How much of a full colour's three-house rent counts as its worth (the rest is build cost and luck). */
+const SET_WEIGHT = 0.6
+/** A rival's gain counts against a bot almost as much as its own (several opponents share the hurt). */
+const RIVAL_WEIGHT = 0.8
+/** Edge a bot wants before it agrees to a trade. */
+const TRADE_MARGIN = 30
+
+/** Share of the game still to play: a colour completed late has fewer rents left to collect. */
+const gameLeft = (s: MonopolyState) => (s.maxRounds > 0 ? Math.max(0.25, 1 - s.round / s.maxRounds) : Math.max(0.35, 1 - s.round / 80))
+
+/** Everything `seat` holds under `owner`, valued in cash; a full colour counts as its rent stream. */
+function holdingsWorth(s: MonopolyState, owner: (number | null)[], seat: number) {
+  const left = gameLeft(s)
+  let v = 0
+  for (const g of Object.keys(GROUP_SQUARES) as Group[]) {
+    const cells = GROUP_SQUARES[g]
+    const mine = cells.filter((i) => owner[i] === seat)
+    if (!mine.length) continue
+    const base = mine.reduce((sum, i) => sum + (s.mortgaged[i] ? sqPrice(i) * 0.55 : sqPrice(i)), 0)
+    if (mine.length === cells.length) {
+      const stream = cells.reduce((sum, i) => sum + (BOARD[i] as { rent: number[] }).rent[3], 0) * TRAFFIC[g]
+      v += base + stream * SET_WEIGHT * left
+    } else {
+      v += base * (1 + 0.25 * (mine.length - 1))
+    }
+  }
+  BOARD.forEach((sq, i) => {
+    if (sq.type !== 'property' && owner[i] === seat) v += deedValue(owner, seat, i, s.mortgaged[i])
+  })
+  return v
+}
+
+/** What a trade is worth to `seat` (either side): its own gain minus most of the partner's gain. */
+function tradeEdge(s: MonopolyState, t: Trade, seat: number) {
+  const other = seat === t.from ? t.to : t.from
+  const out = seat === t.from ? t.give : t.take
+  const got = seat === t.from ? t.take : t.give
   const after = [...s.owner]
   t.give.props.forEach((i) => (after[i] = t.to))
   t.take.props.forEach((i) => (after[i] = t.from))
-  let gain = t.give.money + t.give.cards * 50
-  let loss = t.take.money + t.take.cards * 50 + mortgageFee(s, t.give.props)
-  t.give.props.forEach((i) => (gain += deedValue(after, bot, i, s.mortgaged[i])))
-  t.take.props.forEach((i) => (loss += deedValue(before, bot, i, s.mortgaged[i])))
-  // Handing a rival a full colour group is the real cost of a trade.
-  for (const g of Object.keys(GROUP_SQUARES) as Group[]) {
-    const cells = GROUP_SQUARES[g]
-    if (cells.every((i) => after[i] === t.from) && !cells.every((i) => before[i] === t.from)) loss += cells.reduce((sum, i) => sum + sqPrice(i), 0) * 0.45
-  }
+  const cash = got.money - out.money + (got.cards - out.cards) * 50
+  const mine = holdingsWorth(s, after, seat) - holdingsWorth(s, s.owner, seat) + cash - mortgageFee(s, got.props)
+  const theirs = holdingsWorth(s, after, other) - holdingsWorth(s, s.owner, other)
+  return mine - RIVAL_WEIGHT * theirs + 0.3 * cash
+}
+
+/** Bot view of a trade where it is the `to` side. Returns the extra cash it would want if it says no. */
+export function judgeTrade(s: MonopolyState, t: Trade) {
+  const bot = t.to
+  const edge = tradeEdge(s, t, bot)
   const keepsCash = s.players[bot].money - t.take.money >= 40
-  const want = loss * 1.08
-  return { ok: keepsCash && gain >= want, need: round10(want - gain) }
+  // Each extra lira offered raises the bot's edge by 1.3 (its cash plus the proposer's lost cash).
+  const need = Math.max(10, round10((TRADE_MARGIN - edge) / 1.3) + 10)
+  return { ok: keepsCash && edge >= TRADE_MARGIN, need }
 }
 
 function proposeTrade(s: MonopolyState, t: Trade) {
@@ -1168,6 +1206,25 @@ export function monopolyStep(state: MonopolyState, seat: number, a: Act): Monopo
 
 // ---------- Bot ----------
 
+/** Highest rent one landing on a rival's square could cost `seat` right now. */
+function rivalDanger(s: MonopolyState, seat: number) {
+  let max = 0
+  for (let i = 0; i < BOARD.length; i++) {
+    const o = s.owner[i]
+    if (o == null || o === seat || s.players[o].out) continue
+    max = Math.max(max, rentOf(s, i, 7))
+  }
+  return max
+}
+
+/** True when every other deed of this colour belongs to one rival, so buying it stops their set. */
+function blocksRival(s: MonopolyState, seat: number, pos: number) {
+  const sq = BOARD[pos]
+  if (sq.type !== 'property') return false
+  const others = GROUP_SQUARES[sq.group].filter((i) => i !== pos).map((i) => s.owner[i])
+  return others.length > 0 && others.every((o) => o != null && o === others[0] && o !== seat)
+}
+
 function botBid(s: MonopolyState, seat: number): Act {
   const a = s.auction!
   const p = s.players[seat]
@@ -1175,14 +1232,9 @@ function botBid(s: MonopolyState, seat: number): Act {
   const after = [...s.owner]
   after[pos] = seat
   let value = deedValue(after, seat, pos, false)
-  const sq = BOARD[pos]
-  if (sq.type === 'property') {
-    // Blocking a rival who already holds the rest of the colour is worth paying for.
-    const others = GROUP_SQUARES[sq.group].filter((i) => i !== pos).map((i) => s.owner[i])
-    if (others.length && others.every((o) => o != null && o === others[0] && o !== seat)) value *= 1.5
-  }
-  value *= 0.9 + Math.random() * 0.2
-  const reserve = s.round < 6 ? 60 : 30
+  // Blocking a rival who already holds the rest of the colour is worth paying for.
+  if (blocksRival(s, seat, pos)) value *= 1.6
+  const reserve = Math.max(s.round < 6 ? 60 : 30, Math.round(rivalDanger(s, seat) * 0.6))
   const max = Math.floor(Math.min(value, p.money - reserve))
   const step = round10(sqPrice(pos) * 0.06)
   const next = a.leader == null ? Math.min(round10(sqPrice(pos) * 0.5), max) : a.bid + step
@@ -1205,15 +1257,6 @@ function lastMissing(s: MonopolyState, seat: number) {
   return out
 }
 
-/**
- * Breaks a locked board: when two players each hold the other's last missing deed, offer a straight
- * swap (plus cash to even out the value) so both can finally build.
- */
-const groupCost = (pos: number) => {
-  const g = groupOf(pos)
-  return g ? GROUP_SQUARES[g].reduce((sum, i) => sum + sqPrice(i), 0) : 0
-}
-
 /** Cash a bot must keep after buying a deed, so the completed colour can actually get houses. */
 const buildReserve = (pos: number) => {
   const sq = BOARD[pos]
@@ -1226,48 +1269,74 @@ const askable = (s: MonopolyState, seat: number, pos: number) => {
   return holder != null && holder !== seat && !s.players[holder].out && canTradeDeed(s, holder, pos) && !snubbed(s, seat, pos)
 }
 
-function botSwapIdea(s: MonopolyState, seat: number): Act | null {
-  for (const want of lastMissing(s, seat)) {
-    if (!askable(s, seat, want)) continue
-    const holder = s.owner[want]!
-    const wantGroup = groupOf(want)
-    // Swapping two halves of the same colour completes nothing and would just ping-pong forever,
-    // and handing over a far stronger colour than the one gained is a losing deal.
-    const theirNeeds = lastMissing(s, holder).filter(
-      (i) => s.owner[i] === seat && canTradeDeed(s, seat, i) && groupOf(i) !== wantGroup && groupCost(i) <= groupCost(want) * 1.2,
-    )
-    for (const give of theirNeeds) {
-      const take = { props: [want], money: 0, cards: 0 }
-      let money = Math.max(0, round10(sqPrice(want) - sqPrice(give)))
-      if (s.bots.includes(holder)) {
-        const v = judgeTrade(s, { from: seat, to: holder, give: { props: [give], money, cards: 0 }, take, counter: false })
-        if (!v.ok) money += Math.max(0, v.need)
-      }
-      if (money > sqPrice(want) * 1.5 || s.players[seat].money - money < buildReserve(want)) continue
-      return { type: 'propose', to: holder, give: { props: [give], money, cards: 0 }, take }
-    }
-  }
-  return null
-}
-
+/**
+ * For every deed that would finish one of the bot's colours, tries paying with cash, with one of its
+ * own deeds (which may finish the holder's colour too), or both, priced so the holder still gains
+ * by the same rule bots judge trades with. Picks the deal that leaves the bot furthest ahead.
+ */
 function botTradeIdea(s: MonopolyState, seat: number): Act | null {
   const p = s.players[seat]
   // No haggling while the board is still being bought up, and at most one idea every few rounds.
-  if (s.round < 3 || (p.tradeRound ?? -10) > s.round - 4) return null
-  const swap = botSwapIdea(s, seat)
-  if (swap) return swap
-  for (const pos of lastMissing(s, seat)) {
-    if (!askable(s, seat, pos)) continue
-    const holder = s.owner[pos]!
-    const price = sqPrice(pos)
-    let offer = round10(price * 1.6)
-    const take = { props: [pos], money: 0, cards: 0 }
-    if (s.bots.includes(holder)) {
-      const v = judgeTrade(s, { from: seat, to: holder, give: { props: [], money: offer, cards: 0 }, take, counter: false })
-      if (!v.ok) offer += v.need
+  if (s.round < 2 || (p.tradeRound ?? -10) > s.round - 2) return null
+  const targets = new Set(lastMissing(s, seat).map(groupOf))
+  const spare = BOARD.map((_, i) => i).filter((i) => {
+    const g = groupOf(i)
+    return canTradeDeed(s, seat, i) && !(g && (targets.has(g) || ownsGroup(s, seat, g)))
+  })
+  let best: { act: Act; edge: number } | null = null
+  for (const want of lastMissing(s, seat)) {
+    if (!askable(s, seat, want)) continue
+    const holder = s.owner[want]!
+    const take = { props: [want], money: 0, cards: 0 }
+    for (const give of [null, ...spare]) {
+      const base: Trade = { from: seat, to: holder, give: { props: give == null ? [] : [give], money: 0, cards: 0 }, take, counter: false }
+      const room = TRADE_MARGIN - tradeEdge(s, base, holder)
+      let t: Trade = base
+      if (room > 0) t = { ...base, give: { ...base.give, money: round10(room / 1.3) + 10 } }
+      else if (room < -40 && s.players[holder].money > 200) {
+        // The holder gains anyway: ask for some of the surplus instead of giving it away.
+        const ask = Math.min(round10(-room / 1.3) - 10, s.players[holder].money - 160)
+        if (ask > 0) t = { ...base, take: { ...take, money: ask } }
+      }
+      if (!t.give.props.length && !t.give.money) continue
+      if (!judgeTrade(s, t).ok) continue
+      if (p.money - t.give.money + t.take.money < buildReserve(want)) continue
+      const edge = tradeEdge(s, t, seat)
+      if (edge > TRADE_MARGIN && (!best || edge > best.edge)) best = { act: { type: 'propose', to: holder, give: t.give, take: t.take }, edge }
     }
-    if (offer > price * 3 || p.money - offer < buildReserve(pos)) continue
-    return { type: 'propose', to: holder, give: { props: [], money: offer, cards: 0 }, take }
+  }
+  return best?.act ?? null
+}
+
+/** Next house for a bot: the cheapest rent gain per lira, with the third house of a colour first. */
+function botBuildAct(s: MonopolyState, seat: number): Act | null {
+  if (s.phase !== 'end' || (s.builtThisTurn ?? 0) >= BOT_BUILDS_PER_TURN) return null
+  const p = s.players[seat]
+  // A fixed cushion: keeping cash back for rival rents made bots build too slowly in testing.
+  const reserve = s.round < 10 ? 150 : 80
+  const score = (i: number) => {
+    const sq = BOARD[i] as Extract<Square, { type: 'property' }>
+    const h = s.houses[i]
+    const gain = ((sq.rent[h + 1] - sq.rent[h]) * TRAFFIC[sq.group]) / sq.house
+    return h < 3 ? gain * 1.5 : gain
+  }
+  const spots = BOARD.map((_, i) => i).filter((i) => canBuild(s, seat, i)).sort((x, y) => score(y) - score(x))
+  const spot = spots[0]
+  if (spot == null) return null
+  const cost = (BOARD[spot] as { house: number }).house
+  if (p.money - cost >= reserve) return { type: 'build', pos: spot }
+  // Short of cash for an early house: mortgage a deed outside any finished colour to pay for it.
+  if (s.houses[spot] >= 3) return null
+  const loose = BOARD.map((_, i) => i)
+    .filter((i) => {
+      const g = groupOf(i)
+      return canMortgage(s, seat, i) && !(g && ownsGroup(s, seat, g))
+    })
+    .sort((x, y) => sqPrice(x) - sqPrice(y))
+  let cash = p.money
+  for (const i of loose) {
+    cash += sqPrice(i) / 2
+    if (cash - cost >= reserve) return { type: 'mortgage', pos: loose[0] }
   }
   return null
 }
@@ -1295,17 +1364,25 @@ function botAct(s: MonopolyState, seat: number): Act {
     const sq = BOARD[pos]
     const price = sqPrice(pos)
     const completes = sq.type === 'property' && GROUP_SQUARES[sq.group].every((i) => i === pos || s.owner[i] === seat)
-    const reserve = s.round < 8 ? 60 : 140
-    return { type: p.money >= price && (p.money - price >= reserve || completes) ? 'buy' : 'pass' }
+    if (human) {
+      const reserve = s.round < 8 ? 60 : 140
+      return { type: p.money >= price && (p.money - price >= reserve || completes) ? 'buy' : 'pass' }
+    }
+    const reserve = Math.max(s.round < 8 ? 40 : 100, Math.round(rivalDanger(s, seat) * 0.7))
+    const must = completes || blocksRival(s, seat, pos)
+    return { type: p.money >= price && (p.money - price >= reserve || must) ? 'buy' : 'pass' }
   }
   if (!human) {
-    const reserve = s.round < 10 ? 150 : 80
-    const mayBuild = s.phase === 'end' && (s.builtThisTurn ?? 0) < BOT_BUILDS_PER_TURN
-    const spot = BOARD.map((_, i) => i)
-      .filter((i) => mayBuild && canBuild(s, seat, i) && p.money - (BOARD[i] as { house: number }).house >= reserve)
-      .sort((x, y) => s.houses[x] - s.houses[y] || sqPrice(y) - sqPrice(x))[0]
-    if (spot != null) return { type: 'build', pos: spot }
-    const m = BOARD.map((_, i) => i).find((i) => s.owner[i] === seat && s.mortgaged[i] && p.money - unmortgageCost(i) >= 400)
+    const build = botBuildAct(s, seat)
+    if (build) return build
+    // A mortgaged deed inside a finished colour blocks every house there, so it comes back first.
+    const inSet = (i: number) => {
+      const g = groupOf(i)
+      return g != null && ownsGroup(s, seat, g)
+    }
+    const m = BOARD.map((_, i) => i)
+      .filter((i) => s.owner[i] === seat && s.mortgaged[i])
+      .find((i) => p.money - unmortgageCost(i) >= (inSet(i) ? 100 : 450))
     if (m != null) return { type: 'unmortgage', pos: m }
   }
   return { type: 'end' }
