@@ -589,8 +589,9 @@ export function batakBotTurn(state: BatakState, seat: number): BatakStep {
   const maxTricks = tricksPerHand(s)
   if (s.phase === 'predict') {
     const est = estimate(hand, 0)
-    const strong = hand.some((c) => c.r >= 13) || hand.filter((c) => c.s === 0).length >= 4
-    const amount = est.tricks === 0 && !strong ? 0 : Math.max(1, est.tricks)
+    // A made prediction scores every trick taken, a missed one costs the whole prediction,
+    // so calling well under the estimate pays far more than calling it exactly.
+    const amount = est.raw < 0.6 ? 0 : Math.max(1, Math.floor(est.raw - 1.5))
     return batakStep(s, seat, { type: 'predict', amount: Math.min(maxTricks, amount) })
   }
   if (s.phase === 'bid') return batakStep(s, seat, botBid(s, seat, hand))
