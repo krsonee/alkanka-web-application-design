@@ -1,4 +1,4 @@
-import { chooseDiscard, createDeck, isJoker, okeyFrom, type Okey, type Tile } from '@/components/alkanka/arena/okey-engine'
+import { createDeck, isJoker, okeyFrom, type Okey, type Tile } from '@/components/alkanka/arena/okey-engine'
 
 export type MeldKind = 'run' | 'set' | 'pair'
 export type Meld101 = { id: number; owner: number; kind: MeldKind; tiles: Tile[] }
@@ -62,6 +62,37 @@ const realOf = (t: Tile, ok: Okey) => (t.fake ? { color: ok.color, num: ok.num }
 
 /** Points a tile counts as when it is left in hand at the end of a hand. */
 export const tilePoints = (t: Tile, ok: Okey) => (isJoker(t, ok) ? ok.num : realOf(t, ok).num)
+
+/** How strongly a tile ties into the rest of the hand: same number in another colour, or a near neighbour in its colour. */
+function tileLinks(t: Tile, hand: Tile[], ok: Okey) {
+  const v = realOf(t, ok)
+  let links = 0
+  for (const o of hand) {
+    if (o.id === t.id || isJoker(o, ok)) continue
+    const w = realOf(o, ok)
+    if (w.num === v.num) {
+      if (w.color !== v.color) links += 2
+      continue
+    }
+    if (w.color !== v.color) continue
+    const gap = Math.min(Math.abs(w.num - v.num), 13 - Math.abs(w.num - v.num))
+    if (gap === 1) links += 2
+    else if (gap === 2) links += 1
+  }
+  return links
+}
+
+/**
+ * Unopened: keep everything that already counts towards the 101 and throw the loosest tile.
+ * Opened: every tile left at hand end is a penalty, so shed high points unless the tile is close to a new meld.
+ */
+function pick101Discard(pool: Tile[], hand: Tile[], ok: Okey, opened: boolean): Tile {
+  const kept = opened ? new Set<number>() : new Set(bestPartition(hand, ok).groups.flat().map((t) => t.id))
+  const loose = pool.filter((t) => !kept.has(t.id))
+  const from = loose.length ? loose : pool
+  const cost = (t: Tile) => (opened ? tileLinks(t, hand, ok) * 4 - tilePoints(t, ok) : tileLinks(t, hand, ok) * 20 + tilePoints(t, ok))
+  return from.reduce((best, t) => (cost(t) < cost(best) ? t : best), from[0])
+}
 
 type Analysis = { kind: MeldKind; value: number; ordered: Tile[] }
 
@@ -697,7 +728,7 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
   else {
     const safe = hand.filter((t) => !isJoker(t, ok) && !canAddToTable(t, s.melds, ok))
     const pool = safe.length ? safe : hand
-    out = s.opened[seat] ? [...pool].sort((x, y) => tilePoints(y, ok) - tilePoints(x, ok))[0] : chooseDiscard(pool, ok)
+    out = pick101Discard(pool, hand, ok, s.opened[seat] != null)
   }
   return run({ type: 'discard', tileId: out.id })
 }
