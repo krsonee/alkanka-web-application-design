@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import {
   ArrowLeft,
@@ -377,6 +377,20 @@ const SEAT_POS: [number, number][] = [
   [9, 47],
 ];
 
+const WIDE_QUERY = "(min-width: 640px)";
+/** True when the table uses the wide arc (`sm:` and up), matching the CSS that places the seats. */
+function useWideTable() {
+  return useSyncExternalStore(
+    (notify) => {
+      const mq = window.matchMedia(WIDE_QUERY);
+      mq.addEventListener("change", notify);
+      return () => mq.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => true,
+  );
+}
+
 /** Seat index drawn bottom-centre on a phone for someone who has not sat down yet; it puts seat 1 on the right edge so the table still reads right to left. */
 const MOBILE_GUEST_ANCHOR = 2;
 
@@ -670,6 +684,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
   const seats = data?.seats ?? Array.from({ length: 6 }, () => null);
   const me = seats.find((s) => s?.mine) ?? null;
   const seated = seats.filter(Boolean).length;
+  const wide = useWideTable();
   const cardsOut = dealerTotal > 0;
   const timeline = useDealTimeline(data?.roundId, cardsOut, serverPhase === "result", dealerTotal, seated);
   const { opened, staged } = timeline;
@@ -896,7 +911,16 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
   }
 
   const dealer = data.dealer;
-  const order = new Map(seats.filter((s): s is Seat => !!s).map((s, k) => [s.seat, k]));
+  // The deal runs right to left across the screen. On a phone the table turns so your seat sits bottom-centre,
+  // so seat numbers alone would make the cards jump sides; order by where each seat is actually drawn.
+  const anchor = me ? me.seat - 1 : MOBILE_GUEST_ANCHOR;
+  const screenX = (index: number) => (wide ? SEAT_POS[index][0] : MOBILE_SLOTS[(index - anchor + 6) % 6][0]);
+  const order = new Map(
+    seats
+      .filter((s): s is Seat => !!s)
+      .sort((a, b) => screenX(b.seat - 1) - screenX(a.seat - 1))
+      .map((s, k) => [s.seat, k]),
+  );
   /** Opening delays for one seat, or for the dealer when `at` is the number of players. */
   const openingOf = (at: number): [number, number] | null =>
     staged ? [bjDealDelay(at, 0, seated), bjDealDelay(at, 1, seated)] : null;
