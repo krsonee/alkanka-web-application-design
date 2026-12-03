@@ -560,7 +560,10 @@ function okeyBotTurn(state: OkeyState, seat: number): ActResult {
   const ok = okeyFrom(s.indicator)
   if (s.phase === 'draw') {
     const top = s.discards[leftOf(seat, okeySeats(s))].at(-1)
-    const r = okeyStep(s, seat, { type: 'draw', from: top && wantsDiscard(s.hands[seat], top, ok) ? 'discard' : 'pile' })
+    const r = okeyStep(s, seat, {
+      type: 'draw',
+      from: top && wantsDiscard(s.hands[seat], top, ok, s.discards.flat()) ? 'discard' : 'pile',
+    })
     if (r.outcome) return r
     s = r.state as OkeyState
   }
@@ -574,7 +577,7 @@ function okeyBotTurn(state: OkeyState, seat: number): ActResult {
   // In team play the next seat is always a rival, so feeding them is the main thing to avoid.
   const avoid = s.team && teamOf(nextSeat) === teamOf(seat) ? [] : (s.taken?.[nextSeat] ?? [])
   const win = findWinningDiscard(s.hands[seat], ok, s.takenId)
-  const tile = win?.tile ?? chooseDiscard(s.hands[seat], ok, { exclude: s.takenId, avoid })
+  const tile = win?.tile ?? chooseDiscard(s.hands[seat], ok, { exclude: s.takenId, avoid, seen: s.discards.flat() })
   return okeyStep(s, seat, { type: win ? 'finish' : 'discard', tileId: tile.id })
 }
 

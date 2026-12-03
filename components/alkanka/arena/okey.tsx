@@ -456,7 +456,7 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
           const top = prevPile[prevPile.length - 1]
           let deckNext = state.deck
           let discardsNext = state.discards
-          if (top && wantsDiscard(h, top, state.okey)) {
+          if (top && wantsDiscard(h, top, state.okey, state.discards.flat())) {
             h.push(top)
             discardsNext = discardsNext.map((d, i) => (i === bot - 1 ? d.slice(0, -1) : d))
           } else {
@@ -468,7 +468,7 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
             h.push(deckNext.pop()!)
           }
           const win = findWinningDiscard(h, state.okey)
-          const out = win ? win.tile : chooseDiscard(h, state.okey)
+          const out = win ? win.tile : chooseDiscard(h, state.okey, { seen: discardsNext.flat() })
           const rest = h.filter((t) => t.id !== out.id)
           state = {
             ...state,
