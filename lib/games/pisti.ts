@@ -321,8 +321,115 @@ export function pistiBotTurn(s: PistiState, seat: number): PistiStep {
     score += seenRank(c.r) * 0.25
     return score
   }
+  if (lastRound && cardsLeft <= ENDGAME_CARDS && sideCount(s) === 2) {
+    const best = endgamePick(s, seat, known)
+    if (best) return play(best)
+  }
   const pick = [...hand].sort((a, b) => scoreOf(b) - scoreOf(a))[0]
   return play(pick)
+}
+
+const ENDGAME_CARDS = 8
+const ENDGAME_SAMPLES = 40
+
+type Sim = { pile: PCard[]; hands: PCard[][]; turn: number; cards: number[]; pts: number[]; last: number | null; left: number }
+
+/**
+ * Once the deck is empty only a few cards remain. The bot deals the cards it has not seen to the other
+ * hands (and the face-down floor cards) at random, plays every line to the end of the hand for each deal
+ * and keeps the card with the best average result. It never looks at the real hidden cards.
+ */
+function endgamePick(s: PistiState, seat: number, known: PCard[]): PCard | null {
+  const hand = s.hands[seat]
+  const mySide = sideOf(s, seat)
+  const sonPistiYok = rulesOf(s).sonPistiYok
+  const pool: PCard[] = []
+  for (let su = 0; su < 4; su++) for (let r = 2; r <= 14; r++) if (!known.some((c) => c.s === su && c.r === r)) pool.push({ s: su, r })
+  const cut = s.cutCard && !s.played.some((c) => same(c, s.cutCard!)) && !hand.some((c) => same(c, s.cutCard!)) ? s.cutCard : null
+  const need = s.hands.reduce((a, h, i) => a + (i === seat ? 0 : h.length), 0) - (cut ? 1 : 0) + s.hidden
+  if (pool.length < need) return null
+
+  const step = (st: Sim, c: PCard): Sim => {
+    const side = sideOf(s, st.turn)
+    const hands = st.hands.map((h, i) => (i === st.turn ? h.filter((x) => !same(x, c)) : h))
+    const top = st.pile.at(-1)
+    const base = { hands, turn: (st.turn + 1) % s.seats, left: st.left - 1 }
+    if (top && (c.r === top.r || c.r === 11)) {
+      const shape = st.pile.length === 1 && c.r === top.r
+      const bonus = shape && !(sonPistiYok && st.left === 1) ? (c.r === 11 ? 20 : 10) : 0
+      const gain = sum(st.pile) + cardPoints(c) + bonus
+      return {
+        ...base,
+        pile: [],
+        cards: st.cards.map((n, i) => (i === side ? n + st.pile.length + 1 : n)),
+        pts: st.pts.map((p, i) => (i === side ? p + gain : p)),
+        last: side,
+      }
+    }
+    return { ...base, pile: [...st.pile, c], cards: st.cards, pts: st.pts, last: st.last }
+  }
+  const finish = (st: Sim) => {
+    let cards = st.cards
+    let pts = st.pts
+    if (st.pile.length && st.last != null) {
+      cards = cards.map((n, i) => (i === st.last ? n + st.pile.length : n))
+      pts = pts.map((p, i) => (i === st.last ? p + sum(st.pile) : p))
+    }
+    const maj = majorityOf(cards)
+    return pts[mySide] + maj[mySide] - (pts[1 - mySide] + maj[1 - mySide])
+  }
+  const options = (h: PCard[]) => {
+    const seen = new Set<number>()
+    return h.filter((c) => {
+      const key = c.r * 10 + cardPoints(c)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
+  const solve = (st: Sim): number => {
+    if (st.left === 0) return finish(st)
+    const mine = sideOf(s, st.turn) === mySide
+    let best = mine ? -Infinity : Infinity
+    for (const c of options(st.hands[st.turn])) {
+      const v = solve(step(st, c))
+      best = mine ? Math.max(best, v) : Math.min(best, v)
+    }
+    return best
+  }
+
+  const totals = hand.map(() => 0)
+  for (let k = 0; k < ENDGAME_SAMPLES; k++) {
+    const deal = [...pool]
+    for (let i = deal.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[deal[i], deal[j]] = [deal[j], deal[i]]
+    }
+    const hands = s.hands.map((h, i) => {
+      if (i === seat) return [...h]
+      const out: PCard[] = cut && i === s.dealer ? [cut] : []
+      while (out.length < h.length) out.push(deal.pop()!)
+      return out
+    })
+    const pile = s.pile.map((c, i) => (i < s.hidden ? deal.pop()! : c))
+    const root: Sim = {
+      pile,
+      hands,
+      turn: seat,
+      cards: s.captured.map((c) => c.length),
+      pts: s.captured.map((c, i) => sum(c) + s.pistiPts[i]),
+      last: s.lastCapturer == null ? null : sideOf(s, s.lastCapturer),
+      left: hands.reduce((a, h) => a + h.length, 0),
+    }
+    hand.forEach((c, i) => {
+      totals[i] += solve(step(root, c))
+    })
+  }
+  let bestAt = 0
+  totals.forEach((t, i) => {
+    if (t > totals[bestAt]) bestAt = i
+  })
+  return hand[bestAt]
 }
 
 export function runPistiBots(state: PistiState): PistiStep {
