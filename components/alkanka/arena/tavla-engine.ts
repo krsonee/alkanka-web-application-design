@@ -124,18 +124,78 @@ export function pipCount(b: Board, s: Side) {
   return total
 }
 
+const ROLLS: [number, number][] = []
+for (let a = 1; a <= 6; a++) for (let c = 1; c <= 6; c++) ROLLS.push([a, c])
+
+/** Whether the player's checkers are still able to meet the bot's (otherwise the game is a pure race). */
+function inContact(b: Board) {
+  let lowestBot = b.bar.b > 0 ? -1 : 24
+  if (lowestBot === 24) for (let i = 0; i < 24; i++) if (b.pts[i] < 0) { lowestBot = i; break }
+  let highestPlayer = b.bar.p > 0 ? 24 : -1
+  if (highestPlayer === -1) for (let i = 23; i >= 0; i--) if (b.pts[i] > 0) { highestPlayer = i; break }
+  return highestPlayer > lowestBot
+}
+
+/** How many of the 36 rolls let the player land on point `i` (moving downward; the bar counts as point 24). */
+function shotsAt(b: Board, i: number) {
+  const sources: number[] = []
+  if (b.bar.p > 0) sources.push(24)
+  else for (let k = i + 1; k < 24; k++) if (b.pts[k] > 0) sources.push(k)
+  if (!sources.length) return 0
+  const blocked = (pt: number) => pt >= 0 && pt < 24 && b.pts[pt] <= -2
+  let hits = 0
+  for (const [a, c] of ROLLS) {
+    const steps = a === c ? [a, a, a, a] : null
+    const hit = sources.some((k) => {
+      const d = k - i
+      if (steps) {
+        for (let n = 1; n <= 4; n++) {
+          if (blocked(k - a * n) && k - a * n !== i) return false
+          if (a * n === d) return true
+        }
+        return false
+      }
+      if (a === d || c === d) return true
+      if (a + c !== d) return false
+      return !blocked(k - a) || !blocked(k - c)
+    })
+    if (hit) hits++
+  }
+  return hits
+}
+
 function evaluate(b: Board): number {
-  let score = (pipCount(b, 'p') - pipCount(b, 'b')) * 1.0
-  score += b.off.b * 12 + b.bar.p * 14 - b.bar.b * 18
+  const pipDiff = pipCount(b, 'p') - pipCount(b, 'b')
+  if (!inContact(b)) {
+    let wasted = 0
+    for (let i = 18; i < 24; i++) if (b.pts[i] < -3) wasted += -b.pts[i] - 3
+    return pipDiff * 1.6 + b.off.b * 14 - wasted * 0.8
+  }
+
+  let score = pipDiff + b.off.b * 12 + b.bar.p * 16 - b.bar.b * 20
+  let playerHome = 0
+  for (let i = 0; i <= 5; i++) if (b.pts[i] >= 2) playerHome++
+  const entryRisk = 1 + playerHome * 0.18
+
+  let run = 0
+  let longest = 0
   for (let i = 0; i < 24; i++) {
     const v = b.pts[i]
-    if (v <= -2) score += i >= 12 ? 5 : 3
+    if (v <= -2) {
+      run++
+      longest = Math.max(longest, run)
+      const inHome = i >= 18
+      score += inHome ? 6 + (b.bar.p > 0 ? 4 : 0) : i >= 12 ? 4.5 : i <= 5 ? 3.5 : 2.5
+      if (v < -3) score -= (-v - 3) * 1.2
+    } else {
+      run = 0
+    }
     if (v === -1) {
-      let threat = b.bar.p > 0 && i >= 18 ? 1 : 0
-      for (let k = i + 1; k < 24 && k <= i + 12; k++) if (b.pts[k] > 0) threat++
-      score -= threat * (i >= 12 ? 3.5 : 2)
+      const shots = shotsAt(b, i)
+      if (shots) score -= (shots / 36) * (i + 1 + 12) * entryRisk
     }
   }
+  score += [0, 0, 2, 5, 10, 17, 26][Math.min(longest, 6)]
   return score
 }
 
