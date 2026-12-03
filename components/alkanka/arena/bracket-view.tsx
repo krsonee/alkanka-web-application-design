@@ -38,8 +38,8 @@ function PlayerRow({
 }) {
   if (!player) {
     return (
-      <div className="flex h-11 items-center gap-2.5 px-2.5 text-sm text-muted-foreground">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-[10px]">-</span>
+      <div className="flex h-9 items-center gap-2 px-2 text-xs text-muted-foreground">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-[10px]">-</span>
         <span className="truncate italic">{placeholder}</span>
       </div>
     )
@@ -49,7 +49,7 @@ function PlayerRow({
   return (
     <div
       className={cn(
-        'relative flex h-11 items-center gap-2.5 px-2.5 text-sm transition-colors',
+        'relative flex h-9 items-center gap-2 px-2 text-xs transition-colors',
         state === 'win' && 'bg-primary/15',
         state === 'lose' && 'opacity-50',
       )}
@@ -57,7 +57,7 @@ function PlayerRow({
       {state === 'win' && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-primary" aria-hidden="true" />}
       <span
         className={cn(
-          'flex size-6 shrink-0 items-center justify-center rounded-md font-display text-xs font-bold',
+          'flex size-5 shrink-0 items-center justify-center rounded-md font-display text-[10px] font-bold',
           state === 'win' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground',
         )}
       >
@@ -235,7 +235,7 @@ function DesktopBracket({ bracket, champion, active, setActive, linked, ...share
 
   return (
     <div data-bracket-strip className="-mx-1 hidden overflow-x-auto px-1 pb-3 md:block">
-      <ol className="flex min-w-max items-stretch gap-8">
+      <ol className="flex min-w-max items-stretch gap-5">
         {bracket.rounds.map((round, ri) => {
           const last = ri === total - 1
           const done = round.filter((m) => m.winner).length
@@ -248,7 +248,7 @@ function DesktopBracket({ bracket, champion, active, setActive, linked, ...share
               ref={(el) => {
                 columns.current[ri] = el
               }}
-              className="flex w-60 scroll-mt-24 flex-col gap-4"
+              className="flex w-46 scroll-mt-24 flex-col gap-3"
             >
               <button
                 type="button"
@@ -256,7 +256,7 @@ function DesktopBracket({ bracket, champion, active, setActive, linked, ...share
                 aria-current={marked ? 'true' : undefined}
                 title="Bu turun linki adres çubuğuna yazılır"
                 className={cn(
-                  'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors',
+                  'flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors',
                   marked ? 'border-primary bg-primary/10' : 'border-border bg-background/60 hover:bg-secondary',
                 )}
               >
@@ -265,11 +265,11 @@ function DesktopBracket({ bracket, champion, active, setActive, linked, ...share
                   {done}/{round.length} {shared.seats > 2 ? 'masa' : 'maç'}
                 </span>
               </button>
-              <ol className="flex flex-1 flex-col justify-around gap-4">
+              <ol className="flex flex-1 flex-col justify-around gap-2.5">
                 {round.map((m, mi) => (
                   <li key={mi} className="relative">
-                    {!last && <span className="absolute -right-8 top-1/2 h-px w-8 bg-border" aria-hidden="true" />}
-                    {ri > 0 && <span className="absolute -left-8 top-1/2 h-px w-8 bg-border" aria-hidden="true" />}
+                    {!last && <span className="absolute -right-5 top-1/2 h-px w-5 bg-border" aria-hidden="true" />}
+                    {ri > 0 && <span className="absolute -left-5 top-1/2 h-px w-5 bg-border" aria-hidden="true" />}
                     <MatchCard m={m} ri={ri} mi={mi} last={last} open={open} {...shared} />
                   </li>
                 ))}
@@ -277,10 +277,10 @@ function DesktopBracket({ bracket, champion, active, setActive, linked, ...share
             </li>
           )
         })}
-        <li className="flex w-48 flex-col gap-4">
+        <li className="flex w-40 flex-col gap-3">
           <div className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-primary">Şampiyon</div>
           <div className="relative flex flex-1 items-center">
-            <span className="absolute -left-8 top-1/2 h-px w-8 bg-primary/50" aria-hidden="true" />
+            <span className="absolute -left-5 top-1/2 h-px w-5 bg-primary/50" aria-hidden="true" />
             <ChampionCard champion={champion} closed={shared.closed} />
           </div>
         </li>
