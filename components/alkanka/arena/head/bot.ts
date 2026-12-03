@@ -117,7 +117,9 @@ export function botInput(w: World, seat: 0 | 1, level: BotLevel, m: BotMemory): 
     if (--m.escapeFor <= 0) m.escapeTo = null
   }
 
-  const slacking = Math.random() < L.slack
+  // Measured: the idle share keeps the hard bot from locking onto the rival in football, but weakens it in basketball.
+  const slackChance = level === 'hard' && w.sport === 'basket' ? 0 : L.slack
+  const slacking = Math.random() < slackChance
   if (!slacking) {
     if (me.x < targetX - 10) k.right = true
     else if (me.x > targetX + 10) k.left = true
