@@ -209,6 +209,21 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
     return () => clearTimeout(t)
   }, [turnFlash])
 
+  const [seenLog, setSeenLog] = useState(s.log.length)
+  const [penaltyFlash, setPenaltyFlash] = useState<{ seat: number; text: string; key: number } | null>(null)
+  if (s.log.length !== seenLog) {
+    setSeenLog(s.log.length)
+    const fresh = s.log.length > seenLog ? s.log.slice(seenLog) : []
+    const hit = [...fresh].reverse().find((l) => l.text.includes('ceza'))
+    if (hit) setPenaltyFlash({ seat: hit.seat, text: hit.text, key: Date.now() })
+  }
+  useEffect(() => {
+    if (!penaltyFlash) return
+    buzz(60)
+    const t = setTimeout(() => setPenaltyFlash(null), 4000)
+    return () => clearTimeout(t)
+  }, [penaltyFlash])
+
   const nameOf = (seat: number) => (seat === mySeat ? 'Sen' : remote.names[seat] ?? `Oyuncu ${seat + 1}`)
   const lastResult = s.results[s.results.length - 1]
 
@@ -359,6 +374,16 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
     <div data-game-table>
       <div className="okt o101 font-sans" {...themeSurfaceProps(tableTheme)}>
         <TableBrand center={false} plaque={false} corners={false} jako={false} />
+        {penaltyFlash && (
+          <div
+            key={penaltyFlash.key}
+            role="status"
+            aria-live="assertive"
+            className="pointer-events-none fixed left-1/2 top-[calc(4.5rem+var(--safe-top,0px))] z-50 -translate-x-1/2 rounded-full border border-destructive/60 bg-card px-4 py-2 text-sm font-semibold text-destructive shadow-lg animate-in fade-in zoom-in-95"
+          >
+            {nameOf(penaltyFlash.seat)} {penaltyFlash.text}
+          </div>
+        )}
         <ThemeDecor theme={tableTheme} />
         {remote.id && <MobileTableChat tableId={remote.id} placement="table" />}
         <div className="okt-logo" aria-hidden="true">

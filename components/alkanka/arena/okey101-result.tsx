@@ -95,7 +95,7 @@ export function Okey101Result({
     const open = detail.opened[seat]
     if (!open) parts.push(`Açmadı 202${multTxt}`)
     else parts.push(`Elde kalan ${score - pen}${open === 'cift' ? ' (çift, 2 kat)' : ''}`)
-    if (pen) parts.push(`Geri verme cezası +${pen}`)
+    if (pen) parts.push(`Ceza +${pen} (${pen / PENALTY} kez: işlek/okey atma, geri verme)`)
     return parts.join(' · ')
   }
 
