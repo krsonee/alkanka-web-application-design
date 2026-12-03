@@ -224,14 +224,50 @@ function handValue(hand: Tile[], ok: Okey) {
   return Math.max(seri, cift)
 }
 
-function bestAfterDiscard(hand: Tile[], ok: Okey, opts: { exclude?: number | null; avoid?: Tile[] }) {
+type DiscardOpts = { exclude?: number | null; avoid?: Tile[]; seen?: Tile[] }
+
+const OUT_WEIGHT = 0.5
+
+/** Unseen copies of tiles that would let a 14-tile hand fit one more tile into its melds. */
+function liveOuts(rest: Tile[], ok: Okey, seen: Tile[]) {
+  const gone = Array.from({ length: 4 }, () => Array(14).fill(0))
+  for (const t of [...rest, ...seen]) if (!t.fake) gone[t.color][t.num]++
+  const near = Array.from({ length: 4 }, () => Array(14).fill(false))
+  for (const t of rest) {
+    if (isJoker(t, ok)) continue
+    const v = valueOf(t, ok)
+    for (let d = -2; d <= 2; d++) {
+      const n = ((v.num - 1 + d + 13) % 13) + 1
+      near[v.color][n] = true
+    }
+    for (let c = 0; c < 4; c++) near[c][v.num] = true
+  }
+  const base = meldTiles(rest, ok)
+  let outs = 0
+  for (let c = 0; c < 4; c++)
+    for (let n = 1; n <= 13; n++) {
+      if (!near[c][n] || (c === ok.color && n === ok.num)) continue
+      const left = 2 - gone[c][n]
+      if (left <= 0) continue
+      if (meldTiles([...rest, { id: -1, color: c, num: n }], ok) > base) outs += left
+    }
+  return outs
+}
+
+function bestAfterDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts) {
   const pool = hand.filter((t) => t.id !== opts.exclude && !isJoker(t, ok))
   const options = pool.length ? pool : hand.filter((t) => t.id !== opts.exclude)
+  const ranked = options
+    .map((t) => {
+      const rest = hand.filter((x) => x.id !== t.id)
+      return { t, rest, v: handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + Math.random() * 0.05 }
+    })
+    .sort((a, b) => b.v - a.v)
+  if (ranked.length && ranked[0].rest.length === 14)
+    for (const r of ranked.slice(0, 4)) r.v += liveOuts(r.rest, ok, opts.seen ?? []) * OUT_WEIGHT
   let tile = options[0] ?? hand[0]
   let value = -Infinity
-  for (const t of options) {
-    const rest = hand.filter((x) => x.id !== t.id)
-    const v = handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + Math.random() * 0.05
+  for (const { t, v } of ranked) {
     if (v > value) {
       value = v
       tile = t
@@ -253,18 +289,19 @@ function feedRisk(t: Tile, taken: Tile[], ok: Okey) {
   return Math.min(risk, 6)
 }
 
-export function chooseDiscard(hand: Tile[], ok: Okey, opts: { exclude?: number | null; avoid?: Tile[] } = {}): Tile {
+export function chooseDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts = {}): Tile {
   return bestAfterDiscard(hand, ok, opts).tile
 }
 
 /** Take the floor tile only when the hand after the next discard beats keeping the current one. */
-export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey) {
+export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey, seen: Tile[] = []) {
   if (isJoker(tile, ok)) return true
   const grown = [...hand, tile]
   if (findWinningDiscard(grown, ok, tile.id)) return true
   if (hand.length !== 14) return tileScore(tile, grown, ok) >= 5.5
-  const taken = bestAfterDiscard(grown, ok, { exclude: tile.id }).value
-  return taken > handValue(hand, ok) + 2.5
+  const taken = bestAfterDiscard(grown, ok, { exclude: tile.id, seen }).value
+  const kept = handValue(hand, ok) + liveOuts(hand, ok, [...seen, tile]) * OUT_WEIGHT
+  return taken > kept + 2.5
 }
 
 export function sortHand(hand: Tile[], ok: Okey, mode: 'seri' | 'cift'): Tile[] {
