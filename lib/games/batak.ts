@@ -510,6 +510,19 @@ function opponentCanRuff(s: BatakState, seat: number, suit: number) {
   return v.some((row, i) => i !== seat && i !== partner && row[suit] && !row[s.trump!])
 }
 
+/** An opponent still to play this trick has shown out of the led suit and may hold trumps to over-ruff. */
+function laterOpponentRuffs(s: BatakState, seat: number, led: number) {
+  if (s.trump == null) return false
+  const v = voidsOf(s).v
+  const partner = partnerOf(s, seat)
+  const left = s.seats - 1 - s.trick.length
+  for (let k = 1; k <= left; k++) {
+    const p = (seat + k) % s.seats
+    if (p !== partner && v[p][led] && !v[p][s.trump]) return true
+  }
+  return false
+}
+
 function isTopRemaining(card: BCard, s: BatakState, hand: BCard[]) {
   for (let r = card.r + 1; r <= 14; r++) {
     const c = { s: card.s, r }
@@ -542,7 +555,8 @@ function botBid(s: BatakState, seat: number, hand: BCard[]) {
   const need = Math.max(minBidFor(s.variant), s.highBid + 1)
   const own = estimate(hand)
   // Bots are not all equally cautious; a braver one stretches its estimate by up to a trick.
-  let raw = own.raw + nerve(s, seat) * 1.1
+  // A small spread keeps auctions varied; more than this made bots bust far too often.
+  let raw = own.raw + nerve(s, seat) * 0.2
   if (s.variant === 'gommeli') {
     // The 4 kitty cards are unseen; on average they add about one trick, more with a long trump suit.
     const trumpLen = hand.filter((c) => c.s === own.suit).length
@@ -552,7 +566,7 @@ function botBid(s: BatakState, seat: number, hand: BCard[]) {
     const partner = partnerOf(s, seat)!
     // Don't overbid a partner who already holds the bid unless the hand is clearly strong.
     if (s.bidder === partner && own.raw < 6 && !mustBid(s, seat)) return { type: 'bid', amount: 'pass' as const }
-    raw += Math.max(2.5, (maxTricks - own.raw) / 3.2)
+    raw += Math.max(1.8, (maxTricks - own.raw) / 3.2)
   }
   const est = Math.min(maxTricks, Math.floor(raw))
   if (mustBid(s, seat)) return { type: 'bid', amount: Math.min(maxTricks, Math.max(need, est)) }
@@ -575,8 +589,9 @@ export function batakBotTurn(state: BatakState, seat: number): BatakStep {
   const maxTricks = tricksPerHand(s)
   if (s.phase === 'predict') {
     const est = estimate(hand, 0)
-    const strong = hand.some((c) => c.r >= 13) || hand.filter((c) => c.s === 0).length >= 4
-    const amount = est.tricks === 0 && !strong ? 0 : Math.max(1, est.tricks)
+    // A made prediction scores every trick taken, a missed one costs the whole prediction,
+    // so calling well under the estimate pays far more than calling it exactly.
+    const amount = est.raw < 0.6 ? 0 : Math.max(1, Math.floor(est.raw - 1.5))
     return batakStep(s, seat, { type: 'predict', amount: Math.min(maxTricks, amount) })
   }
   if (s.phase === 'bid') return batakStep(s, seat, botBid(s, seat, hand))
@@ -596,7 +611,7 @@ export function batakBotTurn(state: BatakState, seat: number): BatakStep {
     const winners = legal.filter((c) => isTopRemaining(c, s, hand))
     // A top card is only a sure trick if no opponent has already shown out of that suit.
     const nonTrumpWinners = winners.filter((c) => c.s !== s.trump && !opponentCanRuff(s, seat, c.s))
-    const smart = s.rules?.zorBot ? hardLead(s, seat, hand, legal, partner) : undefined
+    const smart = hardLead(s, seat, hand, legal, partner)
     if (smart) pick = smart
     else if (nonTrumpWinners.length) pick = nonTrumpWinners[0]
     else if (winners.length && (seat === s.bidder || (partner != null && partner === s.bidder))) pick = winners[0]
@@ -622,7 +637,12 @@ export function batakBotTurn(state: BatakState, seat: number): BatakStep {
     else {
       // Later players can still overtake, so prefer a card nobody can beat in the led suit.
       const sure = winning.filter((c) => c.s !== s.trump && isTopRemaining(c, s, hand))
-      pick = sure.length ? low(sure) : low(winning)
+      const led = s.trick[0].card.s
+      const ruffs = led === s.trump ? [] : winning.filter((c) => c.s === s.trump)
+      const safeRuff = ruffs.filter((c) => isTopRemaining(c, s, hand))
+      if (sure.length) pick = low(sure)
+      else if (ruffs.length && laterOpponentRuffs(s, seat, led)) pick = safeRuff.length ? low(safeRuff) : ruffs.sort((a, b) => b.r - a.r)[0]
+      else pick = low(winning)
     }
   }
   return batakStep(s, seat, { type: 'play', s: pick.s, r: pick.r })
