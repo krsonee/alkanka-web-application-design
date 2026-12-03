@@ -44,6 +44,46 @@ export const IMAGE_SPECS = {
     fit: 'cover',
     note: 'Masaüstünde 4:3, telefonda 2:1 kırpılır; önemli kısmı ortada tut. Sponsor bonusu ürünlerinde sitede bu görsel değil sponsorun logosu gösterilir.',
   },
+  slide: {
+    w: 1600,
+    h: 680,
+    minW: 1200,
+    minH: 510,
+    fit: 'cover',
+    note: 'Ana sayfa slaytında kutuyu doldurur, kenarları ekran genişliğine göre kırpılır. Yazı sola geldiği için görselin önemli kısmı sağda olsun.',
+  },
+  slidePlain: {
+    w: 1600,
+    h: 680,
+    minW: 1200,
+    minH: 510,
+    fit: 'contain',
+    note: '"Sadece görsel" slaytında afiş kırpılmadan tam gösterilir, üstüne yazı basılmaz. Oranı farklıysa kenarlarda boşluk kalır.',
+  },
+  slideMobile: {
+    w: 1000,
+    h: 800,
+    minW: 750,
+    minH: 600,
+    fit: 'cover',
+    note: 'Telefonda slayt kutusu kareye yakındır; bu görsel orada kullanılır. Boş bırakırsan geniş görselin sağı ve solu kesilir.',
+  },
+  slidePlainMobile: {
+    w: 1000,
+    h: 800,
+    minW: 750,
+    minH: 600,
+    fit: 'contain',
+    note: 'Telefonda ve sohbet paneli açıkken kareye yakın kutuda kırpılmadan gösterilir. Boş bırakırsan geniş afiş küçülür, altı ve üstü boş kalır.',
+  },
+  pageHero: {
+    w: 1600,
+    h: 500,
+    minW: 1200,
+    minH: 375,
+    fit: 'cover',
+    note: 'Sayfa başlığının arkasında kutuyu doldurur, kenarları kırpılır; önemli kısmı ortada tut.',
+  },
 } satisfies Record<string, ImageSpec>
 
 function ratioLabel(w: number, h: number) {

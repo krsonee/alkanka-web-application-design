@@ -7,6 +7,7 @@ import { createSlide, duplicateSlide, reorderSlides, resetHero, resetSlide, save
 import { askConfirm, notify } from '@/components/panel/confirm-dialog'
 import { HideButton } from '@/components/panel/hide-button'
 import { ImageField } from '@/components/panel/image-field'
+import { IMAGE_SPECS } from '@/lib/image-specs'
 import { SideSheet } from '@/components/panel/side-sheet'
 import { SortableList, useOrder } from '@/components/panel/sortable-list'
 import { MAX_CUSTOM_SLIDES, MAX_HOME_SLIDES } from '@/lib/custom-slides'
@@ -577,13 +578,8 @@ function ItemEditor({ item, library, off = false, onDone }: { item: EditorItem; 
           library={library}
           uploadId={isSlide ? 'slide' : 'hero'}
           placeholder={item.defaults.image ? 'Hazır görsel kullanılıyor' : 'https://… veya /images/…'}
-          hint={
-            !isSlide
-              ? 'Bilgisayardan yükle, galeriden seç ya da link yapıştır. Önerilen boyut 1600×500.'
-              : plain
-                ? 'Bilgisayardan yükle, galeriden seç ya da link yapıştır. Önerilen ölçü 1600×680 (yatay). Başka ölçü de olur: görsel kesilmez. Yükledikten sonra alttaki düğmeyle kaydetmeyi unutma.'
-                : 'Bilgisayardan yükle, galeriden seç ya da link yapıştır. Önerilen ölçü 1600×680. Yazı sol tarafa geleceği için görselin önemli kısmı sağda olsun.'
-          }
+          spec={!isSlide ? IMAGE_SPECS.pageHero : plain ? IMAGE_SPECS.slidePlain : IMAGE_SPECS.slide}
+          hint="Bilgisayardan yükle, galeriden seç ya da link yapıştır. Yükledikten sonra alttaki düğmeyle kaydetmeyi unutma."
         />
 
         {isSlide && (
@@ -595,11 +591,7 @@ function ItemEditor({ item, library, off = false, onDone }: { item: EditorItem; 
             uploadId="slide-mobile"
             placeholder="Boşsa telefonda da üstteki görsel kullanılır"
             previewClassName="aspect-[5/4] w-40"
-            hint={
-              plain
-                ? 'Telefonda ve masaüstünde sohbet paneli açıkken slayt kutusu kareye yakındır; bu görsel o kutuda kullanılır. Önerilen ölçü 1000×800. Boş bırakırsan geniş afiş o kutuda küçülerek tam gösterilir, altı ve üstü boş kalır.'
-                : 'Telefonda slayt kutusu kareye yakındır; geniş görselin sağı ve solu kesilir. Önerilen ölçü 1000×800.'
-            }
+            spec={plain ? IMAGE_SPECS.slidePlainMobile : IMAGE_SPECS.slideMobile}
           />
         )}
 
