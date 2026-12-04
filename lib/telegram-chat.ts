@@ -516,7 +516,7 @@ export async function sendFromSite(userId: string, rawText: string, replyTo?: nu
   }
   if (member.status === 'restricted' && member.can_send_messages === false) throw new Error('Bu grupta yazma iznin kısıtlanmış.')
 
-  const author = link[0].tg_name
+  const author = (await siteAuthor(userId)) || link[0].tg_name
   const target = Number.isInteger(replyTo) && Number(replyTo) > 0
     ? (await rows<{ id: number; tg_message_id: string | null }>(sql`SELECT id, tg_message_id FROM tg_chat_messages
         WHERE id = ${Number(replyTo)} AND chat_id = ${config.chatId}`))[0] ?? null
@@ -532,6 +532,14 @@ export async function sendFromSite(userId: string, rawText: string, replyTo?: nu
   await rows(sql`INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, reply_to)
     VALUES (${config.chatId}, ${sent.message_id}, ${Number(link[0].tg_id)}, ${userId}, ${author}, ${text}, 'site', ${target ? Number(target.id) : null})
     ON CONFLICT DO NOTHING`)
+}
+
+/** The member's name on the site; a site message is signed with it, not with their Telegram display name. */
+export async function siteAuthor(userId: string): Promise<string> {
+  const [u] = await rows<{ name: string | null }>(sql`SELECT coalesce(nullif(to_jsonb(u) ->> 'username', ''), u.name) AS name FROM "user" u WHERE u.id = ${userId}`).catch(
+    () => [] as { name: string | null }[],
+  )
+  return String(u?.name ?? '').trim()
 }
 
 /** The role or badge written next to the member's name in Telegram. A failed lookup sends the message without one. */

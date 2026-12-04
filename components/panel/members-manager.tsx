@@ -62,8 +62,8 @@ function walletAmount(raw: string): { value: number | null; problem: string | nu
   return { value: negative ? -n : n, problem: null }
 }
 
-const NO_EXTRA: MemberExtra = { sort: 'yeni', source: '', from: '', to: '', minBalance: null, maxBalance: null, telegram: '' }
-const EXTRA_KEYS = ['sort', 'source', 'from', 'to', 'minBalance', 'maxBalance', 'telegram'] as const
+const NO_EXTRA: MemberExtra = { sort: 'yeni', source: '', from: '', to: '', minBalance: null, maxBalance: null, telegram: '', tgUser: '' }
+const EXTRA_KEYS = ['sort', 'source', 'from', 'to', 'minBalance', 'maxBalance', 'telegram', 'tgUser'] as const
 
 function Avatar({ name, image }: { name: string; image: string | null }) {
   return image ? (
@@ -261,6 +261,16 @@ export function MembersManager({
               <option value="var">Bağlı</option>
               <option value="yok">Bağlı değil</option>
             </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+            Telegram hesabı
+            <input
+              value={extra.tgUser ?? ''}
+              onChange={(e) => setExtra({ ...extra, tgUser: e.target.value })}
+              placeholder="@kullaniciadi ya da ID"
+              aria-label="Bağlı Telegram hesabıyla ara"
+              className={cn(input, 'w-44')}
+            />
           </label>
           {(extraCount > 0 || q) && (
             <button

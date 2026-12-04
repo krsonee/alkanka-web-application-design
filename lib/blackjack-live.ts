@@ -69,11 +69,24 @@ function cardAt(roundId: number, who: string, i: number): Card {
 
 const seatCards = (roundId: number, seat: number, n: number) => Array.from({ length: n }, (_, i) => cardAt(roundId, `s${seat}`, i))
 
-function dealerHand(roundId: number) {
+function dealerHand(roundId: number, draws = true) {
   const cards: Card[] = [cardAt(roundId, 'd', 0), cardAt(roundId, 'd', 1)]
-  while (handValue(cards) < 17) cards.push(cardAt(roundId, 'd', cards.length))
+  if (draws) while (handValue(cards) < 17) cards.push(cardAt(roundId, 'd', cards.length))
   return cards
 }
+
+/** As at a real table, the dealer only draws while some hand can still beat them: when every hand has bust,
+ * surrendered or holds a natural blackjack, the hole card is turned over and nothing more is drawn. */
+function dealerPlays(roundId: number, seats: SeatRow[]) {
+  return seats.some(
+    (r) =>
+      Number(r.bet) > 0 &&
+      !r.surrendered &&
+      handsOf(roundId, r).some((h) => handValue(h.cards) <= 21 && !(isNatural(h.cards) && !r.split && !h.doubled)),
+  )
+}
+
+const tableDealer = (roundId: number, seats: SeatRow[]) => dealerHand(roundId, dealerPlays(roundId, seats))
 
 /** Side bets settle on the opening deal: the seat's first two cards and the dealer's up card. */
 function sideHits(roundId: number, seat: number) {
@@ -145,8 +158,7 @@ function outcome(player: Card[], canNatural: boolean, dealer: Card[]): { result:
 type Line = { stake: number; ret: number }
 
 /** Everything a seat staked and gets back, split into main hands, insurance and each side bet, so the table can show why the net came out the way it did. */
-function settleSeat(roundId: number, r: SeatRow) {
-  const dealer = dealerHand(roundId)
+function settleSeat(roundId: number, r: SeatRow, dealer: Card[]) {
   const seat = Number(r.seat)
   const bet = Number(r.bet)
   const hands = handsOf(roundId, r).map((h) => {
@@ -277,7 +289,7 @@ async function advance(c: PoolClient, tableNo: number): Promise<Round> {
     // The result window grows by the time the table needs to play out the dealer's draw, so the outcome is never cut short.
     const finishAll = async (dealMs = 0) => {
       await c.query(`UPDATE blackjack_live SET stood = true, stood2 = true WHERE round_id = $1`, [round.id])
-      return setPhase(c, round.id, 'result', BJ_RESULT_MS + bjRevealMs(dealerHand(round.id).length) + dealMs)
+      return setPhase(c, round.id, 'result', BJ_RESULT_MS + bjRevealMs(tableDealer(round.id, seats.rows as SeatRow[]).length) + dealMs)
     }
     if (round.phase === 'bet') {
       if (!seats.rowCount) {
@@ -336,8 +348,17 @@ async function settleFinished() {
        ORDER BY l.id LIMIT 60)
      ORDER BY id`,
   )
+  const dealers = new Map<number, Card[]>()
+  const dealerOf = async (roundId: number) => {
+    const known = dealers.get(roundId)
+    if (known) return known
+    const all = await pool.query(`SELECT ${SEAT_COLS} FROM blackjack_live WHERE round_id = $1`, [roundId])
+    const d = tableDealer(roundId, all.rows as SeatRow[])
+    dealers.set(roundId, d)
+    return d
+  }
   for (const row of r.rows) {
-    const s = settleSeat(Number(row.round_id), row)
+    const s = settleSeat(Number(row.round_id), row, await dealerOf(Number(row.round_id)))
     // A running campaign that names these tables adds to the profit, up to the member's daily ceiling.
     const lift = await houseLift(String(row.user_id), s.ret - s.stake)
     const total = await capPayout(String(row.user_id), s.stake, s.ret + lift.extra)
@@ -688,7 +709,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
     [roundId],
   )
   const dealing = phase === 'insurance' || phase === 'play' || phase === 'result'
-  const dealerFull = dealerHand(roundId)
+  const dealerFull = tableDealer(roundId, rows.rows as SeatRow[])
   const reveal = phase === 'result'
   const dealer = !dealing ? [] : reveal ? dealerFull : [dealerFull[0]]
 
@@ -698,7 +719,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
     const bet = Number(row.bet)
     const handList = dealing ? handsOf(roundId, row) : []
     const active = phase === 'play' ? activeHand(row, handList) : -1
-    const settled = reveal ? settleSeat(roundId, row) : null
+    const settled = reveal ? settleSeat(roundId, row, dealerFull) : null
     const hits = dealing ? sideHits(roundId, i + 1) : null
     const sp = Number(row.side_pairs) || 0
     const s3 = Number(row.side_213) || 0
@@ -790,7 +811,13 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
     dealerHidden: phase === 'play' || phase === 'insurance',
     dealerValue: handValue(dealer),
     dealerBlackjack: reveal && isNatural(dealerFull),
-    lastRound: lastId ? { id: lastId, dealerValue: handValue(dealerHand(lastId)), winners } : null,
+    lastRound: lastId
+      ? {
+          id: lastId,
+          dealerValue: handValue(tableDealer(lastId, (await pool.query(`SELECT ${SEAT_COLS} FROM blackjack_live WHERE round_id = $1`, [lastId])).rows as SeatRow[])),
+          winners,
+        }
+      : null,
     balance: member ? await getBalance(member.id) : null,
   }
 }

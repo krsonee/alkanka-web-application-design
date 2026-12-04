@@ -179,6 +179,8 @@ export type MemberFilters = {
   minBalance?: number | null
   maxBalance?: number | null
   telegram?: 'var' | 'yok' | ''
+  /** A linked Telegram account: "@username", "username" or the numeric Telegram ID. */
+  tgUser?: string
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -201,6 +203,9 @@ function memberWhere(f: MemberFilters, withStatus: boolean) {
   if (max != null) parts.push(sql`coalesce(w.balance, 0) <= ${max}`)
   if (f.telegram === 'var') parts.push(sql`l.tg_id IS NOT NULL`)
   if (f.telegram === 'yok') parts.push(sql`l.tg_id IS NULL`)
+  const tg = (f.tgUser ?? '').trim().replace(/^@+/, '').replace(/^(https?:\/\/)?t\.me\//i, '').slice(0, 64)
+  if (/^\d{3,20}$/.test(tg)) parts.push(sql`l.tg_id::text = ${tg}`)
+  else if (tg) parts.push(sql`lower(coalesce(l.tg_username, '')) LIKE ${`${tg.toLowerCase().replace(/[%_\\]/g, '\\$&')}%`}`)
   if (withStatus && f.status && f.status !== 'tumu') parts.push(sql`${statusExpr} = ${f.status}`)
   return sql`WHERE ${sql.join(parts, sql` AND `)}`
 }
