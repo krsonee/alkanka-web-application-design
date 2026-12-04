@@ -72,6 +72,7 @@ import {
   type SwarmHit,
 } from '@/lib/tg-shield'
 import { autoReply, greet } from '@/lib/tg-autoreply'
+import { systemButton } from '@/lib/tg-system-buttons'
 import { noteInviteJoin } from '@/lib/tg-invites'
 import { countLeave } from '@/lib/tg-pulse'
 import { quietOutOfStep, runQuietHours } from '@/lib/tg-quiet'
@@ -725,7 +726,7 @@ async function handleNewMembers(hub: HubConfig, r: GroupRules, token: string, m:
       text: ask
         ? `Hoş geldin ${short(u)}! Yazabilmek için ${CAPTCHA_MINUTES} dakika içinde aşağıdan "${ask.name}" olanı seç.`
         : `Hoş geldin ${short(u)}! Yazabilmek için ${CAPTCHA_MINUTES} dakika içinde aşağıdaki butona bas.`,
-      reply_markup: { inline_keyboard: ask ? ask.keyboard : [[{ text: 'Ben insanım', callback_data: `cap:${u.id}` }]] },
+      reply_markup: { inline_keyboard: ask ? ask.keyboard : [[await systemButton('captcha', { callback_data: `cap:${u.id}` })]] },
     }).catch(() => null)
     await rows(sql`INSERT INTO tg_captcha (chat_id, tg_id, expires_at, msg_id, answer, tries)
       VALUES (${String(m.chat.id)}, ${u.id}, now() + make_interval(mins => ${CAPTCHA_MINUTES}), ${sent?.message_id ?? null}, ${ask?.answer ?? null}, 0)
@@ -780,7 +781,7 @@ async function challengeComment(token: string, m: GuardMsg) {
     chat_id: chatId,
     text: `${short(u)} yorumun silindi. Burada ilk kez yazıyorsun; ${CAPTCHA_MINUTES} dakika içinde butona bas, sonra yorumunu tekrar gönder.`,
     reply_parameters: thread ? { message_id: thread, allow_sending_without_reply: true } : undefined,
-    reply_markup: { inline_keyboard: [[{ text: 'Ben insanım', callback_data: `cap:${u.id}` }]] },
+    reply_markup: { inline_keyboard: [[await systemButton('captcha', { callback_data: `cap:${u.id}` })]] },
   }).catch(() => null)
   if (sent) await rows(sql`UPDATE tg_captcha SET msg_id = ${sent.message_id} WHERE chat_id = ${chatId} AND tg_id = ${u.id}`)
   await modLog({

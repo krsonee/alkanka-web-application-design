@@ -2,6 +2,7 @@ import 'server-only'
 import { generateText } from 'ai'
 import { rows, sql } from '@/lib/db'
 import { botToken, callBot } from '@/lib/telegram-mirror'
+import { systemButton } from '@/lib/tg-system-buttons'
 import type { TgMessage } from '@/lib/telegram-chat'
 import { ensureHubTables, getHub, modLog, saveHub, who, type TgCallback, type TgUser } from '@/lib/tg-hub'
 import {
@@ -185,7 +186,15 @@ async function createTicket(token: string, hub: HubConfig, user: TgUser, chatId:
   await clearState(user.id)
 
   const header = `<b>Destek talebi #${t.id}</b>\nSite: ${esc(sponsor)}\nKonu: ${esc(category)}\nÜye: ${esc(who(user))}\n\n${esc(text.slice(0, 3000) || '[Medya ekli]')}\n\n<i>Cevap vermek için bu mesaja yanıt yaz. Reddetmek için yanıtın başına /red yaz.</i>`
-  const keyboard = { inline_keyboard: [[{ text: 'Üstlen', callback_data: `tk:claim:${t.id}` }, { text: 'Çözüldü', callback_data: `tk:ok:${t.id}` }, { text: 'Reddet', callback_data: `tk:rej:${t.id}` }]] }
+  const keyboard = {
+    inline_keyboard: [
+      await Promise.all([
+        systemButton('ticket_claim', { callback_data: `tk:claim:${t.id}` }),
+        systemButton('ticket_done', { callback_data: `tk:ok:${t.id}` }),
+        systemButton('ticket_reject', { callback_data: `tk:rej:${t.id}` }),
+      ]),
+    ],
+  }
   const chats = staffChatsFor(hub, sponsor)
   if (!chats.length) console.error('[tg-support] no staff chat configured')
   for (const c of chats) {
@@ -318,7 +327,7 @@ async function sendPasswordHelp(token: string, user: TgUser, chatId: number) {
     text,
     parse_mode: 'HTML',
     protect_content: true,
-    reply_markup: { inline_keyboard: [[{ text: 'Yeni şifre belirle', url }]] },
+    reply_markup: { inline_keyboard: [[await systemButton('password_reset', { url })]] },
   }).catch(() => callBot(token, 'sendMessage', { chat_id: chatId, text: `${text}\n\n${esc(url)}`, parse_mode: 'HTML', protect_content: true, link_preview_options: { is_disabled: true } }))
 }
 
@@ -402,7 +411,9 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
         await callBot(token, 'sendMessage', {
           chat_id: m.chat.id,
           text: `${answer}\n\nBu cevap işini gördü mü?`,
-          reply_markup: { inline_keyboard: [[{ text: 'Evet, çözüldü', callback_data: 'fq:ok' }, { text: 'Hayır, yetkiliye ilet', callback_data: 'fq:no' }]] },
+          reply_markup: {
+            inline_keyboard: [await Promise.all([systemButton('faq_yes', { callback_data: 'fq:ok' }), systemButton('faq_no', { callback_data: 'fq:no' })])],
+          },
         })
         return true
       }

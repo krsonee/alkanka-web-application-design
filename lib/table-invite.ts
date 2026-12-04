@@ -4,6 +4,7 @@ import { ARENA_META, type ArenaGame } from '@/lib/arena'
 import { botToken, callBot, ensureTables, normalizeChat } from '@/lib/telegram-mirror'
 import { getTableRow } from '@/lib/pvp/tables'
 import { TG_HTML, bold, tgNotice } from '@/lib/tg-format'
+import { systemButton } from '@/lib/tg-system-buttons'
 
 export const INVITE_COOLDOWN_SECONDS = 4 * 60
 
@@ -120,7 +121,7 @@ export async function sendTableInvite(user: { id: string; name: string }, tableI
       chat_id: config.chatId,
       text,
       ...TG_HTML,
-      reply_markup: { inline_keyboard: [[{ text: 'Oyuna katıl', url: link }]] },
+      reply_markup: { inline_keyboard: [[await systemButton('table_invite', { url: link })]] },
     })
     sentId = sent.message_id
   } catch (e) {
