@@ -6,11 +6,13 @@ import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { HideButton } from '@/components/panel/hide-button'
 import { RecordLink } from '@/components/panel/record-link'
+import { DmDraftLink } from '@/components/panel/dm-draft-link'
 import { SideSheet } from '@/components/panel/side-sheet'
 import { TournamentGuide } from '@/components/panel/area-guides'
 import { Feedback, RunningForm, TournamentForm, field, labelCls, lengthText } from '@/components/panel/tournament-form'
 import { TournamentMatches } from '@/components/panel/tournament-matches'
 import { TournamentCash } from '@/components/panel/tournament-cash'
+import { TournamentAnnounce } from '@/components/panel/tournament-announce'
 import { Flash } from '@/components/panel/flash'
 import { ARENA_META } from '@/lib/arena'
 import {
@@ -174,6 +176,7 @@ function Summary({ t, hidden }: { t: Tournament; hidden: boolean }) {
   return (
     <div className="flex flex-col gap-5">
       <RecordLink kind="turnuva" id={t.id} name={t.title} />
+      <DmDraftLink kind="turnuva" id={t.id} name={t.title} />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 rounded-xl border border-border p-4">
         <Fact name="Oyun">{ARENA_META[t.game].title}</Fact>
         <Fact name="Düzen">{`${FORMAT_SHORT[t.format]} · ${shapeText(t)}`}</Fact>
@@ -205,6 +208,7 @@ function Summary({ t, hidden }: { t: Tournament; hidden: boolean }) {
       </dl>
       {t.description && <p className="text-sm leading-relaxed text-muted-foreground">{t.description}</p>}
       <PrizeList t={t} />
+      <TournamentAnnounce t={t} />
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-bold text-foreground">İşlemler</h3>
         <div className="flex flex-wrap gap-2">

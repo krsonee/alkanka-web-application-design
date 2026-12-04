@@ -44,6 +44,7 @@ import {
   type TournamentStatus,
 } from './tournaments-shared'
 
+import { TELEGRAM_NEEDED } from './tournaments-shared'
 export { TOURNAMENT_STATUSES, STATUS_LABEL, MAX_TOURNAMENT_PLAYERS } from './tournaments-shared'
 export type { Tournament, TournamentStatus } from './tournaments-shared'
 
@@ -360,11 +361,12 @@ const settingsOf = (t: TournamentInput) => {
 export async function createTournament(t: TournamentInput) {
   await ensureColumns()
   const p = prizeColumns(t)
-  await pool.query(
+  const r = await pool.query<{ id: number }>(
     `INSERT INTO tournaments (game, title, description, rules, entry_fee, prize_pool, prize_note, max_players, starts_at, format, table_size, prizes, ends_at, settings)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11::jsonb,$12,$13::jsonb)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$14,$11::jsonb,$12,$13::jsonb) RETURNING id`,
     [t.game, t.title, t.description, t.rules, t.entryFee, p.pool, t.prizeNote, p.maxPlayers, t.startsAt, t.format, p.prizes, t.endsAt ?? null, settingsOf(t), p.seats],
   )
+  return Number(r.rows[0]?.id ?? 0)
 }
 
 /** Everything can change while entries are open. False when the tournament has already started or closed. */
@@ -576,8 +578,14 @@ export async function deleteTournament(id: number) {
   tournamentChanged()
 }
 
+async function hasTelegram(userId: string) {
+  const r = await pool.query('SELECT 1 FROM tg_links WHERE user_id = $1', [userId]).catch(() => ({ rows: [] }))
+  return r.rows.length > 0
+}
+
 export async function joinTournament(m: Member, id: number) {
   await assertCanPlay(m.id)
+  if (!(await hasTelegram(m.id))) throw new Error(TELEGRAM_NEEDED)
   const { withUserLock } = await import('@/lib/user-lock')
   return withUserLock(`tournament:${id}:${m.id}`, () => joinTournamentLocked(m, id))
 }
@@ -781,6 +789,8 @@ export async function startTournament(id: number) {
   if (!started) return
   await openReadyMatches(id)
   tournamentChanged()
+  const { notifyStarted } = await import('./tournament-notify')
+  await notifyStarted(id)
 }
 
 /**
@@ -810,9 +820,11 @@ export async function startDueTournament(id: number) {
   }
   await openReadyMatches(id)
   tournamentChanged()
+  const { notifyStarted } = await import('./tournament-notify')
+  await notifyStarted(id)
 }
 
-type Opened = { game: string; title: string; round: string; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
+type Opened = { id: number; game: string; title: string; round: string; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
 
 /** How soon the clock looks again at a paced league whose round is being played. */
 const ROUND_RECHECK_MS = 30_000
@@ -907,6 +919,7 @@ async function openReadyMatches(id: number) {
     )
     return {
       opened: {
+        id,
         game: String(row.game),
         title: String(row.title),
         round,

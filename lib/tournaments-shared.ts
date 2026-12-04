@@ -418,3 +418,6 @@ export type CashPrize = {
   status: CashPrizeStatus
   paidAt: string | null
 }
+
+/** Joining any tournament needs a linked Telegram account: match calls and announcements reach members there. */
+export const TELEGRAM_NEEDED = 'Turnuvaya katılmak için önce Telegram hesabını bağla.'

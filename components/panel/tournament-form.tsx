@@ -1,5 +1,7 @@
 'use client'
 
+import { dmDraftHref } from '@/lib/tg-hub-shared'
+
 import { useActionState, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -158,6 +160,10 @@ export function TournamentForm({
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, form) => {
     const next = await saveTournament(prev, form)
     if (next.ok) {
+      if (!t && next.created && form.get('dmAfter') === 'on') {
+        window.location.assign(dmDraftHref('turnuva', next.created))
+        return next
+      }
       if (t) onSaved?.()
       else onCreated?.(next)
     }
@@ -697,6 +703,24 @@ export function TournamentForm({
             İleri
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
+        )}
+        {!t && step === LAST_STEP && (
+          <label className="flex w-full items-start gap-2 text-sm leading-relaxed">
+            <input type="checkbox" name="announce" defaultChecked className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span>
+              Açılınca ana kanalda ve sohbet grubunda duyur
+              <span className="block text-xs text-muted-foreground">{'"Yeni turnuva" postu, turnuvanın linki ve Turnuvaya katıl butonuyla ikisine de gider.'}</span>
+            </span>
+          </label>
+        )}
+        {!t && step === LAST_STEP && (
+          <label className="flex w-full items-start gap-2 text-sm leading-relaxed">
+            <input type="checkbox" name="dmAfter" className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span>
+              Kaydedince DM botundaki tüm üyelere bildirim hazırla
+              <span className="block text-xs text-muted-foreground">DM duyuru ekranı bu turnuvanın hazır taslağıyla açılır. Yazıyı, görseli, emojiyi ve butonları düzenleyip sen gönderirsin; kendiliğinden gitmez.</span>
+            </span>
+          </label>
         )}
         {(t || step === LAST_STEP) && (
           <button type="submit" disabled={pending} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-60">

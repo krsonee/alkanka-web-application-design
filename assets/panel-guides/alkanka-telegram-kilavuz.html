@@ -385,6 +385,11 @@
     <li><strong>Önizleme:</strong> Formun altında postun Telegram'daki görünümü çıkar; kaydetmeden önce bak.</li>
   </ul>
   <div class="box tip">Telegram renkli ya da emojili butonu kabul etmezse (eski uygulama, izin yok) post düşmez: aynı mesaj sade butonlarla yeniden gönderilir.</div>
+  <h3>Turnuva duyuruları ve DM</h3>
+  <p><span class="path">Oyunlar → Turnuvalar → turnuvayı aç → Telegram'da duyur</span></p>
+  <p>Her turnuvanın kendi linki var (<code>alkanka.com/turnuvalar/&lt;no&gt;</code>); bütün duyurular bu linkle gider. Kayıt açıkken "Turnuva açıldı, katıl" ya da "Kayıtlar kapanıyor", turnuva başladıktan sonra "Turnuva başladı" seçilir. Yer olarak ana kanal (kayıtlı Duyuru kanalı), sohbet grubu (site sohbetine de düşer) ve katılanlara DM işaretlenir; isteğe bağlı ek not mesajın sonuna eklenir. Aynı duyuru aynı yerlere 2 dakika içinde ikinci kez gitmez.</p>
+  <p>Otomatik: her tur açıldığında masası hazır olan oyuncuya sohbet botundan "Turnuva maçın hazır" DM'i gider ("Masana git" + "Turnuvayı aç"). Puan liginde masa açılmadığı için başlarken katılanlara "Turnuva başladı" DM'i gider. DM sadece Telegram hesabını siteye bağlamış ve botu engellememiş üyeye ulaşır; panel kaç kişiye gittiğini yazar.</p>
+
   <h3>Bot butonları</h3>
   <p><span class="path">Telegram Merkezi → Botlar → Bot butonları</span></p>
   <p>Botların kendiliğinden attığı butonların yazısı, rengi ve emojisi burada değişir. Butonun işi değişmez, sadece görünüşü.</p>
@@ -395,6 +400,8 @@
     <tr><td>Yeni şifre belirle</td><td>Bota /sifre yazan üyeye giden bağlantıda</td></tr>
     <tr><td>Evet, çözüldü / Hayır, yetkiliye ilet</td><td>Destek botunun SSS cevabının altında</td></tr>
     <tr><td>Üstlen / Çözüldü / Reddet</td><td>Ekibe düşen destek talebinde</td></tr>
+    <tr><td>Turnuvaya katıl / Turnuvayı aç</td><td>Panelden gönderilen turnuva duyurusunda ve katılanlara giden DM'de (turnuvanın kendi sayfasını açar)</td></tr>
+    <tr><td>Masana git</td><td>Katılana giden "Turnuva maçın hazır" DM'inde (oyuncuyu o an oturduğu turnuva masasına götürür)</td></tr>
   </table></div>
   <p>Yazıyı boş bırakırsan butonun kendi yazısı kullanılır. Değişiklik bir dakika içinde bütün botlara geçer.</p>
 </section>
@@ -470,8 +477,9 @@
   <p><span class="path">Postlar → DM duyuru</span></p>
   <p>Duyuru, Telegram hesabını siteye bağlamış üyelere <strong>Canlı Sohbet botundan</strong> özel mesaj olarak gider. Önce <a href="#sohbet">Canlı Sohbet</a>'i kurmuş olman gerekir.</p>
   <ol>
-    <li><strong>Duyuru metni</strong>ni yaz (3500 karakter; görselliyse 1024).</li>
-    <li>İstersen tek bir <strong>görsel</strong> ve en çok 6 <strong>link butonu</strong> ekle. Yanda önizlemesini görürsün.</li>
+    <li>İstersen üstten bir <strong>hazır taslak</strong> seç: turnuva, kampanya, bonus, market ürünü ya da sponsor. Yazı, görsel ve buton o kayıttan dolar, sonra istediğin gibi değiştirirsin. Turnuva, market ve kampanya kayıtlarındaki <strong>Üyelere DM bildirimi hazırla</strong> düğmesi ve yeni turnuva formunun son adımındaki kutu da seni bu ekrana o kaydın taslağıyla getirir. Taslak kendiliğinden gönderilmez.</li>
+    <li><strong>Duyuru metni</strong>ni yaz (3500 karakter; medyalıysa 1024). Araç çubuğuyla kalın, eğik, altı çizili, üstü çizili, kod ve link; emoji panelinden normal ve premium emoji eklenir.</li>
+    <li>İstersen bir <strong>görsel, video ya da GIF</strong> ve en çok 6 <strong>buton</strong> ekle. Butonlar renkli olabilir, emoji alabilir, yan yana dizilebilir. Yanda Telegram'daki halinin önizlemesini görürsün.</li>
     <li><strong>Kime gitsin:</strong>
       <div class="scroll"><table>
         <tr><th>Kitle</th><th>Kimler</th></tr>
@@ -482,7 +490,7 @@
         <tr><td>Uzak kalanlar</td><td>30 gündür siteye girmeyenler</td></tr>
       </table></div>
     </li>
-    <li><strong>Önce bana gönder:</strong> Kendi Telegram sayı ID'ni yaz ve mesajı önce kendine at. Canlı Sohbet botuna daha önce <code>/start</code> yazmış olman gerekir.</li>
+    <li><strong>Önce bana gönder:</strong> Telegram kullanıcı adını (<code>@ad</code>) yaz, mesaj önce sana gelsin. Kullanıcı adının bağlı olduğu Telegram hesabı sitede bir üyeliğe bağlı olmalı (Profil → Bağlı hesaplar). Sitede üyeliği olmayan biri sayı ID'sini de yazabilir. Not: Turnuvaya katılmak için de Telegram hesabını bağlamak şart; bağlamayan üyeye kartta "Telegram'ı bağla" düğmesi çıkar.</li>
     <li><kbd>Duyuruyu gönder</kbd> ya da "İleri bir saate zamanla"yı işaretleyip <kbd>Duyuruyu zamanla</kbd>. Zamanlı duyuruda kitle gönderim anında yeniden sayılır.</li>
   </ol>
   <ul>

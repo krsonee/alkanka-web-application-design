@@ -493,7 +493,7 @@ async function telegramPanel(access: TelegramAccess) {
       { id: 'post-list', group: 'Postlar', label: 'Gönderilenler', content: postData ? <PostList data={postData} /> : failed('Gönderilen postlar') },
       { id: 'post-plans', group: 'Postlar', label: 'Zamanlı postlar', content: postData ? <ScheduledPosts data={postData} /> : failed('Zamanlı postlar') },
       { id: 'post-rules', group: 'Postlar', label: 'Elle atılan postlar', content: postData ? <ChannelRules data={postData} /> : failed('Elle atılan postlar') },
-      { id: 'post-dm', group: 'Postlar', label: 'DM duyuru', content: dmData ? <DmPanel data={dmData} /> : failed('DM duyuru') },
+      { id: 'post-dm', group: 'Postlar', label: 'DM duyuru', content: dmData ? <DmPanel data={dmData} bots={bots.map((b) => ({ id: b.id, name: b.name, username: b.username }))} /> : failed('DM duyuru') },
     )
   }
   const afterPosts = tabs.length

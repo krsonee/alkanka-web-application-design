@@ -2,6 +2,7 @@
 
 import { logPanel } from '@/lib/panel-log'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { canPanel } from '@/lib/admin-auth'
 import type { PanelModule } from '@/lib/panel-modules'
 import { setContent } from '@/lib/content'
@@ -260,6 +261,20 @@ function formatText(t: TournamentInput) {
 
 const CLOSED_MESSAGE = 'Bu turnuva bitmiş ya da iptal edilmiş, artık değiştirilemez.'
 
+/** Posts "Yeni turnuva" to the main channel once a new tournament is saved; a Telegram failure only lands in the log. */
+async function announceOpened(id: number) {
+  try {
+    const t = await getTournament(id)
+    if (!t || t.status !== 'kayit') return
+    const { announceTournament, logAnnounce } = await import('@/lib/tournament-telegram')
+    const targets = { main: true, chat: true, dm: false }
+    const result = await announceTournament(t, 'acildi', targets)
+    await logAnnounce(id, 'acildi', targets, result, 'otomatik')
+  } catch (e) {
+    console.error('[tournament] auto announce failed', e)
+  }
+}
+
 /** The tournament as the log names it. A deleted one has only its number left. */
 async function tournamentLabel(id: number) {
   const t = await getTournament(id).catch(() => null)
@@ -295,11 +310,15 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
       return { ok: true, message: 'Bitiş saati, açıklama ve ödül notu kaydedildi. Başlamış turnuvada başka bir şey değişmez.' }
     }
     const input = { ...readTournament(form), ...(await readKind(form)) }
-    if (!id) await createTournament(input)
-    else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
+    let made: number | undefined
+    if (!id) {
+      const created = await createTournament(input)
+      if (created) made = created
+      if (created && form.get('announce') === 'on') after(() => announceOpened(created))
+    } else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
     await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
-    return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.' }
+    return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.', created: made }
   } catch (e) {
     return fail(e, 'Kaydedilemedi.')
   }
@@ -445,4 +464,59 @@ export async function setCashPrizePaid(id: number, playerKey: string, paid: bool
 export async function sponsorChoices(): Promise<{ slug: string; name: string; active: boolean }[]> {
   await requireAdmin('tournaments')
   return (await listSites()).map((s) => ({ slug: s.slug, name: s.name, active: s.active }))
+}
+
+/** Puts the tournament announcement into Post Merkezi as a draft so the team can add media and buttons before sending. */
+export async function tournamentDraftAction(input: { id: number; kind: string; note: string }): Promise<{ ok: boolean; message?: string; id?: number }> {
+  try {
+    await requireAdmin('tournaments')
+    const { ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { announceDraft } = await import('@/lib/tournament-telegram')
+    const { savePlan } = await import('@/lib/tg-post-plans')
+    if (!isAnnounceKind(input.kind)) return { ok: false, message: 'Duyuru türünü seç.' }
+    const t = await getTournament(Number(input.id))
+    if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
+    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
+    const draft = await announceDraft(t, input.kind, String(input.note ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX))
+    const saved = await savePlan({ kind: 'draft', name: `Turnuva: ${t.title}`.slice(0, 80), botId: draft.botId, chatIds: draft.chatIds, content: draft.content, author: 'Turnuva duyurusu' })
+    if (!saved.ok || !saved.id) return { ok: false, message: saved.message || 'Taslak kaydedilemedi.' }
+    await logPanel('tournaments', 'Turnuva duyurusu taslağı', await tournamentLabel(t.id), 'Post Merkezi')
+    return { ok: true, id: saved.id }
+  } catch (e) {
+    return { ok: false, message: (fail(e, 'Taslak hazırlanamadı.') as ActionState).message }
+  }
+}
+
+export async function announceTournamentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin('tournaments')
+    const { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { announceTournament, logAnnounce, recentlyAnnounced } = await import('@/lib/tournament-telegram')
+    const id = Number(form.get('id'))
+    const kind = form.get('kind')
+    if (!isAnnounceKind(kind)) return { ok: false, message: 'Duyuru türünü seç.' }
+    const targets = { main: form.get('main') === 'on', chat: form.get('chat') === 'on', dm: form.get('dm') === 'on' }
+    if (!targets.main && !targets.chat && !targets.dm) return { ok: false, message: 'En az bir yer seç: ana kanal, sohbet grubu ya da katılanlara DM.' }
+    const t = await getTournament(id)
+    if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
+    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
+    if (kind === 'basladi' && t.status !== 'basladi') return { ok: false, message: '"Turnuva başladı" duyurusu turnuva başladıktan sonra gönderilir.' }
+    if (kind !== 'basladi' && t.status !== 'kayit') return { ok: false, message: 'Turnuva başladı, kayıt duyurusu artık gönderilmez. "Turnuva başladı"yı seç.' }
+    if (await recentlyAnnounced(id, kind, targets)) return { ok: false, message: 'Aynı duyuru aynı yerlere 2 dakika içinde zaten gönderildi.' }
+    const note = String(form.get('note') ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX)
+    const result = await announceTournament(t, kind, targets, note)
+    await logAnnounce(id, kind, targets, result, 'panel')
+    const label = ANNOUNCE_KINDS.find((k) => k.value === kind)?.label ?? kind
+    const parts: string[] = []
+    const problems: string[] = []
+    if (result.main) (result.main === 'ok' ? parts.push('ana kanal') : problems.push(`Ana kanal: ${result.main}`))
+    if (result.chat) (result.chat === 'ok' ? parts.push('sohbet grubu') : problems.push(`Sohbet grubu: ${result.chat}`))
+    if (result.dm) parts.push(`${result.dm.sent} / ${result.dm.total} katılana DM`)
+    await logPanel('tournaments', `Turnuva duyurusu: ${label}`, await tournamentLabel(id), [...parts, ...problems].join(' · '))
+    const sent = parts.length ? `Gönderildi: ${parts.join(', ')}.` : ''
+    const dmNote = result.dm && result.dm.sent < result.dm.total ? ' DM gitmeyenler Telegram hesabını siteye bağlamamış ya da botu engellemiş.' : ''
+    return problems.length ? { ok: parts.length > 0, message: `${sent} ${problems.join(' ')}`.trim() } : { ok: true, message: `${sent}${dmNote}` }
+  } catch (e) {
+    return fail(e, 'Duyuru gönderilemedi.')
+  }
 }

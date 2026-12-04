@@ -15,6 +15,7 @@ import { Flash } from '@/components/panel/flash'
 import { HideButton } from '@/components/panel/hide-button'
 import { MarketProductForm, type BadgeOption, type SponsorOption, type TaskOption } from '@/components/panel/market-product-form'
 import { RecordLink } from '@/components/panel/record-link'
+import { DmDraftLink } from '@/components/panel/dm-draft-link'
 import { SortableList, mergeOrder, useOrder } from '@/components/panel/sortable-list'
 import { useUrlTab } from '@/components/panel/use-url-tab'
 
@@ -173,6 +174,7 @@ export function MarketProducts({
         <Star className={cn('size-4', p.featured && 'fill-current')} aria-hidden="true" />
       </button>
       <RecordLink kind="market" id={p.id} name={p.name} compact className="contents" />
+      <DmDraftLink kind="market" id={p.id} name={p.name} compact />
       <HideButton key={`${p.id}-${p.active}`} kind="market" id={p.id} hidden={!p.active} label={p.name} />
       <button type="button" aria-label={`${p.name} düzenle`} title="Düzenle" onClick={() => open({ ...p })} className={icon}>
         <Pencil className="size-4" aria-hidden="true" />

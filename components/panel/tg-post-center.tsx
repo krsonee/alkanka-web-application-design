@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { CalendarClock, Copy, ExternalLink, FilePlus2, Pencil, Pin, PinOff, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
@@ -84,15 +85,28 @@ function partsOf(setContent: (fn: (prev: PostContent) => PostContent) => void) {
 
 // --- New post --------------------------------------------------------------------
 
+/** A draft handed over by address (`?taslak=<no>`, e.g. a tournament announcement) opens in the form right away. */
+function useHandedDraft(data: PostCenterData) {
+  const asked = Number(useSearchParams().get('taslak'))
+  const [plan] = useState(() => (asked ? data.plans.find((p) => p.id === asked && p.kind === 'draft') : undefined))
+  if (!plan) return undefined
+  const bot = plan.botId && data.bots.some((b) => b.id === plan.botId) ? plan.botId : undefined
+  // The channel may be saved as @name while the target list knows it by number; match either.
+  const chats = plan.chatIds
+    .map((id) => data.targets.find((t) => (!bot || t.botId === bot) && (t.chatId === id || t.title.toLowerCase() === id.toLowerCase()))?.chatId ?? id)
+  return { plan, bot, chats }
+}
+
 export function PostComposer({ data }: { data: PostCenterData }) {
-  const [content, setContent] = useState<PostContent>(EMPTY_POST)
-  const [form, setForm] = useState({ key: 0, text: '' })
-  const [opened, setOpened] = useState<{ id: number; kind: 'draft' | 'template' } | null>(null)
-  const [name, setName] = useState('')
+  const handed = useHandedDraft(data)
+  const [content, setContent] = useState<PostContent>(() => handed?.plan.content ?? EMPTY_POST)
+  const [form, setForm] = useState(() => ({ key: 0, text: handed?.plan.content.text ?? '' }))
+  const [opened, setOpened] = useState<{ id: number; kind: 'draft' | 'template' } | null>(() => (handed ? { id: handed.plan.id, kind: 'draft' } : null))
+  const [name, setName] = useState(() => handed?.plan.name ?? '')
   const [later, setLater] = useState(false)
   const [timing, setTiming] = useState<Timing>(NO_TIMING)
-  const [botId, setBotId] = useState(() => (data.bots.find((b) => data.targets.some((t) => t.botId === b.id)) ?? data.bots[0])?.id ?? 0)
-  const [chatIds, setChatIds] = useState<string[]>([])
+  const [botId, setBotId] = useState(() => handed?.bot ?? (data.bots.find((b) => data.targets.some((t) => t.botId === b.id)) ?? data.bots[0])?.id ?? 0)
+  const [chatIds, setChatIds] = useState<string[]>(() => handed?.chats ?? [])
   const [checks, setChecks] = useState<TargetCheck[] | null>(null)
   const [testChat, setTestChat] = useState(data.testChat)
   const [newChat, setNewChat] = useState('')

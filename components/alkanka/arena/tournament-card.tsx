@@ -10,7 +10,8 @@ import { ARENA_META } from '@/lib/arena'
 import { effectivePrizes } from '@/lib/tournament-prizes'
 import { prizeUnit } from '@/lib/tournaments-shared'
 import { SponsorMark } from './sponsor-mark'
-import { STATUS_LABEL, matchHref, type Tournament, type TournamentStatus } from '@/lib/tournaments-shared'
+import { STATUS_LABEL, TELEGRAM_NEEDED, matchHref, type Tournament, type TournamentStatus } from '@/lib/tournaments-shared'
+import { LinkTelegramButton } from '@/components/alkanka/live-rail'
 import { enterTournament, exitTournament } from '@/app/actions/arena'
 import { formatAC, usePoints } from '../points-context'
 import { Countdown, spanText, useSecondsLeft } from './tournament-countdown'
@@ -160,9 +161,17 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
   const below = (
     <>
       {error && !open && (
-        <p className="border-t border-border px-4 py-2.5 text-sm font-semibold text-destructive" role="alert">
-          {error}
-        </p>
+        <div className="flex flex-col gap-2 border-t border-border px-4 py-2.5" role="alert">
+          <p className="text-sm font-semibold text-destructive">{error}</p>
+          {error === TELEGRAM_NEEDED && (
+            <>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {"Maç çağrıları ve turnuva duyuruları Telegram'dan gelir. Bağladıktan sonra tekrar Katıl'a bas."}
+              </p>
+              <LinkTelegramButton />
+            </>
+          )}
+        </div>
       )}
       {open && <TournamentDetails t={t} id={panelId} view={view} />}
     </>

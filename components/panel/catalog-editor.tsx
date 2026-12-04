@@ -19,6 +19,7 @@ import { PickList } from '@/components/panel/pick-list'
 import { cn } from '@/lib/utils'
 import { HideButton } from '@/components/panel/hide-button'
 import { RecordLink } from '@/components/panel/record-link'
+import { DmDraftLink } from '@/components/panel/dm-draft-link'
 import type { HiddenMap, HiddenScope } from '@/lib/hidden-shared'
 
 type Kind = 'events' | 'predictions' | 'campaigns' | 'bonuses'
@@ -649,7 +650,10 @@ function ListEditor({ kind, initial, sponsors, library, hidden, order, setOrder,
                   )}
                   {(kind === 'campaigns' || kind === 'bonuses') &&
                     (initial.some((x) => String(x.id) === id) ? (
-                      <RecordLink kind="kampanya" id={id} name={String(name)} />
+                      <div className="flex flex-col gap-2">
+                        <RecordLink kind="kampanya" id={id} name={String(name)} />
+                        <DmDraftLink kind={kind === 'campaigns' ? 'kampanya' : 'bonus'} id={id} name={String(name)} />
+                      </div>
                     ) : (
                       <p className="text-xs leading-relaxed text-muted-foreground">Linki kaydettikten sonra buradan kopyalarsın.</p>
                     ))}

@@ -10,6 +10,9 @@ export const SYSTEM_BUTTONS = [
   { key: 'ticket_claim', text: 'Üstlen', where: 'Destek talebi (ekip)', note: 'Ekibe düşen destek talebinde.' },
   { key: 'ticket_done', text: 'Çözüldü', where: 'Destek talebi (ekip)', note: 'Ekibe düşen destek talebinde.' },
   { key: 'ticket_reject', text: 'Reddet', where: 'Destek talebi (ekip)', note: 'Ekibe düşen destek talebinde.' },
+  { key: 'tournament_join', text: 'Turnuvaya katıl', where: 'Turnuva duyurusu', note: 'Panelden gönderilen "Turnuva açıldı" ve "Kayıtlar kapanıyor" duyurularında. Turnuvanın kendi sayfasını açar.' },
+  { key: 'tournament_view', text: 'Turnuvayı aç', where: 'Turnuva duyurusu ve DM', note: '"Turnuva başladı" duyurusunda ve katılanlara giden DM\'lerde. Turnuvanın kendi sayfasını açar.' },
+  { key: 'tournament_table', text: 'Masana git', where: 'Turnuva DM', note: 'Katılana "maçın hazır" DM\'inde. Oyuncuyu o an oturduğu turnuva masasına götürür.' },
 ] as const
 
 export type SystemButtonKey = (typeof SYSTEM_BUTTONS)[number]['key']
