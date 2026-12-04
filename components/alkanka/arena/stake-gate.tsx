@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cancelBotGame, finishBotGame, markBotGameStarted, matchNow, playBotsNow, startBotGame } from '@/app/actions/arena'
+import { cancelBotGame, finishBotGame, markBotGameStarted, matchNow, noteBotEnd, playBotsNow, settleNotedBotGames, startBotGame } from '@/app/actions/arena'
 import { Bot, Coins, HelpCircle, Loader2, LogOut, Play, RotateCcw, Swords, Undo2, UserPlus, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ARENA_META, botFillSeconds, botWinMultiplier, isFullPotGame, posterCover, quickSeats, tablePot, type ArenaGame, type ArenaGameSettings } from '@/lib/arena'
@@ -48,6 +48,8 @@ export type GameApi = {
   cancel?: () => void
   /** Reports that the match itself has started, which ends the refund window. */
   kickoff?: () => void
+  /** Notes a score game's final whistle so the result is paid even if the result card is never pressed. */
+  noteEnd?: (score: { for: number; against: number }) => void
   /** False when this session already kicked off earlier, so leaving it forfeits the stake. */
   refundable?: boolean
   /** Settles this hand and immediately stakes the same bet on a fresh one, skipping the result screen. */
@@ -186,7 +188,13 @@ export function StakeGate({
   useEffect(() => {
     if (!member || resumeChecked.current) return
     resumeChecked.current = true
-    fetch(`/api/arena/open-session?game=${encodeURIComponent(game)}`, { cache: 'no-store' })
+    // A match whose final whistle was noted but never settled (tab closed on the result card) is paid first.
+    settleNotedBotGames()
+      .then((res) => {
+        if (res.ok && res.settled && res.balance != null) setBalance(res.balance)
+      })
+      .catch(() => {})
+      .then(() => fetch(`/api/arena/open-session?game=${encodeURIComponent(game)}`, { cache: 'no-store' }))
       .then((r) => (r.ok ? (r.json() as Promise<{ session: PendingSession | null }>) : { session: null }))
       .then((res) => {
         if (!res.session || phaseRef.current.kind !== 'lobby') return
@@ -332,6 +340,10 @@ export function StakeGate({
       const id = session.current
       if (id && id !== PRACTICE_SESSION) void markBotGameStarted(id)
     }
+    const noteEnd = (score: { for: number; against: number }) => {
+      const id = session.current
+      if (id && id !== PRACTICE_SESSION) void noteBotEnd(id, score)
+    }
     const api: GameApi = {
       bet: phase.bet,
       win: Math.floor(phase.bet * botWinMultiplier(game, settings)),
@@ -340,6 +352,7 @@ export function StakeGate({
       again,
       cancel,
       kickoff,
+      noteEnd,
       refundable: !phase.started,
       saveKey,
     }
