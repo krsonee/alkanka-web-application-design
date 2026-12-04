@@ -322,18 +322,27 @@ function ResultBanner({ seats }: { seats: (Seat | null)[] }) {
   );
 }
 
-/** Server time, ticking locally between polls. */
-function useServerNow(serverNow: number | undefined) {
+/**
+ * Server time, ticking locally between polls. It wakes only when the countdown's
+ * whole second changes (re-rendering the full table four times a second heated phones).
+ */
+function useServerNow(serverNow: number | undefined, endsAt?: number | null) {
   const [offset, setOffset] = useState(0);
   useEffect(() => {
     if (serverNow) setOffset(serverNow - Date.now());
   }, [serverNow]);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, []);
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      const left = endsAt ? endsAt - (at + offset) : 0;
+      timer = setTimeout(tick, left > 0 ? (left % 1000) + 20 : 1000);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [endsAt, offset]);
   return now === null ? null : now + offset;
 }
 
@@ -668,11 +677,11 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     viewTable ? `/api/blackjack?masa=${viewTable}` : "/api/blackjack",
     fetcher,
     {
-      refreshInterval: idle ? 30000 : seatedHere ? 1500 : 4000,
+      refreshInterval: idle ? 30000 : seatedHere ? 2500 : 4000,
       keepPreviousData: true,
     },
   );
-  const now = useServerNow(data?.serverNow);
+  const now = useServerNow(data?.serverNow, data?.phaseEndsAt);
   const [bet, setBet] = useState(settings.bets[0] ?? 25);
   const [side, setSide] = useState<SideStakes>({ pairs: 0, t213: 0 });
   const totalBet = bet + side.pairs + side.t213;
@@ -1085,7 +1094,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
         </div>
         <div className="h-1 bg-background/60" aria-hidden="true">
           <div
-            className="h-full bg-primary transition-[width] duration-300 ease-linear"
+            className="h-full bg-primary transition-[width] duration-1000 ease-linear"
             style={{ width: `${progress * 100}%` }}
           />
         </div>

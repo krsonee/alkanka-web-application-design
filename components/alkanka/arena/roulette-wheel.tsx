@@ -71,9 +71,14 @@ export function RouletteWheel({ clockOffset, number, highlight }: { clockOffset:
   numberRef.current = number
 
   useEffect(() => {
-    const frames = pacedFrames()
+    // Between spins the wheel only drifts, so 30 frames look the same as 60 at half the work.
+    let spinning = false
+    const frames = pacedFrames(() => (spinning ? 60 : 30))
     const tick = () => {
-      const { wheel, ball } = pose(Date.now() + clockOffset, numberRef.current)
+      const now = Date.now() + clockOffset
+      const c = rouletteClock(now)
+      spinning = c.phase !== 'bet' && now - c.spinStartsAt < SPIN_ANIM_MS
+      const { wheel, ball } = pose(now, numberRef.current)
       wheelRef.current?.setAttribute('transform', `rotate(${wheel} ${C} ${C})`)
       const b = ballRef.current
       if (b) {

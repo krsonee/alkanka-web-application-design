@@ -351,22 +351,32 @@ export function useDuelLink(roomId: string, host: boolean): DuelLink {
     }
 
     // ---- diagnostics: which path is live, its RTT, received frame rate and page FPS (iframe shares this thread) ----
+    // Page FPS is counted in a one-second burst before each report: a loop that never stops would wake the
+    // phone on every screen refresh for the whole match only to fill a diagnostics row.
     let frames = 0
     let raf = 0
-    const countFrame = () => {
+    let countFrom = 0
+    let countUntil = 0
+    const countFrame = (t: number) => {
       frames++
+      if (t < countUntil) raf = requestAnimationFrame(countFrame)
+    }
+    const measureFps = () => {
+      cancelAnimationFrame(raf)
+      frames = 0
+      countFrom = performance.now()
+      countUntil = countFrom + 1000
       raf = requestAnimationFrame(countFrame)
     }
-    raf = requestAnimationFrame(countFrame)
     let statAt = performance.now()
     let reportAt = 0
     const sample = async () => {
       if (!alive) return
       const now = performance.now()
       const secs = Math.max(0.5, (now - statAt) / 1000)
-      const fps = Math.round(frames / secs)
+      const counted = Math.min(now, countUntil) - countFrom
+      const fps = countFrom && counted > 0 ? Math.round(frames / (counted / 1000)) : 0
       const inRate = Math.round(received / secs)
-      frames = 0
       received = 0
       statAt = now
       let mode: LinkTransport = 'server'
@@ -401,7 +411,7 @@ export function useDuelLink(roomId: string, host: boolean): DuelLink {
           action: 'stat',
           payload: { host, mode, rtt: ms, fps, inRate, local, remote, turn: hasTurn(), ua: navigator.userAgent.slice(0, 160) },
         }).catch(() => {})
-      }
+      } else if (heard && Date.now() - reportAt > 11000) measureFps()
     }
     const statTimer = setInterval(() => void sample(), 3000)
 
