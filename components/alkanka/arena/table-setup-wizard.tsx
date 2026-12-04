@@ -7,6 +7,7 @@ import { WIZARD_GAME_LABEL, type SetupConfig, type WizardGame } from '@/lib/home
 import { BATAK_RULE_OPTIONS, BATAK_VARIANTS, type BatakVariant } from '@/lib/games/batak'
 import { DEFAULT_PISTI_RULES, PISTI_RULE_OPTIONS, PISTI_TARGETS, pistiRulesToList } from '@/lib/games/pisti'
 import { PAPAZ_RULE_OPTIONS } from '@/lib/games/papaz'
+import { OKEY101_RULE_OPTIONS } from '@/lib/games/okey101'
 import { MONO_RULE_OPTIONS } from '@/lib/games/monopoly'
 import { isFullPotGame, tablePot } from '@/lib/arena'
 import { arenaThemeGame } from '@/lib/table-themes'
@@ -111,6 +112,7 @@ function buildSteps(game: WizardGame, p: Picks, config: SetupConfig, bets: numbe
       steps.push({ key: 'mode', title: 'Oyun modu', choices: modeChoices() })
       steps.push({ key: 'rounds', title: 'El sayısı', choices: [1, 3, 5].map((n) => ({ value: String(n), label: `${n} el`, hint: n === 1 ? 'Kısa' : n === 3 ? 'Orta' : 'Uzun' })) })
       steps.push({ key: 'bots', title: 'Bot', choices: botChoices(4) })
+      steps.push(multi('extras', 'Masa ayarları', [...OKEY101_RULE_OPTIONS]))
       break
     case 'tavla':
       steps.push({ key: 'rounds', title: 'Maç', choices: [
@@ -177,10 +179,15 @@ function buildResult(game: WizardGame, p: Picks): { options: TableOptions | unde
     }
     case 'okey101':
       return {
-        options: { seats: 4, bots: n('bots'), rounds: n('rounds'), team: p.mode === 'team' },
+        options: { seats: 4, bots: n('bots'), rounds: n('rounds'), team: p.mode === 'team', extras: extras.filter((k) => OKEY101_RULE_OPTIONS.some((o) => o.key === k)) },
         humans: 4 - n('bots'),
         bots: n('bots'),
-        summary: [['Masa', `4 kişi · ${modeLabel}`], ['El', `${n('rounds')} el`], ['Bot', n('bots') ? `${n('bots')} bot` : 'Yok']],
+        summary: [
+          ['Masa', `4 kişi · ${modeLabel}`],
+          ['El', `${n('rounds')} el`],
+          ['Bot', n('bots') ? `${n('bots')} bot` : 'Yok'],
+          ['Kural', OKEY101_RULE_OPTIONS.filter((o) => extras.includes(o.key)).map((o) => o.label).join(', ') || 'Standart'],
+        ],
       }
     case 'tavla':
       return { options: { rounds: n('rounds') }, humans: 2, bots: 0, summary: [['Maç', n('rounds') === 1 ? 'Tek el' : `${n('rounds')} el`]] }

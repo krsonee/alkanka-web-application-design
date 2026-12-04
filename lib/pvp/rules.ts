@@ -170,7 +170,7 @@ export type ActResult = { state: PvpState; outcome: Outcome }
 export const seatSide = (seat: number): Side => (seat === 0 ? 'p' : 'b')
 
 export function initState(game: PvpGame, opts?: Partial<TableOptions> & { botSeats?: number[] }): PvpState {
-  if (game === 'okey101') return initOkey101({ seats: opts?.seats, botSeats: opts?.botSeats, rounds: opts?.rounds, team: opts?.team })
+  if (game === 'okey101') return initOkey101({ seats: opts?.seats, botSeats: opts?.botSeats, rounds: opts?.rounds, team: opts?.team, rules: opts?.extras })
   // Batak bots are paced by the table poll, so the first bids show up one by one.
   if (game === 'batak') return initBatak({ botSeats: opts?.botSeats, rounds: opts?.rounds, variant: opts?.variant, rules: opts?.extras })
   if (game === 'monopoly') return initMonopoly({ seats: opts?.seats, botSeats: opts?.botSeats, rounds: opts?.rounds, rules: opts?.extras })
