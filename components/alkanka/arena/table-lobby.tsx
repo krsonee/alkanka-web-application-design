@@ -1923,10 +1923,18 @@ function TurnClock({
       onExpire()
       return
     }
-    const t = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(t)
+    // Wake only when the shown second changes; a 250 ms interval re-rendered the whole table.
+    let t: ReturnType<typeof setTimeout>
+    const tick = () => {
+      const at = Date.now()
+      setNow(at)
+      const rest = deadline - at
+      t = setTimeout(tick, rest > 0 ? (rest % 1000) + 20 : 250)
+    }
+    t = setTimeout(tick, Math.max(20, ((deadline - Date.now()) % 1000) + 20))
+    return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expired])
+  }, [expired, deadline])
 
   const pct = Math.min(100, Math.max(0, ((deadline - now) / (seconds * 1000)) * 100))
   const urgent = left <= 10
@@ -1934,7 +1942,7 @@ function TurnClock({
     <div className="flex w-full items-center gap-2 sm:w-56" role="timer" aria-label={`Hamle süresi ${left} saniye`}>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
         <div
-          className={cn('h-full rounded-full transition-[width] duration-200 ease-linear', urgent ? 'bg-destructive' : 'bg-primary')}
+          className={cn('h-full rounded-full transition-[width] duration-1000 ease-linear', urgent ? 'bg-destructive' : 'bg-primary')}
           style={{ width: `${pct}%` }}
         />
       </div>
