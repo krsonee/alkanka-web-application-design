@@ -280,7 +280,7 @@ function Results({ t, myId }: { t: Tournament; myId: string | null }) {
   return (
     <section className="flex flex-col gap-3">
       <h4 className="font-display text-base font-bold uppercase text-foreground">{(t.bracket.seats ?? 2) > 2 ? 'Masalar' : 'Eşleşmeler'}</h4>
-      <BracketView bracket={t.bracket} names={t.names} closed={!running} />
+      <BracketView bracket={t.bracket} names={t.names} closed={!running} me={myId} />
       <details className="group rounded-xl border border-border">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">
