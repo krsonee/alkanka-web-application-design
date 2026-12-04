@@ -10,6 +10,7 @@ import {
   bestPartition,
   canOpenWithTile,
   findPairs,
+  indicatorToShow,
   jokerSwapIndex,
   leftOf101,
   OPEN_MIN,
@@ -263,6 +264,7 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
 
   // One button that always does the next sensible thing; secondary actions sit beside it.
   const main: MainAction = (() => {
+    if (mySeat >= 0 && !remote.spectator && indicatorToShow(s, mySeat)) return { label: `Gösterge −${PENALTY}`, onClick: () => act({ type: 'show' }), disabled: remote.busy }
     if (drawPhase) return { label: 'Ortadan Çek', onClick: () => act({ type: 'draw', from: 'deck' }), disabled: remote.busy }
     if (!playPhase) return { label: remote.spectator ? 'İzleniyor' : 'Sıra Bekleniyor', disabled: true }
     if (!opened && runValue >= OPEN_MIN) return { label: `El Aç ${runValue}`, onClick: () => act({ type: 'open', mode: 'seri', groups: ids(runs) }), disabled: remote.busy }

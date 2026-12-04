@@ -47,11 +47,35 @@ export type Okey101State = {
   log: Log101[]
   results: HandResult[]
   note: string
+  /** Table options picked at setup; older tables have none. */
+  rules?: Rule101[]
+  /** Seats that already showed the indicator this hand. */
+  shown?: boolean[]
+  /** turnNo at which the current hand started. */
+  handStart?: number
 }
 
 export const OPEN_MIN = 101
 export const PAIR_MIN = 5
 export const PENALTY = 101
+
+export const OKEY101_RULE_OPTIONS = [
+  { key: 'gosterge', label: 'Gösterge', hint: 'İlk turunda gösterge taşını gösteren −101 yazar' },
+  { key: 'acinca-isleme-yok', label: 'Açtığın turda işleme yok', hint: 'El açan oyuncu o tur başka pere taş işleyemez' },
+] as const
+export type Rule101 = (typeof OKEY101_RULE_OPTIONS)[number]['key']
+const RULE_KEYS: readonly string[] = OKEY101_RULE_OPTIONS.map((o) => o.key)
+
+/** The tile in this seat's hand that matches the indicator, while the indicator may still be shown. */
+export function indicatorToShow(s: Pick<Okey101State, 'rules' | 'shown' | 'handStart' | 'turnNo' | 'seats' | 'turn' | 'hands' | 'indicator'>, seat: number) {
+  if (!s.rules?.includes('gosterge') || s.shown?.[seat] || s.turn !== seat) return null
+  if (s.turnNo - (s.handStart ?? 0) >= s.seats) return null
+  return s.hands[seat].find((t) => !t.fake && t.color === s.indicator.color && t.num === s.indicator.num) ?? null
+}
+
+/** With "açtığın turda işleme yok", a player who opened this turn cannot add to any meld yet. */
+export const addLocked101 = (s: Pick<Okey101State, 'rules' | 'openedTurn' | 'turnNo'>, seat: number) =>
+  !!s.rules?.includes('acinca-isleme-yok') && s.openedTurn[seat] === s.turnNo
 
 type Act = { type: string; [k: string]: unknown }
 export type Step101 = { state: Okey101State; winners: number[] | null }
@@ -407,7 +431,7 @@ export const partnerOf101 = (seat: number, n: number) => (n === 4 ? (seat + 2) %
 export const rankTotals101 = (s: Pick<Okey101State, 'totals' | 'team' | 'seats'>) =>
   s.totals.map((t, i) => (s.team ? t + s.totals[partnerOf101(i, s.seats)] : t))
 
-export function initOkey101(opts: { seats?: number; botSeats?: number[]; rounds?: number; team?: boolean }): Okey101State {
+export function initOkey101(opts: { seats?: number; botSeats?: number[]; rounds?: number; team?: boolean; rules?: string[] }): Okey101State {
   const seats = opts.seats === 2 ? 2 : 4
   const dealer = Math.floor(Math.random() * seats)
   const d = deal(seats, dealer)
@@ -435,6 +459,9 @@ export function initOkey101(opts: { seats?: number; botSeats?: number[]; rounds?
     log: [],
     results: [],
     note: 'Taşlar dağıtıldı. 22 taşı olan oyuncu bir taş atarak başlar.',
+    rules: (opts.rules ?? []).filter((k): k is Rule101 => RULE_KEYS.includes(k)),
+    shown: Array(seats).fill(false),
+    handStart: 0,
   }
 }
 
@@ -477,6 +504,8 @@ function endHand(s: Okey101State, finisher: number | null, mult: number, how: Fi
         dealer,
         turn: dealer,
         turnNo: s.turnNo + 1,
+        handStart: s.turnNo + 1,
+        shown: Array(s.seats).fill(false),
         phase: 'play',
         taken: null,
         noTake: false,
@@ -535,6 +564,14 @@ export function okey101Step(s: Okey101State, seat: number, a: Act): Step101 {
   const ok = okeyFrom(s.indicator)
   const hands = s.hands.map((h) => [...h])
   const discards = s.discards.map((d) => [...d])
+
+  if (a.type === 'show') {
+    const tile = indicatorToShow(s, seat)
+    if (!tile) throw new Error(s.rules?.includes('gosterge') ? 'Göstergeyi sadece ilk turunda, taş elindeyken gösterebilirsin.' : 'Bu masada gösterge yok.')
+    const penalties = s.penalties.map((p, i) => (i === seat ? p - PENALTY : p))
+    const shown = Array.from({ length: n }, (_, i) => i === seat || !!s.shown?.[i])
+    return { state: { ...s, penalties, shown, log: pushLog(s, { seat, text: 'göstergeyi gösterdi (−101)', tile }) }, winners: null }
+  }
 
   if (a.type === 'draw') {
     if (s.phase !== 'draw') throw new Error('Önce taş at')
@@ -620,6 +657,7 @@ export function okey101Step(s: Okey101State, seat: number, a: Act): Step101 {
 
   if (a.type === 'add') {
     if (!s.opened[seat]) throw new Error('İşlemek için önce elini açmalısın')
+    if (addLocked101(s, seat)) throw new Error('Bu masada açtığın turda taş işleyemezsin.')
     const meld = s.melds.find((m) => m.id === Number(a.meldId))
     if (!meld) throw new Error('Per bulunamadı')
     if (meld.kind === 'pair') throw new Error('Çiftlere taş işlenmez')
@@ -644,6 +682,7 @@ export function okey101Step(s: Okey101State, seat: number, a: Act): Step101 {
 
   if (a.type === 'swapJoker') {
     if (!s.opened[seat]) throw new Error('Okeyi almak için önce elini açmalısın')
+    if (addLocked101(s, seat)) throw new Error('Bu masada açtığın turda perlere dokunamazsın.')
     const meld = s.melds.find((m) => m.id === Number(a.meldId))
     if (!meld) throw new Error('Per bulunamadı')
     const idx = hands[seat].findIndex((t) => t.id === Number(a.tileId))
@@ -754,6 +793,8 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
     return r
   }
 
+  if (indicatorToShow(s, seat)) run({ type: 'show' })
+
   if (s.phase === 'draw') {
     const top = s.discards[leftOf101(seat, s.seats)].at(-1)
     let from: 'pile' | 'discard' = 'pile'
@@ -783,7 +824,7 @@ export function okey101BotTurn(state: Okey101State, seat: number): Step101 {
       const pairs = leaveOne(findPairs(s.hands[seat], ok), s.hands[seat].length, ok)
       if (pairs.length) run({ type: 'lay', groups: pairs.map((g) => g.map((t) => t.id)) })
     }
-    for (let guard = 0; guard < 20 && s.hands[seat].length > 1; guard++) {
+    for (let guard = 0; guard < 20 && s.hands[seat].length > 1 && !addLocked101(s, seat); guard++) {
       const addable = (t: Tile) => canAddToTable(t, s.melds, ok)
       const tile = s.hands[seat].find((t) => t.id === s.taken && addable(t)) ?? s.hands[seat].find(addable)
       if (!tile) break
