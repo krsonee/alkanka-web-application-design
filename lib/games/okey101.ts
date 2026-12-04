@@ -66,6 +66,10 @@ export const OKEY101_RULE_OPTIONS = [
 export type Rule101 = (typeof OKEY101_RULE_OPTIONS)[number]['key']
 const RULE_KEYS: readonly string[] = OKEY101_RULE_OPTIONS.map((o) => o.key)
 
+/** Keeps only the known 101 table rules a member picked, in a fixed order. */
+export const rules101 = (input: unknown): Rule101[] =>
+  Array.isArray(input) ? OKEY101_RULE_OPTIONS.map((o) => o.key).filter((k) => input.includes(k)) : []
+
 /** The tile in this seat's hand that matches the indicator, while the indicator may still be shown. */
 export function indicatorToShow(s: Pick<Okey101State, 'rules' | 'shown' | 'handStart' | 'turnNo' | 'seats' | 'turn' | 'hands' | 'indicator'>, seat: number) {
   if (!s.rules?.includes('gosterge') || s.shown?.[seat] || s.turn !== seat) return null

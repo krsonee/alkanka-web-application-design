@@ -25,6 +25,7 @@ import {
 } from './rules'
 
 import { normalizeRules, normalizeVariant, rulesToList } from '@/lib/games/batak'
+import { rules101 } from '@/lib/games/okey101'
 import { normalizePistiRules, normalizeTarget, pistiRulesToList } from '@/lib/games/pisti'
 import { normalizePapazRules, papazRulesToList } from '@/lib/games/papaz'
 import { monoRulesToList, normalizeMonoRules } from '@/lib/games/monopoly'
@@ -277,7 +278,7 @@ function normalizeOptions(game: string, input?: Partial<TableOptions>): TableOpt
     const bots = Math.max(0, Math.min(seats - 1, Math.floor(Number(input?.bots) || 0)))
     const rounds = rule.rounds.includes(Number(input?.rounds)) ? Number(input?.rounds) : rule.rounds[0]
     const team = game === 'okey101' && seats === 4 && input?.team === true
-    return { seats, team, bots, ...(rounds ? { rounds } : {}) }
+    return { seats, team, bots, ...(rounds ? { rounds } : {}), ...(game === 'okey101' ? { extras: rules101(input?.extras) } : {}) }
   }
   if (game === 'tavla') {
     const rounds = [1, 3, 5].includes(Number(input?.rounds)) ? Number(input?.rounds) : 1
