@@ -856,7 +856,7 @@ export function Bilardo({ finish, remote }: { finish?: GameApi['finish']; remote
   useEffect(() => {
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d')!
-    const dpr = canvasScale(CW, 3)
+    const dpr = canvasScale(CW, 2)
     canvas.width = CW * dpr
     canvas.height = CH * dpr
     const painted = paintTable(dpr, null, themeRef.current)

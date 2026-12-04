@@ -159,7 +159,9 @@ function createEngine(
 ) {
   const disposers: (() => void)[] = [];
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Phones and tablets have no fan: 1.5x is still sharp on their small screens and fills about half the pixels of 2x.
+  const touch = document.documentElement.hasAttribute('data-touch') || window.matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, touch ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.82;
@@ -1467,9 +1469,12 @@ function createEngine(
     floats.add(fl);
   }
 
-  const frames = pacedFrames();
+  // Full rate only while something travels; a board where pawns just breathe is redrawn at 30.
+  let busy = true;
+  const frames = pacedFrames(() => (busy ? 60 : 30));
   let last = performance.now();
   const frame = (now: number) => {
+    let travelling = false;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     for (let k = tweens.length - 1; k >= 0; k--) {
@@ -1492,6 +1497,7 @@ function createEngine(
     const yawF = 1 - Math.exp(-dt * 9);
     pawns.forEach((p, seat) => {
       if (!p) return;
+      if (p.moving || p.flying || p.busy) travelling = true;
       if (!p.busy && !p.out) p.grp.position.lerp(p.target, pf);
       const gp = p.grp.position;
       const r = p.rig;
@@ -1544,6 +1550,12 @@ function createEngine(
       anchorEl.style.top = `${THREE.MathUtils.clamp(ay, 60, Math.max(60, h - 70))}px`;
     }
     renderer.render(scene, camera);
+    busy =
+      travelling ||
+      tweens.length > 0 ||
+      floats.size > 0 ||
+      override !== null ||
+      cam.pos.distanceToSquared(cam.dPos) > 1e-4;
     frames.request(frame);
   };
 
