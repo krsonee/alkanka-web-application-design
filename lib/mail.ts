@@ -10,6 +10,9 @@ const transporter = mailEnabled
       port: Number(process.env.SMTP_PORT ?? 465),
       secure: Number(process.env.SMTP_PORT ?? 465) === 465,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      connectionTimeout: 8_000,
+      greetingTimeout: 8_000,
+      socketTimeout: 15_000,
     })
   : null
 
@@ -44,8 +47,11 @@ export async function sendMail(to: string, subject: string, html: string) {
 export const sendVerifyMail = (to: string, name: string, url: string) =>
   sendMail(
     to,
-    'AL KANKA hesabını onayla',
-    layout(`Hoş geldin ${name}`, 'Hesabını aktif etmek için aşağıdaki butona tıkla. Bağlantı 1 saat geçerlidir.', {
+    'AL KANKA’ya hoş geldin, hesabını onayla',
+    layout(
+      `Hoş geldin ${name}`,
+      'AL KANKA ailesine katıldığın için teşekkürler. Hesabını aktif etmek için aşağıdaki butona tıkla; tıkladığında giriş de yapmış olursun. Bağlantı 1 saat geçerlidir.<br><br>Hesabın aktif olunca günlük görevler, turnuvalar, oyunlar ve market seni bekliyor.',
+      {
       label: 'Hesabımı onayla',
       url,
     }),

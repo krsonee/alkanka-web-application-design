@@ -31,7 +31,7 @@ function signIn(req: Request, email: string, password: string) {
   const headers = new Headers(req.headers)
   headers.set('content-type', 'application/json')
   headers.delete('content-length')
-  return auth.handler(new Request(url, { method: 'POST', headers, body: JSON.stringify({ email, password }) }))
+  return auth.handler(new Request(url, { method: 'POST', headers, body: JSON.stringify({ email, password, callbackURL: '/hesap-onaylandi' }) }))
 }
 
 export async function POST(req: Request) {
