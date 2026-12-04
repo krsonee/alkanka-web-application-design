@@ -310,13 +310,15 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
       return { ok: true, message: 'Bitiş saati, açıklama ve ödül notu kaydedildi. Başlamış turnuvada başka bir şey değişmez.' }
     }
     const input = { ...readTournament(form), ...(await readKind(form)) }
+    let made: number | undefined
     if (!id) {
       const created = await createTournament(input)
+      if (created) made = created
       if (created && form.get('announce') === 'on') after(() => announceOpened(created))
     } else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
     await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
-    return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.' }
+    return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.', created: made }
   } catch (e) {
     return fail(e, 'Kaydedilemedi.')
   }

@@ -492,8 +492,29 @@ export const DM_CAPTION_MAX = 1024
 export const DM_BUTTON_MAX = 6
 export const DM_SCHEDULE_MAX_DAYS = 60
 
-/** `sendAt` is `YYYY-AA-GGTSS:DD` in Turkey time, or null to send now. */
-export type DmDraft = { text: string; photoPath: string | null; buttons: ReplyButton[]; audience: DmAudience; sendAt: string | null }
+/**
+ * `sendAt` is `YYYY-AA-GGTSS:DD` in Turkey time, or null to send now. `photoPath` is the one picture, video or GIF.
+ * `html` marks Telegram HTML (bold, links, premium emoji); older drafts are plain text.
+ */
+export type DmDraft = { text: string; photoPath: string | null; buttons: DmButton[]; audience: DmAudience; sendAt: string | null; html?: boolean }
+
+/** A link button under a DM: color, premium emoji and "next to the one above" like the post buttons. */
+export type DmButton = { text: string; url: string; style?: 'primary' | 'success' | 'danger'; emoji?: string; beside?: boolean }
+
+/** Records a ready DM draft can be started from. */
+export const DM_SOURCE_KINDS = [
+  { value: 'turnuva', label: 'Turnuva' },
+  { value: 'kampanya', label: 'Kampanya' },
+  { value: 'bonus', label: 'Bonus' },
+  { value: 'market', label: 'Market ürünü' },
+  { value: 'sponsor', label: 'Sponsor' },
+] as const
+export type DmSourceKind = (typeof DM_SOURCE_KINDS)[number]['value']
+export const isDmSourceKind = (v: unknown): v is DmSourceKind => DM_SOURCE_KINDS.some((k) => k.value === v)
+export type DmSourceOption = { kind: DmSourceKind; id: string; label: string }
+/** The address that opens the DM screen with a ready draft for one record. */
+export const dmDraftHref = (kind: DmSourceKind, id: string | number) => `/panel?b=telegram&s=post-dm&dm=${kind}:${encodeURIComponent(String(id))}`
+export type DmSeed = { text: string; photoPath: string | null; buttons: DmButton[]; title: string }
 
 export type BroadcastRow = {
   id: number
@@ -508,7 +529,8 @@ export type BroadcastRow = {
   finishedAt: string | null
   audience: DmAudience
   photoPath: string | null
-  buttons: ReplyButton[]
+  buttons: DmButton[]
+  html: boolean
   author: string | null
   note: string | null
 }
@@ -517,6 +539,8 @@ export type DmPanelData = {
   broadcasts: BroadcastRow[]
   audiences: Record<DmAudience, number>
   testChat: string
+  /** Bots that can read a premium emoji pack, for the emoji panel. */
+  bots?: { id: number; name: string; username: string }[]
   /** False when the live chat bot, which sends the announcements, is not connected. */
   botReady: boolean
 }

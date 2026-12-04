@@ -13,7 +13,7 @@ import { SLIDES } from '@/components/alkanka/data'
 import { SHARE_KEY } from '@/lib/share'
 import { TEXT_FIELDS, TEXTS_KEY, legacyEventTexts } from '@/lib/site-texts-shared'
 
-export type ActionState = { ok?: boolean; message?: string }
+export type ActionState = { ok?: boolean; message?: string; created?: number }
 
 const LIMITS = { eyebrow: 40, title: 90, description: 280, speech: 160, cta: 30 } as const
 

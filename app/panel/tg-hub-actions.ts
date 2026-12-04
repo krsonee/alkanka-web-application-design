@@ -864,6 +864,32 @@ export async function sendBroadcast(input: DmDraft): Promise<Result> {
   }
 }
 
+export async function dmSourcesAction(kind: string): Promise<{ id: string; label: string }[]> {
+  if (await blocked('posts')) return []
+  const { isDmSourceKind } = await import('@/lib/tg-hub-shared')
+  if (!isDmSourceKind(kind)) return []
+  const { dmSources } = await import('@/lib/dm-seeds')
+  return dmSources(kind).catch((error) => {
+    console.error('[panel:dm-sources]', error)
+    return []
+  })
+}
+
+export async function dmSeedAction(kind: string, id: string): Promise<Result & { seed?: { text: string; buttons: DmDraft['buttons'] } }> {
+  const no = await blocked('posts')
+  if (no) return no
+  try {
+    const { isDmSourceKind } = await import('@/lib/tg-hub-shared')
+    if (!isDmSourceKind(kind)) return { ok: false, message: 'Kayıt türü geçersiz.' }
+    const { dmSeed } = await import('@/lib/dm-seeds')
+    const seed = await dmSeed(kind, String(id ?? '').slice(0, 80))
+    if (!seed) return { ok: false, message: 'Kayıt bulunamadı. Silinmiş ya da kapatılmış olabilir.' }
+    return { ok: true, message: 'Hazır taslak getirildi. Yazıyı, görseli ve butonları dilediğin gibi değiştir.', seed }
+  } catch (error) {
+    return fail(error)
+  }
+}
+
 export async function testBroadcastAction(input: DmDraft, chat: string): Promise<Result> {
   const no = await blocked('posts')
   if (no) return no
