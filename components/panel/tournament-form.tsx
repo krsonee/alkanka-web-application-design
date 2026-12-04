@@ -702,8 +702,8 @@ export function TournamentForm({
           <label className="flex w-full items-start gap-2 text-sm leading-relaxed">
             <input type="checkbox" name="announce" defaultChecked className="mt-0.5 size-4 shrink-0 accent-primary" />
             <span>
-              Açılınca ana kanalda duyur
-              <span className="block text-xs text-muted-foreground">{'"Yeni turnuva" postu, turnuvanın linki ve Turnuvaya katıl butonuyla gider.'}</span>
+              Açılınca ana kanalda ve sohbet grubunda duyur
+              <span className="block text-xs text-muted-foreground">{'"Yeni turnuva" postu, turnuvanın linki ve Turnuvaya katıl butonuyla ikisine de gider.'}</span>
             </span>
           </label>
         )}

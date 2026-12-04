@@ -267,7 +267,7 @@ async function announceOpened(id: number) {
     const t = await getTournament(id)
     if (!t || t.status !== 'kayit') return
     const { announceTournament, logAnnounce } = await import('@/lib/tournament-telegram')
-    const targets = { main: true, chat: false, dm: false }
+    const targets = { main: true, chat: true, dm: false }
     const result = await announceTournament(t, 'acildi', targets)
     await logAnnounce(id, 'acildi', targets, result, 'otomatik')
   } catch (e) {
