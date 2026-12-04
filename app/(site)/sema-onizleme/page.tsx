@@ -1,3 +1,5 @@
+'use client'
+
 import { BracketView } from '@/components/alkanka/arena/bracket-view'
 import { LeagueView } from '@/components/alkanka/arena/league-view'
 import { PointsView } from '@/components/alkanka/arena/points-view'
@@ -45,29 +47,42 @@ export default function Page() {
 
   const points = many(24).map((key, i) => ({ key, played: 20 - (i % 7), wins: 14 - Math.floor(i / 2), draws: i % 3, losses: 3 + (i % 5), points: 45 - i * 2 }))
 
+  const watch = () => '/oyunlar/okey'
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8">
-      <h1 className="font-display text-2xl font-bold text-foreground">Turnuva şeması önizleme (sahte veri)</h1>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-base font-bold uppercase text-foreground">Eleme · 90 oyuncu · 3. tur canlı</h2>
-        <BracketView bracket={duel} me={me} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-base font-bold uppercase text-foreground">Eleme · 12 oyuncu · bitti</h2>
+    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-3 px-3 py-6 sm:px-4">
+      <h1 className="font-display text-xl font-bold text-foreground">Turnuva şeması önizleme (sahte veri)</h1>
+      <Fold title="Okey Kupası" sub="Eleme · 90 oyuncu · 3. tur canlı" live>
+        <BracketView bracket={duel} me={me} watch={watch} />
+      </Fold>
+      <Fold title="Tavla Gecesi" sub="Eleme · 12 oyuncu · bitti">
         <BracketView bracket={small} closed />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-base font-bold uppercase text-foreground">4 kişilik masa elemesi · 30 oyuncu</h2>
-        <BracketView bracket={tables} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-base font-bold uppercase text-foreground">Fikstürlü lig · 8 oyuncu</h2>
-        <LeagueView bracket={league} order={many(8)} me={many(8)[2]} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-display text-base font-bold uppercase text-foreground">Puan ligi · 24 oyuncu</h2>
+      </Fold>
+      <Fold title="101 Okey Masası" sub="4 kişilik masa elemesi · 30 oyuncu" live>
+        <BracketView bracket={tables} watch={watch} />
+      </Fold>
+      <Fold title="Tavla Ligi" sub="Fikstürlü lig · 8 oyuncu" live>
+        <LeagueView bracket={league} order={many(8)} me={many(8)[2]} watch={watch} />
+      </Fold>
+      <Fold title="Okey Puan Ligi" sub="Puan ligi · 24 oyuncu">
         <PointsView rows={points} names={{}} me={many(24)[14]} maxGames={20} />
-      </section>
+      </Fold>
     </main>
+  )
+}
+
+function Fold({ title, sub, live, children }: { title: string; sub: string; live?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="group min-w-0 rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-display text-sm font-bold text-foreground">{title}</span>
+          <span className="truncate text-xs text-muted-foreground">{sub}</span>
+        </span>
+        {live ? <span className="shrink-0 rounded-md bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">CANLI</span> : null}
+        <span className="shrink-0 text-xs font-bold text-primary group-open:hidden">Aç</span>
+        <span className="hidden shrink-0 text-xs font-bold text-muted-foreground group-open:inline">Kapat</span>
+      </summary>
+      <div className="min-w-0 border-t border-border p-3">{children}</div>
+    </details>
   )
 }

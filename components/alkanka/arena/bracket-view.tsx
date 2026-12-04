@@ -1,8 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useRoundAddress } from './use-round-address'
-import { ChevronDown, ChevronLeft, ChevronRight, Crown, Search, Trophy, UserRound, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Crown, Eye, Search, Trophy, UserRound, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isDecided, isRealMatch, passedOn, roundLabel, type Bracket, type Match } from '@/lib/bracket'
 
@@ -11,7 +12,23 @@ type NameOf = (key: string) => string
 type State = 'live' | 'done' | 'wait' | 'bye' | 'void' | 'empty'
 type Filter = 'all' | 'live' | 'done' | 'wait'
 /** `seats` is the table size: above 2 the cards are shared tables that send several players on. */
-type Shared = { nameOf: NameOf; closed: boolean; renderPick?: RenderPick; seats: number; me: string | null }
+type Shared = { nameOf: NameOf; closed: boolean; renderPick?: RenderPick; seats: number; me: string | null; watch?: WatchHref }
+/** Address of the live table of a match, or null when it has no open table to watch. */
+export type WatchHref = (round: number, match: number) => string | null
+
+/** Live match: the button takes anyone straight to its table to watch. */
+export function WatchLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-destructive px-2 text-[11px] font-bold text-destructive-foreground transition-opacity hover:opacity-90"
+    >
+      <span className="size-1.5 animate-pulse rounded-full bg-destructive-foreground" aria-hidden="true" />
+      <Eye className="size-3.5" aria-hidden="true" />
+      İzle
+    </Link>
+  )
+}
 type Item = { m: Match; ri: number; mi: number; s: State }
 
 /** Duels are one line each and tables are short cards, so one page always fits on a screen. */
@@ -103,6 +120,7 @@ function DuelLine({ item, caption, closed, ...shared }: { item: Item; caption?: 
   const mine = shared.me !== null && m.players.includes(shared.me)
   const pick = s === 'empty' ? null : shared.renderPick?.(ri, mi, m)
   const sideProps = { nameOf: shared.nameOf, me: shared.me, placeholder }
+  const href = s === 'live' ? (shared.watch?.(ri, mi) ?? null) : null
   return (
     <article
       aria-label={`${caption ?? 'Maç'} ${mi + 1}`}
@@ -113,7 +131,7 @@ function DuelLine({ item, caption, closed, ...shared }: { item: Item; caption?: 
           {caption ? caption : `#${mi + 1}`}
         </span>
         <Side player={a} result={resultOf(a)} align="left" absent={Boolean(a && m.noShow?.includes(a))} {...sideProps} />
-        <Middle state={s} />
+        {href ? <WatchLink href={href} /> : <Middle state={s} />}
         <Side player={b} result={resultOf(b)} align="right" absent={Boolean(b && m.noShow?.includes(b))} {...sideProps} />
       </div>
       {pick && <div className="border-t border-border p-2">{pick}</div>}
@@ -132,16 +150,19 @@ function TableCard({ item, total, caption, closed, ...shared }: { item: Item; to
   const placeholder = s === 'live' || (ri === 0 && isRealMatch(m)) ? 'Boş koltuk' : closed ? 'Belli olmadı' : 'Bekleniyor'
   const mine = shared.me !== null && m.players.includes(shared.me)
   const pick = s === 'empty' ? null : shared.renderPick?.(ri, mi, m)
+  const href = s === 'live' ? (shared.watch?.(ri, mi) ?? null) : null
   return (
     <article
       aria-label={`${caption ?? roundLabel(ri, total)}, masa ${mi + 1}`}
       className={cn('overflow-hidden rounded-lg border bg-card', s === 'live' ? 'border-destructive/60' : 'border-border', mine && 'ring-2 ring-accent')}
     >
-      <header className="flex h-7 items-center justify-between gap-2 border-b border-border px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <header className={cn('flex items-center justify-between gap-2 border-b border-border px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground', href ? 'h-9' : 'h-7')}>
         <span className="truncate">
           {caption ? `${caption} · ` : ''}Masa {mi + 1}
         </span>
-        {s === 'live' ? (
+        {href ? (
+          <WatchLink href={href} />
+        ) : s === 'live' ? (
           <Middle state="live" />
         ) : (
           <span className={cn(s === 'done' && 'text-primary')}>{s === 'done' ? 'Bitti' : s === 'void' ? 'Oynanmadı' : 'Bekliyor'}</span>
@@ -203,7 +224,7 @@ function RoundStrip({
 }) {
   const total = bracket.rounds.length
   return (
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Turlar">
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Turlar">
       {bracket.rounds.map((_, ri) => {
         const list = states[ri]
         const counted = list.filter((s) => s !== 'empty' && s !== 'bye')
@@ -217,7 +238,7 @@ function RoundStrip({
             onClick={() => onPick(ri)}
             aria-pressed={selected}
             className={cn(
-              'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition-colors',
+              'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold transition-colors',
               selected ? 'border-primary bg-primary/10 text-primary' : 'border-border text-foreground hover:bg-secondary',
             )}
           >
@@ -230,12 +251,12 @@ function RoundStrip({
       })}
       <span
         className={cn(
-          'flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold',
+          'flex h-9 min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold',
           champion ? 'border-primary bg-primary/10 text-foreground' : 'border-dashed border-border text-muted-foreground',
         )}
       >
-        <Trophy className={cn('size-3.5', champion ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
-        {champion ?? (closed ? 'Şampiyon çıkmadı' : 'Şampiyon belli olacak')}
+        <Trophy className={cn('size-3.5 shrink-0', champion ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
+        <span className="truncate">{champion ?? (closed ? 'Şampiyon çıkmadı' : 'Şampiyon')}</span>
       </span>
     </div>
   )
@@ -327,11 +348,14 @@ export function BracketView({
   closed = false,
   renderPick,
   me = null,
+  watch,
 }: {
   bracket: Bracket
   names?: Record<string, string>
   closed?: boolean
   renderPick?: RenderPick
+  /** Live matches get an "İzle" button that opens their table. */
+  watch?: WatchHref
   /** The viewer's key: their matches are marked and "Benim maçlarım" shows them. */
   me?: string | null
 }) {
@@ -341,7 +365,7 @@ export function BracketView({
   const nameOf: NameOf = (key) => cleanName(names[key] ?? key)
   const final = bracket.rounds[total - 1]?.[0]
   const champion = final?.winner ? nameOf(final.winner) : null
-  const shared: Shared = { nameOf, closed, renderPick, seats, me }
+  const shared: Shared = { nameOf, closed, renderPick, seats, me, watch }
 
   const states = useMemo(() => bracket.rounds.map((round, ri) => round.map((m) => stateOf(m, roundIsOpen(bracket, ri), closed))), [bracket, closed])
   const firstOpen = bracket.rounds.findIndex((r) => r.some((m) => isRealMatch(m) && !isDecided(m)))
@@ -381,7 +405,7 @@ export function BracketView({
   const reset = () => setPage(0)
 
   return (
-    <div className="@container flex flex-col gap-2.5">
+    <div className="@container flex w-full min-w-0 flex-col gap-2.5">
       <p className="text-xs text-muted-foreground">
         {players} oyuncu · {total} tur{table ? ` · ${seats} kişilik masalar` : ''}
         {!closed && firstOpen !== -1 ? ` · Şu an ${roundLabel(current, total).toLocaleLowerCase('tr')}` : ''}
@@ -404,7 +428,7 @@ export function BracketView({
 
       <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-center @2xl:justify-between">
         {!searching ? (
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]" role="group" aria-label="Süzgeç">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Süzgeç">
             {FILTERS.map((f) => (
               <button
                 key={f.id}

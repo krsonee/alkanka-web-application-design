@@ -80,7 +80,7 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
   const joined = myId != null && t.entries.some((e) => e.userId === myId)
   const myMatch = myId ? t.liveMatches.find((m) => m.status === 'oynaniyor' && m.players.includes(myId)) : undefined
   const joinLeft = useSecondsLeft(myMatch ? matches.find((m) => m.tableId === myMatch.tableId)?.joinBy : null)
-  const open = picked ?? (defaultOpen || Boolean(myMatch))
+  const open = picked ?? defaultOpen
   const full = t.entries.length >= t.maxPlayers
   const canAfford = points >= t.entryFee
   const fill = Math.min(100, Math.round((t.entries.length / t.maxPlayers) * 100))
