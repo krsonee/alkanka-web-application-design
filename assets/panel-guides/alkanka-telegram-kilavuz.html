@@ -375,6 +375,28 @@
     <tr><td>Bota git</td><td>Seçtiğin botla özel sohbet açılır ve bot başlatılır</td><td>Üyeyi Destek ya da Sohbet botuna yönlendirmek için</td></tr>
   </table></div>
   <div class="box warn"><strong>Açılır yazı, Üyeye özel, Oy ve Çekiliş</strong> butonları, postu atan bot Telegram bildirimlerini dinliyorsa çalışır. Dinlemiyorsa formda kırmızı bir uyarı ve <kbd>Dinlemeyi aç</kbd> düğmesi çıkar. Dinleme yalnızca yayındaki sitede çalışır ve Özel Oran botunda açılamaz. Buton yazısı en çok 48 karakter.</div>
+  <h3>Butonu süslemek ve dizmek</h3>
+  <p>Butonlu her formda (yeni post, elle atılan post kuralı, kaynak ve sponsor butonları, /start karşılaması) her butonun yanında şunlar var:</p>
+  <ul>
+    <li><strong>Renk:</strong> Varsayılan (gri), Mavi, Yeşil ya da Kırmızı. Renk Telegram'ın kendi buton rengidir.</li>
+    <li><strong>Premium emoji:</strong> Yazının önünde çıkacak premium emojinin kimliğini yaz (Postlar → Yeni post içindeki Premium emoji kutusundan bulursun). Kanalda görünmesi Telegram'ın kuralına bağlıdır (bkz. Özel Oran Botu bölümündeki premium emoji notu).</li>
+    <li><strong>Yanına koy:</strong> Butonu bir üstündekiyle aynı satıra alır. Kapatınca yeni satıra iner.</li>
+    <li><strong>Yukarı / aşağı:</strong> Butonun sırasını değiştirir.</li>
+    <li><strong>Önizleme:</strong> Formun altında postun Telegram'daki görünümü çıkar; kaydetmeden önce bak.</li>
+  </ul>
+  <div class="box tip">Telegram renkli ya da emojili butonu kabul etmezse (eski uygulama, izin yok) post düşmez: aynı mesaj sade butonlarla yeniden gönderilir.</div>
+  <h3>Bot butonları</h3>
+  <p><span class="path">Telegram Merkezi → Botlar → Bot butonları</span></p>
+  <p>Botların kendiliğinden attığı butonların yazısı, rengi ve emojisi burada değişir. Butonun işi değişmez, sadece görünüşü.</p>
+  <div class="scroll"><table>
+    <tr><th>Buton</th><th>Nerede çıkar</th></tr>
+    <tr><td>Oyuna katıl</td><td>Telegram grubuna atılan masa davetinin altında</td></tr>
+    <tr><td>Ben insanım</td><td>Gruba yeni giren üyenin doğrulamasında</td></tr>
+    <tr><td>Yeni şifre belirle</td><td>Bota /sifre yazan üyeye giden bağlantıda</td></tr>
+    <tr><td>Evet, çözüldü / Hayır, yetkiliye ilet</td><td>Destek botunun SSS cevabının altında</td></tr>
+    <tr><td>Üstlen / Çözüldü / Reddet</td><td>Ekibe düşen destek talebinde</td></tr>
+  </table></div>
+  <p>Yazıyı boş bırakırsan butonun kendi yazısı kullanılır. Değişiklik bir dakika içinde bütün botlara geçer.</p>
 </section>
 
 <section id="zaman">
@@ -567,6 +589,14 @@
 <section id="destek">
   <h2><span class="n">23</span> Destek ve biletler</h2>
   <p><span class="path">Telegram Merkezi → Destek</span></p>
+  <h3>Destek menüsü (/start sonrası)</h3>
+  <p><span class="path">Telegram Merkezi → Botlar → Destek menüsü</span></p>
+  <ul>
+    <li><strong>İki soru:</strong> Üye /start yazınca sorulan "hangi sponsor" ve "hangi konu" sorularının yazısı.</li>
+    <li><strong>Genel butonu:</strong> Sponsorla ilgili olmayan sorular için butonun yazısı, rengi ve premium emojisi.</li>
+    <li><strong>Sponsor ve konu butonları:</strong> Renk ve bir satırda kaç buton olacağı (1, 2 ya da 3). Sponsor adları Destek ayarındaki sponsor listesinden gelir.</li>
+  </ul>
+  <p>Kaydedince değişiklik bir dakika içinde destek botuna geçer.</p>
   <h3>Kurulum</h3>
   <ol>
     <li><strong>Yetkili grubu:</strong> AL Kanka ekibinin olduğu bir grup aç, Destek botunu ekleyip yönetici yap, ID'sini buraya yaz. Bütün biletler bu gruba düşer.</li>
