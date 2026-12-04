@@ -269,7 +269,19 @@ export function StakeGate({
       setPhase({ kind: 'done', bet: 0, result, note, payout: 0 })
       return
     }
-    const res = await finishBotGame(id, result === 'lose' ? 'loss' : result, score, left)
+    // A dropped connection or a busy moment must not swallow a result: the session stays open on the server until
+    // it is booked, so the same result is sent again a few times before giving up.
+    const send = () => finishBotGame(id, result === 'lose' ? 'loss' : result, score, left)
+    let res: Awaited<ReturnType<typeof finishBotGame>> = { ok: false, error: 'Sonuç gönderilemedi, bağlantını kontrol et.' }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) await new Promise((r) => setTimeout(r, 800 * attempt))
+      try {
+        res = await send()
+      } catch {
+        continue
+      }
+      if (res.ok || !('retry' in res && res.retry)) break
+    }
     if (!res.ok) {
       setError(res.error)
       setPhase({ kind: 'done', bet: playedBet, result, note, payout: 0 })

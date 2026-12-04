@@ -67,7 +67,7 @@ export async function memberLedgerAction(userId: string, page: number): Promise<
   return listLedger(String(userId), Number(page) || 0)
 }
 
-export type MemberExtra = Pick<MemberFilters, 'sort' | 'source' | 'from' | 'to' | 'minBalance' | 'maxBalance' | 'telegram'>
+export type MemberExtra = Pick<MemberFilters, 'sort' | 'source' | 'from' | 'to' | 'minBalance' | 'maxBalance' | 'telegram' | 'tgUser'>
 
 function cleanExtra(extra: MemberExtra | undefined): MemberExtra {
   const e = extra ?? {}
@@ -79,6 +79,7 @@ function cleanExtra(extra: MemberExtra | undefined): MemberExtra {
     minBalance: e.minBalance ?? null,
     maxBalance: e.maxBalance ?? null,
     telegram: e.telegram === 'var' || e.telegram === 'yok' ? e.telegram : '',
+    tgUser: String(e.tgUser ?? '').slice(0, 80),
   }
 }
 

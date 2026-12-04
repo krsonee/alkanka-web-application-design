@@ -1,7 +1,7 @@
 import 'server-only'
 import { rows, sql } from '@/lib/db'
 import { botToken, callBot, ensureTables, fetchChannel, normalizeChannel, scrapedHtmlToCleanText } from '@/lib/telegram-mirror'
-import { displayName, getChatConfig, getLink, memberMark, messageText, type TgMessage } from '@/lib/telegram-chat'
+import { displayName, getChatConfig, getLink, memberMark, messageText, siteAuthor, type TgMessage } from '@/lib/telegram-chat'
 import { TG_HTML, tgMemberMessage } from '@/lib/tg-format'
 import { askStanding } from '@/lib/tg-standing'
 import { safeHref } from '@/lib/chat-links-shared'
@@ -296,7 +296,7 @@ export async function sendChannelComment(userId: string, slug: BroadcastSlug, po
     WHERE user_id = ${userId} AND origin = 'site' ORDER BY id DESC LIMIT 1`)
   if (last[0] && Date.now() - new Date(last[0].created_at).getTime() < COMMENT_COOLDOWN_MS) throw new Error('Biraz yavaş kanka, birkaç saniye bekle.')
 
-  const author = link[0].tg_name
+  const author = (await siteAuthor(userId)) || link[0].tg_name
   const sent = await callBot<{ message_id: number }>(await botToken(chat.botId), 'sendMessage', {
     chat_id: config.discussionId,
     text: tgMemberMessage(author, await memberMark(userId), text),

@@ -47,7 +47,9 @@ export function tgAuthor(name: string, mark?: TgMark | null): string {
  * their words under it. No quote box and no "from the site" note; in a busy group they only add height.
  */
 export function tgMemberMessage(name: string, mark: TgMark | null | undefined, text: string): string {
-  return `${tgAuthor(name, mark)}\n${escapeHtml(text)}`
+  // The site name and a short mark on the same line, so a linked member's site message is not taken for one
+  // they typed in Telegram themselves.
+  return `${tgAuthor(name, mark)} · <i>alkanka.com</i>\n${escapeHtml(text)}`
 }
 
 export type TgSpan = string | { bold: string } | { italic: string } | { strike: string } | { code: string }

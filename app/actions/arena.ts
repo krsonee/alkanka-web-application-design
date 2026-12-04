@@ -3,7 +3,7 @@
 import { randomInt } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { pool } from '@/lib/db'
-import { withBotPayoutGate } from '@/lib/bot-gate'
+import { BOT_GATE_BUSY, withBotPayoutGate } from '@/lib/bot-gate'
 import { notifyTable } from '@/lib/pvp/table-events'
 import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
@@ -36,8 +36,11 @@ import { assertCanPlay, capPayout } from '@/lib/member-limits'
 import { assertRateLimit } from '@/lib/rate-limit'
 import { actAtTable as bjLiveAct, readyAtTable as bjLiveReady, joinBlackjack as bjLiveJoin, leaveTable as bjLiveLeave, changeTableBet as bjLiveBet, insureAtTable as bjLiveInsure, type TableAction } from '@/lib/blackjack-live'
 
-type Fail = { ok: false; error: string }
-const fail = (error: unknown): Fail => ({ ok: false, error: error instanceof Error ? error.message : 'Bir hata oluştu.' })
+type Fail = { ok: false; error: string; retry?: boolean }
+const fail = (error: unknown): Fail => {
+  const message = error instanceof Error ? error.message : 'Bir hata oluştu.'
+  return message === BOT_GATE_BUSY ? { ok: false, error: message, retry: true } : { ok: false, error: message }
+}
 
 async function member() {
   const m = await getMember()
@@ -131,7 +134,25 @@ export async function finishBotGame(sessionId: string, result: 'win' | 'loss' | 
         [sessionId, m.id, JSON.stringify({ result, score: score ?? null })],
       )
       const row = r.rows[0]
-      if (!row) throw new Error('Oyun oturumu bulunamadı.')
+      if (!row) {
+        // The same result sent again after a dropped answer: hand back what was already booked instead of an error.
+        const done = await pool.query(
+          `SELECT g.result, g.stake + g.delta AS payout FROM solo_sessions s
+             JOIN game_history g ON g.user_id = s.user_id AND g.game = s.game AND g.mode = 'bot' AND g.created_at >= s.created_at
+            WHERE s.id = $1 AND s.user_id = $2 AND s.status = 'bitti'
+            ORDER BY g.created_at ASC LIMIT 1`,
+          [sessionId, m.id],
+        )
+        const prev = done.rows[0]
+        if (!prev) throw new Error('Oyun oturumu bulunamadı.')
+        return {
+          ok: true as const,
+          result: String(prev.result) as 'win' | 'loss' | 'draw',
+          payout: Math.max(0, Number(prev.payout)),
+          note: undefined as string | undefined,
+          balance: await getBalance(m.id),
+        }
+      }
       const game = String(row.game) as keyof typeof ARENA_META
       const stake = Number(row.stake)
       let final: 'win' | 'loss' | 'draw' = result === 'win' || result === 'draw' ? result : 'loss'
