@@ -2,6 +2,7 @@
 
 import { logPanel } from '@/lib/panel-log'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { canPanel } from '@/lib/admin-auth'
 import type { PanelModule } from '@/lib/panel-modules'
 import { setContent } from '@/lib/content'
@@ -260,6 +261,20 @@ function formatText(t: TournamentInput) {
 
 const CLOSED_MESSAGE = 'Bu turnuva bitmiş ya da iptal edilmiş, artık değiştirilemez.'
 
+/** Posts "Yeni turnuva" to the main channel once a new tournament is saved; a Telegram failure only lands in the log. */
+async function announceOpened(id: number) {
+  try {
+    const t = await getTournament(id)
+    if (!t || t.status !== 'kayit') return
+    const { announceTournament, logAnnounce } = await import('@/lib/tournament-telegram')
+    const targets = { main: true, chat: false, dm: false }
+    const result = await announceTournament(t, 'acildi', targets)
+    await logAnnounce(id, 'acildi', targets, result, 'otomatik')
+  } catch (e) {
+    console.error('[tournament] auto announce failed', e)
+  }
+}
+
 /** The tournament as the log names it. A deleted one has only its number left. */
 async function tournamentLabel(id: number) {
   const t = await getTournament(id).catch(() => null)
@@ -295,8 +310,10 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
       return { ok: true, message: 'Bitiş saati, açıklama ve ödül notu kaydedildi. Başlamış turnuvada başka bir şey değişmez.' }
     }
     const input = { ...readTournament(form), ...(await readKind(form)) }
-    if (!id) await createTournament(input)
-    else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
+    if (!id) {
+      const created = await createTournament(input)
+      if (created && form.get('announce') === 'on') after(() => announceOpened(created))
+    } else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
     await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)
     return { ok: true, message: id ? 'Turnuva güncellendi.' : 'Turnuva oluşturuldu.' }

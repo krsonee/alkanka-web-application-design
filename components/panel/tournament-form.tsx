@@ -698,6 +698,15 @@ export function TournamentForm({
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
         )}
+        {!t && step === LAST_STEP && (
+          <label className="flex w-full items-start gap-2 text-sm leading-relaxed">
+            <input type="checkbox" name="announce" defaultChecked className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span>
+              Açılınca ana kanalda duyur
+              <span className="block text-xs text-muted-foreground">{'"Yeni turnuva" postu, turnuvanın linki ve Turnuvaya katıl butonuyla gider.'}</span>
+            </span>
+          </label>
+        )}
         {(t || step === LAST_STEP) && (
           <button type="submit" disabled={pending} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-60">
             {pending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : t ? <Save className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
