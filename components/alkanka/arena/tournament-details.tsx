@@ -269,18 +269,22 @@ function Results({ t, myId }: { t: Tournament; myId: string | null }) {
     )
   }
   if (!t.bracket) return null
+  const watch = (round: number, match: number) => {
+    const live = t.liveMatches.find((m) => m.round === round && m.match === match && m.status === 'oynaniyor')
+    return live ? matchHref({ game: t.game, tableId: live.tableId }) : null
+  }
   if (t.format === 'lig') {
     return (
       <section className="flex flex-col gap-3">
         <h4 className="font-display text-base font-bold uppercase text-foreground">Puan durumu ve fikstür</h4>
-        <LeagueView bracket={t.bracket} names={t.names} order={order} schedule={{ startsAt: t.startsAt, pace: t.league.pace }} me={myId} />
+        <LeagueView bracket={t.bracket} names={t.names} order={order} schedule={{ startsAt: t.startsAt, pace: t.league.pace }} me={myId} watch={running ? watch : undefined} />
       </section>
     )
   }
   return (
     <section className="flex flex-col gap-3">
       <h4 className="font-display text-base font-bold uppercase text-foreground">{(t.bracket.seats ?? 2) > 2 ? 'Masalar' : 'Eşleşmeler'}</h4>
-      <BracketView bracket={t.bracket} names={t.names} closed={!running} />
+      <BracketView bracket={t.bracket} names={t.names} closed={!running} me={myId} watch={watch} />
       <details className="group rounded-xl border border-border">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">
           <span className="flex items-center gap-2">

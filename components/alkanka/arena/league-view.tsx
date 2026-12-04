@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import type { Bracket, Match } from '@/lib/bracket'
 import { LEAGUE_WIN_POINTS, leagueChampion, leagueStandings } from '@/lib/league'
 import { PACE_MS, roundOpensAt, type LeaguePace } from '@/lib/tournaments-shared'
+import { WatchLink, type WatchHref } from './bracket-view'
 
 type RenderPick = (round: number, match: number, m: Match) => ReactNode
 
@@ -23,7 +24,10 @@ export function LeagueView({
   renderPick,
   schedule,
   me = null,
+  watch,
 }: {
+  /** Live matches get an "İzle" button that opens their table. */
+  watch?: WatchHref
   bracket: Bracket
   names?: Record<string, string>
   order?: string[]
@@ -122,13 +126,18 @@ export function LeagueView({
           {matches.map((m, mi) => {
             const [a, b] = m.players as string[]
             const mine = me != null && (a === me || b === me)
+            const href = !m.winner && !m.void ? (watch?.(round, mi) ?? null) : null
             return (
               <li key={mi} className={cn('flex flex-col gap-2 rounded-xl border bg-card p-3', mine ? 'border-primary/60' : 'border-border')}>
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className={cn('truncate font-semibold', m.winner === a ? 'text-primary' : m.winner ? 'text-muted-foreground' : 'text-foreground')}>
                     {nameOf(a)}
                   </span>
-                  <span className="shrink-0 text-xs font-bold text-muted-foreground">{m.winner ? (m.winner === a ? '1 - 0' : '0 - 1') : m.void ? '0 - 0' : 'vs'}</span>
+                  {href ? (
+                    <WatchLink href={href} />
+                  ) : (
+                    <span className="shrink-0 text-xs font-bold text-muted-foreground">{m.winner ? (m.winner === a ? '1 - 0' : '0 - 1') : m.void ? '0 - 0' : 'vs'}</span>
+                  )}
                   <span className={cn('truncate text-right font-semibold', m.winner === b ? 'text-primary' : m.winner ? 'text-muted-foreground' : 'text-foreground')}>
                     {nameOf(b)}
                   </span>

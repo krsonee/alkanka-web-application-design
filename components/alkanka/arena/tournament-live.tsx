@@ -140,7 +140,7 @@ export function TournamentLive({ initial, only }: { initial: Tournament[]; only?
   const shown: Filter = tabs.some((tab) => tab.key === filter) ? filter : 'all'
   const show = (key: Filter) => shown === 'all' || shown === key
   const pastList = allPast || shown === 'past' ? past : past.slice(0, PAST_SHOWN)
-  const card = (t: Tournament) => <TournamentCard key={t.id} t={t} onChanged={reload} defaultOpen={only != null || (active === 1 && t.status !== 'bitti')} />
+  const card = (t: Tournament) => <TournamentCard key={t.id} t={t} onChanged={reload} defaultOpen={only != null} />
 
   if (only != null && list.length === 0) {
     return (
