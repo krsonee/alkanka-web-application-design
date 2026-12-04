@@ -1,6 +1,6 @@
 import 'server-only'
 import { rows, sql } from '@/lib/db'
-import { TelegramError, botToken, callBot, callBotUpload, normalizeChat } from '@/lib/telegram-mirror'
+import { TelegramError, botToken, callBot, callBotUpload } from '@/lib/telegram-mirror'
 import { ensureHubTables, getSetting, setSetting } from '@/lib/tg-hub'
 import {
   DM_AUDIENCES,
@@ -165,11 +165,33 @@ export async function queueBroadcast(input: DmDraft, author: string) {
 }
 
 /** One copy to a single chat, exactly as members will get it, without queueing anything. */
+/**
+ * A bot cannot message "@name" privately, so a username is looked up among the accounts linked to the site
+ * (they have all pressed Start on the chat bot). A numeric ID still works for staff without a site account.
+ */
+async function testChatOf(input: string): Promise<{ chat: string } | { error: string }> {
+  const raw = String(input ?? '').trim()
+  if (!raw) return { error: 'Deneme için Telegram kullanıcı adını (@ad) yaz.' }
+  if (/^-?\d{5,}$/.test(raw)) return { chat: raw }
+  const name = raw.replace(/^https?:\/\/(www\.)?t\.me\//i, '').replace(/^@/, '').trim().toLowerCase()
+  if (!/^[a-z][a-z0-9_]{3,31}$/.test(name)) return { error: 'Kullanıcı adı geçersiz. Örnek: @alkanka' }
+  const r = await rows<{ tg_id: string }>(
+    sql`SELECT tg_id::text AS tg_id FROM tg_links WHERE lower(ltrim(tg_username, '@')) = ${name} LIMIT 1`,
+  ).catch(() => [])
+  if (!r[0]) {
+    return {
+      error: `@${name} sitede bağlı bir hesapta yok. Önce sitede Profil → Bağlı hesaplar'dan Telegram'ı bağla, sonra tekrar dene.`,
+    }
+  }
+  return { chat: r[0].tg_id }
+}
+
 export async function testBroadcast(input: DmDraft, chatInput: string): Promise<{ ok: boolean; message: string }> {
   await ready()
   const d = check({ ...input, sendAt: null })
-  const chat = normalizeChat(chatInput)
-  if (!chat) return { ok: false, message: 'Deneme için kendi Telegram sayı ID’ni yaz.' }
+  const found = await testChatOf(chatInput)
+  if ('error' in found) return { ok: false, message: found.error }
+  const chat = found.chat
   const token = await chatBotToken()
   if (!token) return { ok: false, message: 'Canlı Sohbet botu bağlı değil. Duyurular o bottan gider.' }
   await setSetting(TEST_CHAT_KEY, chat)

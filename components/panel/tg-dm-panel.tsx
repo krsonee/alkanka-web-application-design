@@ -405,9 +405,9 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
 
       <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <label className={fieldLabel}>
-          Önce bana gönder: kendi Telegram sayı ID’n
+          Önce bana gönder: Telegram kullanıcı adın (@ad)
           <span className="flex flex-col gap-2 sm:flex-row">
-            <input className={input} inputMode="numeric" placeholder="Örnek: 123456789" value={testChat} onChange={(e) => setTestChat(e.target.value)} />
+            <input className={input} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Örnek: @alkanka" value={testChat} onChange={(e) => setTestChat(e.target.value)} />
             <button type="button" className={`${btnGhost} shrink-0`} disabled={blocked || test.pending || !testChat.trim()} onClick={() => test.run(() => testBroadcastAction({ ...draft, sendAt: null }, testChat))}>
               {test.pending ? 'Gönderiliyor…' : 'Önce bana gönder'}
             </button>

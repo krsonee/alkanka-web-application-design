@@ -44,6 +44,7 @@ import {
   type TournamentStatus,
 } from './tournaments-shared'
 
+import { TELEGRAM_NEEDED } from './tournaments-shared'
 export { TOURNAMENT_STATUSES, STATUS_LABEL, MAX_TOURNAMENT_PLAYERS } from './tournaments-shared'
 export type { Tournament, TournamentStatus } from './tournaments-shared'
 
@@ -577,8 +578,14 @@ export async function deleteTournament(id: number) {
   tournamentChanged()
 }
 
+async function hasTelegram(userId: string) {
+  const r = await pool.query('SELECT 1 FROM tg_links WHERE user_id = $1', [userId]).catch(() => ({ rows: [] }))
+  return r.rows.length > 0
+}
+
 export async function joinTournament(m: Member, id: number) {
   await assertCanPlay(m.id)
+  if (!(await hasTelegram(m.id))) throw new Error(TELEGRAM_NEEDED)
   const { withUserLock } = await import('@/lib/user-lock')
   return withUserLock(`tournament:${id}:${m.id}`, () => joinTournamentLocked(m, id))
 }
