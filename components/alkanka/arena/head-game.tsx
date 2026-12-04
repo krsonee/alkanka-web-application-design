@@ -110,6 +110,7 @@ type HeadGameProps = {
   /** Leaving before kick-off: the parent refunds the stake. */
   onCancel?: () => void
   onKickoff?: () => void
+  onFinal?: (score: HeadScore) => void
   names?: [string, string]
   link?: DuelLink
 }
@@ -119,7 +120,7 @@ type HeadGameProps = {
  * and in online duels. The legacy canvas engine is only a fallback when no link exists.
  */
 export function HeadGame(props: HeadGameProps) {
-  const staked = { stake: props.stake, win: props.win, refundable: props.refundable, onCancel: props.onCancel, onKickoff: props.onKickoff }
+  const staked = { stake: props.stake, win: props.win, refundable: props.refundable, onCancel: props.onCancel, onKickoff: props.onKickoff, onFinal: props.onFinal }
   if (props.sport === 'basket') {
     if (props.mode === 'bot') return <KafaTopuFrame sport="basket" onEnd={props.onEnd} onRematch={props.onRematch} {...staked} />
     if (props.link)

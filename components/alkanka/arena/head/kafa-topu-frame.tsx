@@ -55,6 +55,7 @@ export function KafaTopuFrame({
   refundable = true,
   onCancel,
   onKickoff,
+  onFinal,
 }: {
   sport?: keyof typeof GAME
   onEnd: (score: Score) => void
@@ -65,6 +66,8 @@ export function KafaTopuFrame({
   refundable?: boolean
   onCancel?: () => void
   onKickoff?: () => void
+  /** Fires once at the final whistle, before the player touches the result card. */
+  onFinal?: (score: Score) => void
 }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const score = useRef<Score>({ for: 0, against: 0 })
@@ -77,6 +80,8 @@ export function KafaTopuFrame({
   cancelRef.current = onCancel
   const kickoffRef = useRef(onKickoff)
   kickoffRef.current = onKickoff
+  const finalRef = useRef(onFinal)
+  finalRef.current = onFinal
   const endRef = useRef(onEnd)
   endRef.current = onEnd
   const rematchRef = useRef(onRematch)
@@ -157,6 +162,7 @@ export function KafaTopuFrame({
       const s = { for: Number(msg.for) || 0, against: Number(msg.against) || 0 }
       if (msg.type === 'score' || msg.type === 'end') score.current = s
       if (msg.type === 'end') {
+        if (!ended.current && !net && !reported.current) finalRef.current?.(s)
         ended.current = true
         setFinished(true)
         void lockPortrait()

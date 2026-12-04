@@ -71,6 +71,7 @@ export async function startBotGame(game: string, stake: number) {
     if (!s.enabled) throw new Error('Bu oyun şu an kapalı.')
     if (!s.bets.includes(stake)) throw new Error('Geçersiz bahis.')
     await assertCanPlay(m.id)
+    await settleNoted(m)
     await pool.query(`UPDATE solo_sessions SET status = 'terk' WHERE user_id = $1 AND game = $2 AND status = 'acik'`, [m.id, game])
     if (!(await debit(m.id, stake, `Bota karşı oyun bahsi (${game})`))) throw new Error('Yetersiz Kanka Coin.')
     const r = await pool.query(`INSERT INTO solo_sessions (user_id, game, stake, status) VALUES ($1,$2,$3,'acik') RETURNING id`, [m.id, game, stake])
@@ -123,11 +124,91 @@ export async function cancelBotGame(sessionId: string) {
 
 /** `left` says the player got up from the table instead of playing the match out. */
 export async function finishBotGame(sessionId: string, result: 'win' | 'loss' | 'draw', score?: { for: number; against: number }, left = false) {
+  let m: Awaited<ReturnType<typeof member>>
+  try {
+    m = await member()
+  } catch (e) {
+    return fail(e)
+  }
+  return settleBotSession(m, sessionId, result, score, left)
+}
+
+type Score = { for: number; against: number }
+
+function validScore(score: unknown): Score | null {
+  const s = score as Partial<Score> | null | undefined
+  const f = Number(s?.for)
+  const a = Number(s?.against)
+  return [f, a].every((n) => Number.isInteger(n) && n >= 0 && n <= MAX_SCORE) ? { for: f, against: a } : null
+}
+
+const scoreResult = (s: Score): 'win' | 'loss' | 'draw' => (s.for > s.against ? 'win' : s.for === s.against ? 'draw' : 'loss')
+
+/**
+ * Notes the final whistle of a score game the moment it blows, before the player presses anything on the
+ * result card. A player who closes the tab on that card is then still paid from this note.
+ */
+export async function noteBotEnd(sessionId: string, score: Score) {
   try {
     const m = await member()
+    const s = validScore(score)
+    if (!s) throw new Error('Geçersiz skor.')
+    await pool.query(
+      `UPDATE solo_sessions
+          SET state = COALESCE(state, '{}'::jsonb) || jsonb_build_object('final', jsonb_build_object('for', $3::int, 'against', $4::int))
+        WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($5::text[]) AND state->>'started' = 'true'`,
+      [sessionId, m.id, s.for, s.against, SCORE_GAMES],
+    )
+    return { ok: true as const }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+/** Pays out score games whose final whistle was noted but whose result never came back. */
+async function settleNoted(m: Awaited<ReturnType<typeof member>>) {
+  const r = await pool.query(
+    `SELECT id, state->'final' AS final FROM solo_sessions
+      WHERE user_id = $1 AND status = 'acik' AND state ? 'final' AND game = ANY($2::text[])
+      ORDER BY created_at LIMIT 5`,
+    [m.id, SCORE_GAMES],
+  )
+  let settled = 0
+  for (const row of r.rows) {
+    const s = validScore(row.final)
+    if (!s) continue
+    const res = await settleBotSession(m, String(row.id), scoreResult(s), s)
+    if (res.ok) settled++
+  }
+  return settled
+}
+
+export async function settleNotedBotGames() {
+  try {
+    const m = await member()
+    const settled = await settleNoted(m)
+    return { ok: true as const, settled, balance: settled ? await getBalance(m.id) : null }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId: string, result: 'win' | 'loss' | 'draw', score?: Score, left = false) {
+  try {
     // The session is closed inside the gate too: when the gate cannot be had, the session stays open and the
     // result can be sent again instead of the stake being lost.
     return await withBotPayoutGate([m.id], async () => {
+      // A final whistle already noted for this match wins over a late "left the table" or a lost result.
+      const noted = await pool.query(
+        `SELECT state->'final' AS final FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($3::text[])`,
+        [sessionId, m.id, SCORE_GAMES],
+      )
+      const whistle = validScore(noted.rows[0]?.final)
+      if (whistle) {
+        score = whistle
+        result = scoreResult(whistle)
+        left = false
+      }
       const r = await pool.query(
         `UPDATE solo_sessions SET status = 'bitti', state = $3::jsonb WHERE id = $1 AND user_id = $2 AND status = 'acik'
          RETURNING game, stake, extract(epoch FROM now() - created_at) AS secs`,
