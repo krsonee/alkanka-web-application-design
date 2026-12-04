@@ -319,6 +319,7 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
   const toastText = localError ?? (turnFlash > 0 ? 'Sıra sende' : note)
   const toastTone = localError ? 'warn' : turnFlash > 0 ? 'me' : undefined
   const penalty = opened === 'cift' ? handTotal * 2 : handTotal
+  const myFines = mySeat >= 0 ? (s.penalties[mySeat] ?? 0) : 0
   const meterPct = Math.min(100, Math.round((runValue / OPEN_MIN) * 100))
 
   const pile = (seat: number) => {
@@ -353,6 +354,7 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
 
   const seatEl = (seat: number) => {
     const status = s.opened[seat] === 'cift' ? 'Çift' : s.opened[seat] ? 'Açtı' : seat === partner ? 'Eş' : null
+    const fines = s.penalties[seat] ?? 0
     return (
       <div key={`seat-${seat}`} className={cn('okt-pl', `okt-p${posOf(seat)}`, s.turn === seat && !handPopup && 'active', winSeat === seat && 'win')}>
         <div className="okt-av" aria-hidden="true">
@@ -362,9 +364,15 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
           {nameOf(seat)}
           {hasStandings && <s>{ranked[seat]}</s>}
           {status && <em>{status}</em>}
+          {fines > 0 && (
+            <b className="o1-fine" title={`Bu elde atış cezası: ${fines}`}>
+              +{fines}
+              {fines > PENALTY && <i> ({Math.round(fines / PENALTY)}x)</i>}
+            </b>
+          )}
         </div>
         <span className="sr-only">
-          {`${nameOf(seat)}, ${s.handCounts[seat]} taş${s.turn === seat ? ', sırada' : ''}${hasStandings ? `, ${rankOf(seat)}. sırada ${ranked[seat]} puan` : ''}`}
+          {`${nameOf(seat)}, ${s.handCounts[seat]} taş${s.turn === seat ? ', sırada' : ''}${fines > 0 ? `, bu elde ${fines} atış cezası` : ''}${hasStandings ? `, ${rankOf(seat)}. sırada ${ranked[seat]} puan` : ''}`}
         </span>
       </div>
     )
@@ -499,8 +507,10 @@ export function Okey101Pvp({ remote }: { remote: Remote<Okey101View> }) {
           )}
           {mySeat >= 0 && opened && (
             <>
-              <span className="k">Ceza</span>
+              <span className="k">El cezası</span>
               <span className="v">{penalty}</span>
+              <span className="k">Atış cezası</span>
+              <span className={cn('v', myFines > 0 && 'bad')}>{myFines}</span>
               <span className="k">Puan</span>
               <span className="v">{myTotal ?? 0}</span>
             </>
