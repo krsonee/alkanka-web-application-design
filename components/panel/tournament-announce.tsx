@@ -1,8 +1,9 @@
 'use client'
 
-import { useActionState, useState } from 'react'
-import { Loader2, Send } from 'lucide-react'
-import { announceTournamentAction } from '@/app/panel/arena-actions'
+import { useActionState, useRef, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { ImagePlus, Loader2, Send } from 'lucide-react'
+import { announceTournamentAction, tournamentDraftAction } from '@/app/panel/arena-actions'
 import { Flash } from '@/components/panel/flash'
 import { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, type AnnounceKind } from '@/lib/tournament-telegram-shared'
 import type { Tournament } from '@/lib/tournaments-shared'
@@ -20,11 +21,25 @@ export function TournamentAnnounce({ t }: { t: Tournament }) {
   const allowed = ANNOUNCE_KINDS.filter((k) => (t.status === 'basladi' ? k.value === 'basladi' : k.value !== 'basladi'))
   const [kind, setKind] = useState<AnnounceKind>(allowed[0]?.value ?? 'acildi')
   const [state, action, pending] = useActionState<State, FormData>(announceTournamentAction, {})
+  const router = useRouter()
+  const formRef = useRef<HTMLFormElement>(null)
+  const [drafting, startDraft] = useTransition()
+  const [draftError, setDraftError] = useState('')
   if (!allowed.length || (t.status !== 'kayit' && t.status !== 'basladi')) return null
   const hint = ANNOUNCE_KINDS.find((k) => k.value === kind)?.hint
 
+  const openInPostCenter = () => {
+    setDraftError('')
+    const note = String(new FormData(formRef.current ?? undefined).get('note') ?? '')
+    startDraft(async () => {
+      const result = await tournamentDraftAction({ id: t.id, kind, note })
+      if (result.ok && result.id) router.push(`/panel?b=telegram&s=post-new&taslak=${result.id}`)
+      else setDraftError(result.message || 'Taslak hazırlanamadı.')
+    })
+  }
+
   return (
-    <form action={action} className="flex flex-col gap-3 rounded-xl border border-border p-4">
+    <form ref={formRef} action={action} className="flex flex-col gap-3 rounded-xl border border-border p-4">
       <input type="hidden" name="id" value={t.id} />
       <input type="hidden" name="kind" value={kind} />
       <div className="flex flex-col gap-1">
@@ -91,6 +106,22 @@ export function TournamentAnnounce({ t }: { t: Tournament }) {
         {pending ? 'Gönderiliyor…' : 'Duyuruyu gönder'}
       </button>
       <Flash ok={!!state.ok} text={state.message ?? null} token={state} className="text-xs" />
+
+      <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {"Görsel, video, ek buton eklemek ya da yazıyı baştan düzenlemek için duyuruyu Post Merkezi'nde aç. Ana kanal ve sohbet grubu seçili gelir; önizlemeye bakıp oradan gönderirsin."}
+        </p>
+        <button
+          type="button"
+          disabled={drafting}
+          onClick={openInPostCenter}
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-bold text-foreground hover:bg-secondary disabled:opacity-60"
+        >
+          {drafting ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="size-4" aria-hidden="true" />}
+          {drafting ? 'Hazırlanıyor…' : 'Görsel, video, buton ekleyip düzenle'}
+        </button>
+        {draftError && <p role="alert" className="text-xs text-destructive">{draftError}</p>}
+      </div>
     </form>
   )
 }

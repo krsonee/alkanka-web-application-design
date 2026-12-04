@@ -191,6 +191,25 @@ export async function announceTournament(t: Tournament, kind: AnnounceKind, targ
   return result
 }
 
+/**
+ * The same announcement as a Post Merkezi draft: text, a link button to the tournament page, and the
+ * main channel + chat group already chosen. The team adds images, videos and buttons there before sending.
+ */
+export async function announceDraft(t: Tournament, kind: AnnounceKind, note = '') {
+  const { getChatConfig } = await import('@/lib/telegram-chat')
+  const [channel, chat] = await Promise.all([mainChannel().catch(() => null), getChatConfig().catch(() => null)])
+  const key = kind === 'basladi' ? 'tournament_view' : 'tournament_join'
+  const look = (await systemButton(key, { url: tournamentUrl(t.id) })) as Btn
+  const content = {
+    text: tgNotice(announceNotice(t, kind, note)),
+    media: [],
+    buttons: [[{ id: `t${t.id}${Date.now().toString(36)}`, kind: 'link', label: look.text, value: tournamentUrl(t.id), track: true }]],
+    options: { silent: false, protect: false, preview: false, pin: false, unpinHours: 0, deleteHours: 0, sponsorId: '' },
+  }
+  const chatIds = [channel?.chatId, chat?.chatId].filter((x): x is string => !!x).map(String)
+  return { content, chatIds, botId: chat?.botId ?? null }
+}
+
 /** Stops a double tap from posting the same announcement twice in a row. */
 export async function recentlyAnnounced(id: number, kind: AnnounceKind, targets: AnnounceTargets) {
   await rows(sql`CREATE TABLE IF NOT EXISTS tournament_announces (

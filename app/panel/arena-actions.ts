@@ -464,6 +464,27 @@ export async function sponsorChoices(): Promise<{ slug: string; name: string; ac
   return (await listSites()).map((s) => ({ slug: s.slug, name: s.name, active: s.active }))
 }
 
+/** Puts the tournament announcement into Post Merkezi as a draft so the team can add media and buttons before sending. */
+export async function tournamentDraftAction(input: { id: number; kind: string; note: string }): Promise<{ ok: boolean; message?: string; id?: number }> {
+  try {
+    await requireAdmin('tournaments')
+    const { ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { announceDraft } = await import('@/lib/tournament-telegram')
+    const { savePlan } = await import('@/lib/tg-post-plans')
+    if (!isAnnounceKind(input.kind)) return { ok: false, message: 'Duyuru türünü seç.' }
+    const t = await getTournament(Number(input.id))
+    if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
+    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
+    const draft = await announceDraft(t, input.kind, String(input.note ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX))
+    const saved = await savePlan({ kind: 'draft', name: `Turnuva: ${t.title}`.slice(0, 80), botId: draft.botId, chatIds: draft.chatIds, content: draft.content, author: 'Turnuva duyurusu' })
+    if (!saved.ok || !saved.id) return { ok: false, message: saved.message || 'Taslak kaydedilemedi.' }
+    await logPanel('tournaments', 'Turnuva duyurusu taslağı', await tournamentLabel(t.id), 'Post Merkezi')
+    return { ok: true, id: saved.id }
+  } catch (e) {
+    return { ok: false, message: (fail(e, 'Taslak hazırlanamadı.') as ActionState).message }
+  }
+}
+
 export async function announceTournamentAction(_: ActionState, form: FormData): Promise<ActionState> {
   try {
     await requireAdmin('tournaments')
