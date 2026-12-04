@@ -1,6 +1,7 @@
 import 'server-only'
 import { botToken, callBot, callBotUpload } from '@/lib/telegram-mirror'
 import { readPhoto } from '@/lib/tg-broadcast'
+import { buttonMarkup } from '@/lib/tg-buttons'
 import type { HubConfig, StartMessage } from '@/lib/tg-hub-shared'
 
 /** A bare /start: links with a code after /start belong to account linking and keep their own flow. */
@@ -13,7 +14,7 @@ export function startOf(hub: HubConfig, botId: number): StartMessage | null {
 
 export async function sendStartMessage(botId: number, chatId: number, s: StartMessage) {
   const token = await botToken(botId)
-  const reply_markup = s.buttons.length ? { inline_keyboard: s.buttons.map((b) => [{ text: b.text, url: b.url }]) } : undefined
+  const { reply_markup } = buttonMarkup(s.buttons) as { reply_markup?: { inline_keyboard: unknown[][] } }
   if (s.photoPath) {
     const photo = await readPhoto(s.photoPath)
     await callBotUpload(token, 'sendPhoto', { chat_id: chatId, ...(s.text ? { caption: s.text } : {}), reply_markup }, { photo })

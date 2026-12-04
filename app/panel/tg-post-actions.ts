@@ -12,7 +12,7 @@ import { deleteRule, saveRule } from '@/lib/tg-post-manual'
 import { deletePlan, draftFromPost, planToDraft, reschedulePlan, savePlan, sendPlanNow } from '@/lib/tg-post-plans'
 import { announceRaffle, drawRaffle, setRaffleClosed } from '@/lib/tg-post-press'
 import { addEmojiPack, listEmojiPacks, removeEmojiPack } from '@/lib/tg-emoji'
-import { saveSystemLooks } from '@/lib/tg-system-buttons'
+import { saveSupportMenu, saveSystemLooks } from '@/lib/tg-system-buttons'
 import type { EmojiPack, PlanKind, PostRow, TargetCheck } from '@/lib/tg-posts-shared'
 
 const EXPIRED: SendOutcome = { ok: false, message: 'Oturum süresi doldu, tekrar giriş yap.' }
@@ -235,6 +235,13 @@ export async function saveSystemButtonsAction(looks: unknown): Promise<SendOutco
   return guarded(async () => {
     await saveSystemLooks(looks)
     return { ok: true, message: 'Sistem butonları kaydedildi. Botlar bir dakika içinde yeni görünümle gönderir.' }
+  }, 'setup')
+}
+
+export async function saveSupportMenuAction(menu: unknown): Promise<SendOutcome> {
+  return guarded(async () => {
+    await saveSupportMenu(menu)
+    return { ok: true, message: 'Destek menüsü kaydedildi. Bot bir dakika içinde yeni haliyle gönderir.' }
   }, 'setup')
 }
 

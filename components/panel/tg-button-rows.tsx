@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import {
   BUTTON_STYLES,
@@ -28,14 +28,27 @@ export function ButtonRows({
   initial = [],
   links = [],
   legend = 'Post altı butonları',
+  onChange,
 }: {
   name?: string
   initial?: PostButton[]
   /** Ready links (short links, sponsor links) offered while typing the address. */
   links?: LinkChoice[]
   legend?: string
+  /** For forms that keep their own state instead of reading the hidden field. */
+  onChange?: (rows: PostButton[]) => void
 }) {
   const [rows, setRows] = useState<PostButton[]>(initial)
+  const report = useRef(onChange)
+  report.current = onChange
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    report.current?.(rows)
+  }, [rows])
   const listId = useId()
   const edit = (index: number, patch: Partial<PostButton>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   const move = (index: number, by: -1 | 1) =>

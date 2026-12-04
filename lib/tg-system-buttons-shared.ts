@@ -37,3 +37,63 @@ export function cleanLooks(input: unknown): SystemLooks {
 }
 
 export const defaultText = (key: SystemButtonKey) => SYSTEM_BUTTONS.find((b) => b.key === key)?.text ?? ''
+
+/** The support bot's menu after /start: questions, the general button and how the site and topic buttons look. */
+export type SupportMenu = {
+  siteQuestion: string
+  topicQuestion: string
+  generalText: string
+  generalStyle?: ButtonStyle
+  generalEmoji?: string
+  sponsorStyle?: ButtonStyle
+  categoryStyle?: ButtonStyle
+  sponsorPerRow: number
+  categoryPerRow: number
+}
+
+export const SUPPORT_MENU_KEY = 'tg_support_menu'
+export const MENU_QUESTION_MAX = 300
+
+export const DEFAULT_MENU: SupportMenu = {
+  siteQuestion: 'Sorunun hangi siteyle ilgili?',
+  topicQuestion: 'Konu ne?',
+  generalText: 'Alkanka (genel)',
+  sponsorPerRow: 1,
+  categoryPerRow: 2,
+}
+
+const perRow = (value: unknown, fallback: number) => {
+  const n = Math.round(Number(value))
+  return n >= 1 && n <= 3 ? n : fallback
+}
+
+export function cleanMenu(input: unknown): SupportMenu {
+  const r = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const text = (key: string, max: number, fallback: string) => String(r[key] ?? '').trim().slice(0, max) || fallback
+  const menu: SupportMenu = {
+    siteQuestion: text('siteQuestion', MENU_QUESTION_MAX, DEFAULT_MENU.siteQuestion),
+    topicQuestion: text('topicQuestion', MENU_QUESTION_MAX, DEFAULT_MENU.topicQuestion),
+    generalText: text('generalText', BUTTON_TEXT_MAX, DEFAULT_MENU.generalText),
+    sponsorPerRow: perRow(r.sponsorPerRow, DEFAULT_MENU.sponsorPerRow),
+    categoryPerRow: perRow(r.categoryPerRow, DEFAULT_MENU.categoryPerRow),
+  }
+  const generalStyle = cleanStyle(r.generalStyle)
+  const generalEmoji = cleanEmojiId(r.generalEmoji)
+  const sponsorStyle = cleanStyle(r.sponsorStyle)
+  const categoryStyle = cleanStyle(r.categoryStyle)
+  if (generalStyle) menu.generalStyle = generalStyle
+  if (generalEmoji) menu.generalEmoji = generalEmoji
+  if (sponsorStyle) menu.sponsorStyle = sponsorStyle
+  if (categoryStyle) menu.categoryStyle = categoryStyle
+  return menu
+}
+
+/** Splits buttons into rows of `size`. */
+export function inRows<T>(items: T[], size: number): T[][] {
+  const out: T[][] = []
+  items.forEach((item, i) => {
+    if (i % size === 0) out.push([])
+    out[out.length - 1].push(item)
+  })
+  return out
+}

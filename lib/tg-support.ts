@@ -2,7 +2,9 @@ import 'server-only'
 import { generateText } from 'ai'
 import { rows, sql } from '@/lib/db'
 import { botToken, callBot } from '@/lib/telegram-mirror'
-import { systemButton } from '@/lib/tg-system-buttons'
+import { getSupportMenu, systemButton } from '@/lib/tg-system-buttons'
+import { DEFAULT_MENU, inRows } from '@/lib/tg-system-buttons-shared'
+import { decor } from '@/lib/tg-buttons'
 import type { TgMessage } from '@/lib/telegram-chat'
 import { ensureHubTables, getHub, modLog, saveHub, who, type TgCallback, type TgUser } from '@/lib/tg-hub'
 import {
@@ -115,27 +117,32 @@ async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: num
   await clearState(tgId)
   const sponsors = hub.support.sponsors
   if (!sponsors.length) return sendCategories(token, hub, chatId, tgId, GENERAL, welcome || undefined)
-  const buttons = sponsors.map((s, i) => [{ text: s.name, callback_data: `sp:${i}` }])
-  buttons.push([{ text: GENERAL, callback_data: 'sp:-1' }])
+  const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
+  const buttons = inRows(
+    sponsors.map((s, i) => ({ text: s.name, callback_data: `sp:${i}`, ...decor({ style: menu.sponsorStyle }) })),
+    menu.sponsorPerRow,
+  )
+  buttons.push([{ text: menu.generalText, callback_data: 'sp:-1', ...decor({ style: menu.generalStyle, emoji: menu.generalEmoji }) }])
   await setState(tgId, { step: 'sponsor' })
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
-    text: `${welcome ? `${welcome}\n\n` : ''}Sorunun hangi siteyle ilgili?`,
+    text: `${welcome ? `${welcome}\n\n` : ''}${menu.siteQuestion}`,
     reply_markup: { inline_keyboard: buttons },
   })
 }
 
 async function sendCategories(token: string, hub: HubConfig, chatId: number, tgId: number, sponsor: string, intro?: string) {
   await setState(tgId, { step: 'category', sponsor })
+  const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
   const cats = hub.support.categories.length ? hub.support.categories : ['Diğer']
-  const rowsOf: { text: string; callback_data: string }[][] = []
-  cats.forEach((c, i) => {
-    if (i % 2 === 0) rowsOf.push([])
-    rowsOf.at(-1)!.push({ text: c, callback_data: `ct:${i}` })
-  })
+  const rowsOf = inRows(
+    cats.map((c, i) => ({ text: c, callback_data: `ct:${i}`, ...decor({ style: menu.categoryStyle }) })),
+    menu.categoryPerRow,
+  )
+  const site = sponsor === GENERAL ? menu.generalText : sponsor
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
-    text: `${intro ? `${intro}\n\n` : ''}Site: ${sponsor}\nKonu ne?`,
+    text: `${intro ? `${intro}\n\n` : ''}Site: ${site}\n${menu.topicQuestion}`,
     reply_markup: { inline_keyboard: rowsOf },
   })
 }

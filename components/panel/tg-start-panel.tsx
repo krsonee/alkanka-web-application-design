@@ -5,10 +5,10 @@ import { ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import type { MirrorBot } from '@/lib/telegram-mirror'
 import type { HubConfig, StartMessage } from '@/lib/tg-hub-shared'
 import { DM_CAPTION_MAX } from '@/lib/tg-hub-shared'
-import { EMPTY_START, START_BUTTON_MAX, START_TEXT_MAX } from '@/lib/tg-start-shared'
+import { EMPTY_START, START_TEXT_MAX } from '@/lib/tg-start-shared'
 import { saveHubSettings } from '@/app/panel/tg-hub-actions'
 import { Card, Toggle, btn, btnGhost, useAction } from '@/components/panel/tg-hub-ui'
-import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
+import { ButtonRows } from '@/components/panel/tg-button-rows'
 import { uploadPostMedia } from '@/components/panel/tg-post-fields'
 
 function roleOf(hub: HubConfig, botId: number) {
@@ -81,7 +81,12 @@ function BotStart({ bot, role, value, onChange }: { bot: MirrorBot; role: string
         )}
         {problem && <p className="text-xs text-destructive">{problem}</p>}
       </div>
-      <ReplyButtonsEditor label="Yönlendirme butonları (site, kanal, sponsor linki)" value={value.buttons} onChange={(buttons) => set({ buttons })} max={START_BUTTON_MAX} />
+      <ButtonRows
+        name={`start-buttons-${bot.id}`}
+        legend="Yönlendirme butonları (site, kanal, sponsor linki)"
+        initial={value.buttons}
+        onChange={(buttons) => set({ buttons })}
+      />
     </div>
   )
 }
