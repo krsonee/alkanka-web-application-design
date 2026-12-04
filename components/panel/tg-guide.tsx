@@ -155,7 +155,11 @@ const POST_STEPS: GuideStep[] = [
     title: 'Üyelere özelden duyuru at (DM duyuru)',
     body: (
       <ul className={ul}>
-        <li>Duyuru, Telegram hesabını siteye bağlamış üyelere Canlı Sohbet botundan özel mesaj olarak gider. Tek görsel ve en çok 6 link butonu ekleyebilirsin.</li>
+        <li>Duyuru, Telegram hesabını siteye bağlamış üyelere Canlı Sohbet botundan özel mesaj olarak gider.</li>
+        <li>
+          <b>Hazır taslak</b>: ekranın üstünden turnuva, kampanya, bonus, market ürünü ya da sponsor seç; yazı, görsel ve buton kendiliğinden dolar. Turnuva, market ve kampanya kayıtlarındaki <b>Üyelere DM bildirimi hazırla</b> düğmesi de buraya o kaydın taslağıyla getirir. Yeni turnuva kaydederken son adımdaki kutuyu işaretlersen de buraya gelirsin. Taslak hiçbir zaman kendiliğinden gitmez.
+        </li>
+        <li>Yazıda kalın, eğik, altı çizili, üstü çizili, kod ve link; emoji ve premium emoji eklenir. Görsel, video ya da GIF koyabilirsin. Butonlar renkli olabilir, emoji alabilir, yan yana dizilebilir. Yandaki önizleme Telegram&apos;daki halini gösterir.</li>
         <li>
           <b>Kime gitsin</b>: herkes, yeni bağlananlar, grupta yazanlar, sitede aktif olanlar ya da 30 gündür uzak kalanlar. Her kitlenin yanında kişi sayısı yazar.
         </li>
