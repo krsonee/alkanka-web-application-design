@@ -446,3 +446,37 @@ export async function sponsorChoices(): Promise<{ slug: string; name: string; ac
   await requireAdmin('tournaments')
   return (await listSites()).map((s) => ({ slug: s.slug, name: s.name, active: s.active }))
 }
+
+export async function announceTournamentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    await requireAdmin('tournaments')
+    const { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { announceTournament, logAnnounce, recentlyAnnounced } = await import('@/lib/tournament-telegram')
+    const id = Number(form.get('id'))
+    const kind = form.get('kind')
+    if (!isAnnounceKind(kind)) return { ok: false, message: 'Duyuru türünü seç.' }
+    const targets = { main: form.get('main') === 'on', chat: form.get('chat') === 'on', dm: form.get('dm') === 'on' }
+    if (!targets.main && !targets.chat && !targets.dm) return { ok: false, message: 'En az bir yer seç: ana kanal, sohbet grubu ya da katılanlara DM.' }
+    const t = await getTournament(id)
+    if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
+    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
+    if (kind === 'basladi' && t.status !== 'basladi') return { ok: false, message: '"Turnuva başladı" duyurusu turnuva başladıktan sonra gönderilir.' }
+    if (kind !== 'basladi' && t.status !== 'kayit') return { ok: false, message: 'Turnuva başladı, kayıt duyurusu artık gönderilmez. "Turnuva başladı"yı seç.' }
+    if (await recentlyAnnounced(id, kind, targets)) return { ok: false, message: 'Aynı duyuru aynı yerlere 2 dakika içinde zaten gönderildi.' }
+    const note = String(form.get('note') ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX)
+    const result = await announceTournament(t, kind, targets, note)
+    await logAnnounce(id, kind, targets, result, 'panel')
+    const label = ANNOUNCE_KINDS.find((k) => k.value === kind)?.label ?? kind
+    const parts: string[] = []
+    const problems: string[] = []
+    if (result.main) (result.main === 'ok' ? parts.push('ana kanal') : problems.push(`Ana kanal: ${result.main}`))
+    if (result.chat) (result.chat === 'ok' ? parts.push('sohbet grubu') : problems.push(`Sohbet grubu: ${result.chat}`))
+    if (result.dm) parts.push(`${result.dm.sent} / ${result.dm.total} katılana DM`)
+    await logPanel('tournaments', `Turnuva duyurusu: ${label}`, await tournamentLabel(id), [...parts, ...problems].join(' · '))
+    const sent = parts.length ? `Gönderildi: ${parts.join(', ')}.` : ''
+    const dmNote = result.dm && result.dm.sent < result.dm.total ? ' DM gitmeyenler Telegram hesabını siteye bağlamamış ya da botu engellemiş.' : ''
+    return problems.length ? { ok: parts.length > 0, message: `${sent} ${problems.join(' ')}`.trim() } : { ok: true, message: `${sent}${dmNote}` }
+  } catch (e) {
+    return fail(e, 'Duyuru gönderilemedi.')
+  }
+}

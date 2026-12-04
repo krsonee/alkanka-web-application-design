@@ -11,6 +11,7 @@ import { TournamentGuide } from '@/components/panel/area-guides'
 import { Feedback, RunningForm, TournamentForm, field, labelCls, lengthText } from '@/components/panel/tournament-form'
 import { TournamentMatches } from '@/components/panel/tournament-matches'
 import { TournamentCash } from '@/components/panel/tournament-cash'
+import { TournamentAnnounce } from '@/components/panel/tournament-announce'
 import { Flash } from '@/components/panel/flash'
 import { ARENA_META } from '@/lib/arena'
 import {
@@ -205,6 +206,7 @@ function Summary({ t, hidden }: { t: Tournament; hidden: boolean }) {
       </dl>
       {t.description && <p className="text-sm leading-relaxed text-muted-foreground">{t.description}</p>}
       <PrizeList t={t} />
+      <TournamentAnnounce t={t} />
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-bold text-foreground">İşlemler</h3>
         <div className="flex flex-wrap gap-2">

@@ -781,6 +781,8 @@ export async function startTournament(id: number) {
   if (!started) return
   await openReadyMatches(id)
   tournamentChanged()
+  const { notifyStarted } = await import('./tournament-notify')
+  await notifyStarted(id)
 }
 
 /**
@@ -810,9 +812,11 @@ export async function startDueTournament(id: number) {
   }
   await openReadyMatches(id)
   tournamentChanged()
+  const { notifyStarted } = await import('./tournament-notify')
+  await notifyStarted(id)
 }
 
-type Opened = { game: string; title: string; round: string; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
+type Opened = { id: number; game: string; title: string; round: string; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
 
 /** How soon the clock looks again at a paced league whose round is being played. */
 const ROUND_RECHECK_MS = 30_000
@@ -907,6 +911,7 @@ async function openReadyMatches(id: number) {
     )
     return {
       opened: {
+        id,
         game: String(row.game),
         title: String(row.title),
         round,

@@ -81,7 +81,7 @@ const POST_STEPS: GuideStep[] = [
           taşıma var. Altındaki önizleme postun Telegram’da nasıl görüneceğini gösterir. Telegram rengi ya da emojiyi kabul etmezse post sade butonla yine gider.
         </li>
         <li>
-          <b>Botlar → Bot butonları</b>: botların kendi attığı butonlar (Oyuna katıl, Ben insanım, Yeni şifre belirle, SSS’deki Evet/Hayır, destek talebindeki Üstlen/Çözüldü/Reddet)
+          <b>Botlar → Bot butonları</b>: botların kendi attığı butonlar (Oyuna katıl, Ben insanım, Yeni şifre belirle, SSS’deki Evet/Hayır, destek talebindeki Üstlen/Çözüldü/Reddet, turnuva duyurusu ve DM'deki Turnuvaya katıl/Turnuvayı aç/Masana git)
           burada yazı, renk ve emojiyle değişir. Boş bırakılan kendi yazısıyla kalır; butonun işi değişmez.
         </li>
         <li>

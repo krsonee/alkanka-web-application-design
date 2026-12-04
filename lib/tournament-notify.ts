@@ -19,6 +19,8 @@ const isMember = (id: string) => !id.startsWith('misafir:')
 
 /** Tells the players of every newly opened match, in the site inbox and on their devices, with a link straight to the table. */
 export async function notifyMatchReady(input: {
+  /** The tournament; its page goes under the Telegram DM. */
+  id?: number
   game: string
   title: string
   round: string
@@ -48,6 +50,34 @@ export async function notifyMatchReady(input: {
     const [{ sendMessages }, { sendEach }] = await Promise.all([import('@/lib/inbox'), import('@/lib/push')])
     await sendMessages(notes.map((n) => ({ userId: n.userId, targetLabel: n.name, title: n.title, body: n.body, url: n.url, sentBy: 'Sistem' })))
     await sendEach(notes.map((n) => ({ userId: n.userId, payload: { title: n.title, body: n.body, url: n.url } })))
+    if (input.id) {
+      const { dmTournament } = await import('@/lib/tournament-telegram')
+      const { SITE_URL } = await import('@/lib/seo')
+      await dmTournament(
+        input.id,
+        notes.map((n) => ({
+          userId: n.userId,
+          tableUrl: `${SITE_URL}${n.url}`,
+          notice: { kind: 'davet', title: 'Turnuva maçın hazır', sub: `${input.title} · ${input.round}`, lines: [n.body.replace(/^.*? · .*?\. /, '')] },
+        })),
+      )
+    }
+  })
+}
+
+/**
+ * A points league opens no tables, so nothing else tells its entrants it has begun: they get a
+ * Telegram DM with the tournament page. Knockouts and fixture leagues get the "maçın hazır" DM instead.
+ */
+export async function notifyStarted(id: number) {
+  await later(async () => {
+    const { getTournament } = await import('@/lib/tournaments')
+    const t = await getTournament(id)
+    if (!t || t.format !== 'puan') return
+    const { announceNotice, dmTournament } = await import('@/lib/tournament-telegram')
+    const notice = announceNotice(t, 'basladi')
+    const members = t.entries.map((e) => e.userId).filter((u): u is string => !!u && isMember(u))
+    await dmTournament(id, members.map((userId) => ({ userId, notice })))
   })
 }
 
