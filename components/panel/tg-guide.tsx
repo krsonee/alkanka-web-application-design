@@ -77,6 +77,18 @@ const POST_STEPS: GuideStep[] = [
           <b>Bota git</b>: seçtiğin botla özel sohbet açar; üyeyi Destek ya da Sohbet botuna yönlendirmek için.
         </li>
         <li>
+          <b>Süsleme</b>: her butonda renk (Varsayılan, Mavi, Yeşil, Kırmızı), yazının önüne premium emoji kimliği, <b>Yanına koy</b> (aynı satıra al) ve yukarı/aşağı
+          taşıma var. Altındaki önizleme postun Telegram’da nasıl görüneceğini gösterir. Telegram rengi ya da emojiyi kabul etmezse post sade butonla yine gider.
+        </li>
+        <li>
+          <b>Botlar → Bot butonları</b>: botların kendi attığı butonlar (Oyuna katıl, Ben insanım, Yeni şifre belirle, SSS’deki Evet/Hayır, destek talebindeki Üstlen/Çözüldü/Reddet)
+          burada yazı, renk ve emojiyle değişir. Boş bırakılan kendi yazısıyla kalır; butonun işi değişmez.
+        </li>
+        <li>
+          <b>/start butonları</b>: karşılama mesajının butonlarına da renk, emoji ve yan yana dizme eklenir. <b>Botlar → Destek menüsü</b>: destek botunun /start sonrası iki sorusu,
+          “Genel” butonu, sponsor ve konu butonlarının rengi ve bir satırda kaç buton olacağı (1-3) buradan ayarlanır.
+        </li>
+        <li>
           Açılır yazı, Üyeye özel, Oy ve Çekiliş; postu atan bot Telegram bildirimlerini dinliyorsa çalışır. Dinlemiyorsa formda kırmızı uyarı ve <b>Dinlemeyi aç</b> düğmesi çıkar.
         </li>
       </ul>

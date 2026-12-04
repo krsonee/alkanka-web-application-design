@@ -52,7 +52,7 @@ export function inQuietHours(q: QuietConfig | undefined, now = Date.now()) {
 export type ReplyButton = { text: string; url: string }
 
 /** What a bot sends when a member opens it with a plain /start (text, optional photo, link buttons). */
-export type StartMessage = { enabled: boolean; text: string; photoPath: string | null; buttons: ReplyButton[] }
+export type StartMessage = { enabled: boolean; text: string; photoPath: string | null; buttons: import('@/lib/tg-buttons').PostButton[] }
 export type ReplyRule = { id: string; enabled: boolean; words: string[]; text: string; buttons: ReplyButton[] }
 export type WelcomeConfig = { enabled: boolean; text: string; buttons: ReplyButton[]; deleteMinutes: number }
 export type CannedReply = { title: string; text: string }

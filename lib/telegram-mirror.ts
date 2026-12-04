@@ -17,7 +17,7 @@ import {
   usernameLink,
   type ReplaceRule,
 } from '@/lib/text-replace'
-import { buttonError, buttonMarkup, cleanButtons, type PostButton } from '@/lib/tg-buttons'
+import { buttonError, buttonMarkup, cleanButtons, hasDecor, plainMarkup, type PostButton } from '@/lib/tg-buttons'
 
 export type MirrorSource = {
   id: number
@@ -454,6 +454,11 @@ export async function callBot<T = unknown>(token: string, method: string, body: 
       continue
     }
     const description = data.description ?? `Telegram HTTP ${res.status}`
+    // Button color and premium icon need rights a bot may not have; the message still goes out with plain buttons.
+    if (res.status === 400 && hasDecor(body.reply_markup)) {
+      console.error('[telegram] süslü buton reddedildi, sade gönderiliyor:', description)
+      return callBot<T>(token, method, { ...body, reply_markup: plainMarkup(body.reply_markup) })
+    }
     throw new TelegramError(translateError(description), data.error_code ?? res.status, description, retryAfter)
   }
 }

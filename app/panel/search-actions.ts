@@ -35,6 +35,8 @@ const SETTINGS: ({ title: string; words?: string; query?: string; anyOf?: PanelM
   { title: 'Özel oran botu paylaşım kuralı', words: 'alakasız post oran içermeyen atlandı anahtar kelime video albüm görselsiz bekleyen', row: 'telegram', query: 's=odds' },
   { title: 'Kampanya postlarının sponsor linki', words: 'sponsor linki kampanya bonus postu ana kanal duyuru kanalı buton giriş oran botu kaynak', row: 'telegram', query: 's=odds' },
   { title: 'Değiştirme kuralları', words: 'kelime kullanıcı adı link alan adı buton linki değiştir ortak kural aktarma kaynak butonu', row: 'telegram', query: 's=mirror' },
+  { title: 'Bot butonları', words: 'buton rengi buton yazısı oyuna katıl ben insanım yeni şifre üstlen çözüldü reddet sss premium emoji', row: 'telegram', query: 's=sysbuttons' },
+  { title: 'Destek menüsü', words: 'start menüsü destek botu genel butonu sponsor butonu konu butonu satır renk', row: 'telegram', query: 's=supportmenu' },
   { title: 'Post paylaşım butonları', words: 'sponsor butonu tetikleyici post paylaşım botu albüm', row: 'telegram', query: 's=share' },
   { title: 'Yasal metinler', words: 'kvkk gizlilik kullanım şartları çerez sözleşme', row: 'texts', query: 's=legal' },
   { title: 'Paylaşım görseli', words: 'whatsapp önizleme og sosyal kart', row: 'logo', query: 's=share' },

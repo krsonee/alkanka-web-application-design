@@ -50,6 +50,11 @@ import { getCronKey, listBots, listLog, listSources, listTargets, sharedRules } 
 import { TelegramMirror } from '@/components/panel/telegram-mirror'
 import { TelegramChatSetup } from '@/components/panel/telegram-chat-setup'
 import { ApprovalSection, ShareSection } from '@/components/panel/telegram-bot-suite'
+import { TgSystemButtons } from '@/components/panel/tg-system-buttons'
+import { getSupportMenu, getSystemLooks } from '@/lib/tg-system-buttons'
+import { DEFAULT_MENU } from '@/lib/tg-system-buttons-shared'
+import { TgSupportMenu } from '@/components/panel/tg-support-menu'
+import type { SystemLooks } from '@/lib/tg-system-buttons-shared'
 import { OddsBotManager } from '@/components/panel/odds-bot-manager'
 import { getOddsBotConfig, listOddsQueue, listOddsSources, oddsBotStatus, searchAdminOdds } from '@/lib/special-odds'
 import { DEFAULT_ODDS_BOT, EMPTY_ODDS_STATUS } from '@/lib/special-odds-shared'
@@ -327,7 +332,7 @@ async function telegramSetupTabs(
     listOddsQueue().catch(miss([])),
     linkChoices(SITE_URL).catch(miss([])),
   ])
-  const [sources, log, cronKey, invite, addresses, shareInfo, tgRules] = await Promise.all([
+  const [sources, log, cronKey, invite, addresses, shareInfo, tgRules, systemLooks, supportMenu, menuHub] = await Promise.all([
     listSources().catch(miss([])),
     listLog().catch(miss([])),
     owner ? getCronKey().catch(miss('ANAHTAR')) : null,
@@ -335,6 +340,9 @@ async function telegramSetupTabs(
     getTelegramAddresses(TELEGRAM_URL).catch(miss(null)),
     shareStatus().catch(miss({ lastError: null, lastRunAt: null, shared: 0 })),
     sharedRules().catch(miss([])),
+    getSystemLooks().catch(miss<SystemLooks>({})),
+    getSupportMenu().catch(miss(DEFAULT_MENU)),
+    getHub().catch(miss(null)),
   ])
   const [tvConfig, tvStatus, tvToday] = await Promise.all([
     getTvConfig().catch(miss(DEFAULT_TV)),
@@ -393,6 +401,19 @@ async function telegramSetupTabs(
       },
       { id: 'approvals', group: 'Botlar', label: 'Bildirim Botu', ...tabState([!suite.approvals.enabled, 'Kapalı', 'idle'], [suite.approvals.botId == null, 'Bot seçilmemiş', 'off'], [!suite.approvals.chatId, 'Bildirimin gideceği sohbet seçilmemiş', 'off']), content: <ApprovalSection suite={suite} bots={bots} /> },
       { id: 'share', group: 'Botlar', label: 'Post Paylaşım', ...tabState([!suite.share.enabled, 'Kapalı', 'idle'], [Boolean(shareInfo.lastError), lastErr(shareInfo.lastError), 'off'], [suite.share.botId == null, 'Paylaşım botu seçilmemiş', 'off']), content: <ShareSection suite={suite} bots={bots} targets={targets} status={shareInfo} links={linkOptions} /> },
+      { id: 'sysbuttons', group: 'Botlar', label: 'Bot butonları', content: <TgSystemButtons initial={systemLooks} /> },
+      {
+        id: 'supportmenu',
+        group: 'Botlar',
+        label: 'Destek menüsü',
+        content: (
+          <TgSupportMenu
+            initial={supportMenu}
+            sponsors={(menuHub?.support.sponsors ?? []).map((s) => s.name)}
+            categories={menuHub?.support.categories ?? []}
+          />
+        ),
+      },
       { id: 'invite', group: CHANNELS_GROUP, label: 'Davet linkleri', ...tabState([invite == null, 'Davet linki ayarı yapılmamış', 'idle']), content: <TelegramInviteSetup bots={bots} status={invite} /> },
       { id: 'channels', group: CHANNELS_GROUP, label: 'Kanallar', content: <TelegramChannelsSetup usernames={addresses?.usernames ?? null} /> },
       {
