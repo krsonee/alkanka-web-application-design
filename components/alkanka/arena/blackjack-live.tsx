@@ -677,7 +677,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     viewTable ? `/api/blackjack?masa=${viewTable}` : "/api/blackjack",
     fetcher,
     {
-      refreshInterval: idle ? 30000 : seatedHere ? 1500 : 4000,
+      refreshInterval: idle ? 30000 : seatedHere ? 2500 : 4000,
       keepPreviousData: true,
     },
   );
