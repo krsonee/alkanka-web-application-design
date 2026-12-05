@@ -30,7 +30,8 @@ import { useActionPulse } from '@/components/panel/flash'
 import { panelSearchAction, type SearchHit } from '@/app/panel/search-actions'
 import { cn } from '@/lib/utils'
 import { MERGED_ROWS, PANEL_GROUPS, PANEL_VIEWS, TELEGRAM_MODULES, foldedInto, type PanelModule, type PanelView } from '@/lib/panel-modules'
-import { ChevronDown as GroupChevron, History as RecentIcon, Star as PinStar } from 'lucide-react'
+import { ChevronDown as GroupChevron, History as RecentIcon, Map as MapIcon, Star as PinStar } from 'lucide-react'
+import { SideSheet } from '@/components/panel/side-sheet'
 
 type PanelTab = PanelModule | PanelView | 'staff' | 'account' | 'audit' | 'dashboard' | 'moderation' | 'updates'
 
@@ -376,6 +377,7 @@ export function ContentEditor({
             <div className="flex flex-col gap-0.5">
               <NavButton active={tab === 'dashboard'} onClick={() => pick('dashboard')} label="Genel bakış" pending={0} icon={LayoutDashboard} />
               {hasModeration && <NavButton active={tab === 'moderation'} onClick={() => pick('moderation')} label="Moderasyon kuyruğu" pending={totalPending} icon={Inbox} />}
+              <MapButton groups={groups} onPick={pick} />
             </div>
           )}
           {!q &&
@@ -728,17 +730,82 @@ function NavRow({ item, active, pinned, onPick, onPin }: { item: NavItem; active
   )
 }
 
+const foldText = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i')
+
+function MapButton({ groups, onPick }: { groups: NavGroup[]; onPick: (id: PanelTab) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium text-foreground/80 transition-colors hover:bg-secondary hover:text-foreground max-lg:min-h-9"
+      >
+        <MapIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1">Panel haritası</span>
+      </button>
+      {open && (
+        <SideSheet title="Panel haritası" eyebrow="Bütün bölümler" size="lg" onClose={() => setOpen(false)}>
+          <SectionMapBody
+            groups={groups}
+            onPick={(id) => {
+              setOpen(false)
+              onPick(id)
+            }}
+          />
+        </SideSheet>
+      )}
+    </>
+  )
+}
+
+function SectionMapBody({ groups, onPick }: { groups: NavGroup[]; onPick: (id: PanelTab) => void }) {
+  const [term, setTerm] = useState('')
+  const t = foldText(term.trim())
+  const shown = groups
+    .map((g) => ({ ...g, items: t ? g.items.filter((i) => foldText(`${g.label} ${i.label} ${i.hint}`).includes(t)) : g.items }))
+    .filter((g) => g.items.length > 0)
+  return (
+    <div className="flex flex-col gap-4">
+      <input
+        type="search"
+        value={term}
+        onChange={(e) => setTerm(e.target.value)}
+        placeholder="Ne arıyorsun? Örn. çark, sponsor linki, bildirim"
+        aria-label="Bölümlerde ara"
+        className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Bu kelimeyle bölüm yok. Ayarın içini aramak için menüdeki arama kutusunu (Ctrl K) kullan.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <SectionGroups groups={shown} onPick={onPick} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SectionMap({ groups, onPick }: { groups: NavGroup[]; onPick: (id: PanelTab) => void }) {
   return (
     <details className="group flex flex-col rounded-lg border border-border bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 hover:bg-secondary [&::-webkit-details-marker]:hidden">
         <span className="flex flex-col gap-0.5">
           <span className="text-sm font-semibold text-foreground">Bölüm rehberi</span>
-          <span className="text-xs text-muted-foreground">Hangi bölüm ne işe yarar? Yeni personel için açıklamalı liste.</span>
+          <span className="text-xs text-muted-foreground">Hangi bölüm ne işe yarar? Aranabilir, açıklamalı liste. Menüdeki “Panel haritası” ile her sayfadan açılır.</span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
       </summary>
-      <div className="grid grid-cols-1 gap-4 border-t border-border p-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="border-t border-border p-4">
+        <SectionMapBody groups={groups} onPick={onPick} />
+      </div>
+    </details>
+  )
+}
+
+function SectionGroups({ groups, onPick }: { groups: NavGroup[]; onPick: (id: PanelTab) => void }) {
+  return (
+    <>
         {groups.map((g) => {
           const Icon = GROUP_ICONS[g.id] ?? Wrench
           return (
@@ -765,7 +832,6 @@ function SectionMap({ groups, onPick }: { groups: NavGroup[]; onPick: (id: Panel
             </div>
           )
         })}
-      </div>
-    </details>
+    </>
   )
 }

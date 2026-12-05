@@ -39,6 +39,27 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-panel-haritasi',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Panel menüsü',
+    title: 'Panel haritası: bütün bölümler tek pencerede, aranabilir',
+    summary:
+      'Menünün üstüne "Panel haritası" düğmesi eklendi. Bütün bölümler açıklamalarıyla tek pencerede listelenir; arama kutusuna yazılan kelime bölüm adında, grubunda ya da açıklamasında geçiyorsa bölüm gösterilir.',
+    body: [
+      'Bölüm rehberi daha önce sadece Genel bakış sayfasında, kapalı bir kutu içinde duruyordu ve içinde arama yoktu.',
+      'Artık her sayfadan menüdeki "Panel haritası" düğmesiyle açılır. Pencere sağdan açılır, bir bölüme basınca pencere kapanır ve o bölüm açılır.',
+      'Genel bakış sayfasındaki "Bölüm rehberi" kutusunda da aynı arama kutusu var.',
+      'Harita sadece bölüm adlarını ve açıklamalarını arar. Bir ayarın kendisini (örneğin bir alanın adını) aramak için menünün üstündeki arama kutusu (Ctrl K) kullanılmaya devam eder.',
+    ],
+    steps: [
+      'Sol menüde "Genel bakış" altındaki "Panel haritası" düğmesine basın.',
+      'Arama kutusuna bir kelime yazın (örneğin "çark" ya da "bildirim").',
+      'Listelenen bölüme basın; pencere kapanır ve bölüm açılır.',
+    ],
+    notes: ['Haritada sadece hesabınızın yetkisi olan bölümler görünür. Yetkiler değişmedi.'],
+  },
+  {
     id: '2026-12-06-blackjack-kart-kosesi',
     date: '2026-12-06',
     kind: 'duzeltme',
