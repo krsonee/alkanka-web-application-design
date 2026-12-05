@@ -39,6 +39,17 @@ export function handValue(hand: Card[]) {
 
 export const isBlackjack = (hand: Card[]) => hand.length === 2 && handValue(hand) === 21
 
+/**
+ * Hand total as the table prints it. A soft hand (an Ace still counted as 11) under 21 shows both values,
+ * e.g. Ace + 5 reads "6/16". Blackjack (Ace + ten) and any 21 show a single number.
+ */
+export function handLabel(hand: Card[]) {
+  const value = handValue(hand)
+  if (value >= 21) return String(value)
+  const hard = hand.reduce((a, c) => a + (c.r === 1 ? 1 : Math.min(10, c.r)), 0)
+  return hard !== value ? `${hard}/${value}` : String(value)
+}
+
 export type BjPhase = 'insurance' | 'player' | 'done'
 export type BjResult = 'blackjack' | 'win' | 'push' | 'loss' | 'surrender' | null
 export type BjAction = 'hit' | 'stand' | 'double' | 'split' | 'surrender' | 'insure' | 'noInsure'

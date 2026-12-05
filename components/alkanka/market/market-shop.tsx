@@ -33,6 +33,8 @@ const STATUS = {
   reddedildi: { label: 'Reddedildi, iade edildi', className: 'bg-destructive/15 text-destructive' },
 } as const
 
+const SPONSOR_PARAM = 'sponsor'
+
 const EMPTY_TEXT: Record<'sponsor' | 'alkanka', string> = {
   sponsor: 'Şu an sponsor ödülü yok. Yenileri eklendiğinde burada görünür.',
   alkanka: 'Şu an site içi ödül yok. Yenileri eklendiğinde burada görünür.',
@@ -56,6 +58,11 @@ export function MarketShop({ items, focus, kind }: { items: MarketProduct[]; foc
   const [detail, setDetail] = useState<MarketProduct | null>(focused)
   const [asking, setAsking] = useState<MarketProduct | null>(null)
   const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null)
+  const [sponsorPick, setSponsorPick] = useState<string | null>(null)
+  useEffect(() => {
+    const v = new URL(window.location.href).searchParams.get(SPONSOR_PARAM)
+    if (v) setSponsorPick(v)
+  }, [])
   const [stock, setStock] = useState<Record<string, number>>(() => Object.fromEntries(items.map((i) => [i.id, i.stock])))
   const { data: mine, mutate } = useSWR(member ? ['market-mine', member.id] : null, () => getMyMarketRequests())
   const { data: rights, mutate: mutateRights } = useSWR(member ? ['market-deals', member.id] : null, () => getMyMarketDeals())
@@ -98,11 +105,25 @@ export function MarketShop({ items, focus, kind }: { items: MarketProduct[]; foc
   const featured = items.filter((i) => i.featured && leftOf(i) > 0).slice(0, FEATURED_SLOTS)
   const inCategory = (id: 'sponsor' | 'alkanka') => items.filter((i) => i.kind === id).sort(soldOutLast)
   const deals = items.filter((i) => dealShown(i, taskDoneOf(i)) && !(dealSpentOf(i) && !i.dealTask?.repeats)).sort(soldOutLast)
-  const counts: Partial<Record<MarketCategory, number>> = { firsat: deals.length, sponsor: inCategory('sponsor').length, alkanka: inCategory('alkanka').length }
-  const categories = MARKET_CATEGORIES.filter((c) => c.id !== 'firsat' || deals.length > 0)
+  const affordable = signedIn ? items.filter((i) => leftOf(i) > 0 && points >= payOf(i)).sort((a, b) => payOf(b) - payOf(a)) : []
+  const counts: Partial<Record<MarketCategory, number>> = { firsat: deals.length, yeter: affordable.length, sponsor: inCategory('sponsor').length, alkanka: inCategory('alkanka').length }
+  const categories = MARKET_CATEGORIES.filter((c) => (c.id !== 'firsat' || deals.length > 0) && (c.id !== 'yeter' || signedIn))
   // The deals tab disappears with its last product; a link that still points at it lands on a real category.
-  const shown: MarketCategory = category === 'firsat' && deals.length === 0 ? kindCategory(items) : category
-  const reachable = items.filter((i) => leftOf(i) > 0 && points >= payOf(i)).length
+  const shown: MarketCategory =
+    (category === 'firsat' && deals.length === 0) || (category === 'yeter' && !signedIn) ? kindCategory(items) : category
+  const reachable = affordable.length
+  const sponsorNames = Array.from(new Set(inCategory('sponsor').map((i) => i.sponsorName ?? '').filter(Boolean))).sort((a, b) => a.localeCompare(b, 'tr'))
+  const sponsorShown = sponsorPick && sponsorNames.includes(sponsorPick) ? sponsorPick : null
+  const listed = (id: 'sponsor' | 'alkanka') =>
+    id === 'sponsor' && sponsorShown ? inCategory('sponsor').filter((i) => i.sponsorName === sponsorShown) : inCategory(id)
+
+  function pickSponsor(name: string | null) {
+    setSponsorPick(name)
+    const url = new URL(window.location.href)
+    if (name) url.searchParams.set(SPONSOR_PARAM, name)
+    else url.searchParams.delete(SPONSOR_PARAM)
+    window.history.replaceState(null, '', url)
+  }
   const sales = Array.from(new Map(items.flatMap((i) => (i.sale && leftOf(i) > 0 ? [[i.sale.id, i.sale] as const] : []))).values())
   const onSale = (id: number) => items.filter((i) => i.sale?.id === id && leftOf(i) > 0).length
 
@@ -266,18 +287,58 @@ export function MarketShop({ items, focus, kind }: { items: MarketProduct[]; foc
                 ))}
               </ul>
             </>
+          ) : shown === 'yeter' ? (
+            <>
+              <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+                {`Bakiyen ${formatAC(points)} KC. Aşağıdaki ürünleri şu an coininle alabilirsin; en pahalıdan ucuza sıralı.`}
+              </p>
+              {affordable.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                  Coinin henüz hiçbir ürüne yetmiyor. Görevlerden ve oyunlardan coin toplayabilirsin.
+                </p>
+              ) : (
+                <ul className="grid grid-cols-2 gap-3 max-sm:gap-2.5 @2xl:grid-cols-3 @5xl:grid-cols-4">
+                  {affordable.map((item) => (
+                    <ProductCard key={item.id} {...cardProps(item)} />
+                  ))}
+                </ul>
+              )}
+            </>
           ) : (
             <>
+              {shown === 'sponsor' && sponsorNames.length > 1 && (
+                <div role="group" aria-label="Sponsora göre süz" className="flex flex-wrap gap-1.5">
+                  {[null, ...sponsorNames].map((name) => {
+                    const on = sponsorShown === name
+                    const n = name ? inCategory('sponsor').filter((i) => i.sponsorName === name).length : inCategory('sponsor').length
+                    return (
+                      <button
+                        key={name ?? 'hepsi'}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => pickSponsor(name)}
+                        className={cn(
+                          'flex h-9 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-semibold transition-colors',
+                          on ? 'border-primary bg-primary/15 text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {name ?? 'Tüm sponsorlar'}
+                        <span className="tabular-nums text-[11px] opacity-80">{n}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               {shown === 'sponsor' && inCategory('sponsor').length > 0 && (
                 <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
                   Sponsor ödülleri sponsorun sitesindeki hesabına yüklenir. O sponsorda hesabını bağladıysan kullanıcı adın bağlı hesabından alınır; bağlamadıysan talep ederken o sitedeki kullanıcı adını doğru yaz. Ekip onaylayınca ödül oraya eklenir.
                 </p>
               )}
-              {inCategory(shown).length === 0 ? (
+              {listed(shown).length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{EMPTY_TEXT[shown]}</p>
               ) : (
                 <ul className="grid grid-cols-2 gap-3 max-sm:gap-2.5 @2xl:grid-cols-3 @5xl:grid-cols-4">
-                  {inCategory(shown).map((item) => (
+                  {listed(shown).map((item) => (
                     <ProductCard key={item.id} {...cardProps(item)} />
                   ))}
                 </ul>

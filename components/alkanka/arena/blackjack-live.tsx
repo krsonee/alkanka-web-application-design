@@ -8,6 +8,7 @@ import {
   Armchair,
   Check,
   Eye,
+  EyeOff,
   Hand,
   Layers,
   Loader2,
@@ -34,9 +35,9 @@ import { cn } from "@/lib/utils";
 import { formatAC, usePoints } from "../points-context";
 import { VoiceChat } from "./voice-chat";
 import { useIdle } from "../use-idle";
-import { DeckOrigin, HoleCard, PlayingCard } from "./blackjack";
+import { DeckOrigin, DiscardTray, HoleCard, PlayingCard } from "./blackjack";
+import { FeltBets } from "./blackjack-felt-bets";
 import {
-  SideBetPicker,
   SideBetTags,
   SidePayoutCard,
   sideBetSummary,
@@ -47,7 +48,6 @@ import { TableChat } from "./table-chat";
 import { MobileTableChat } from "./mobile-table-chat";
 import { TableBrand } from './table-brand'
 import { LandscapeFit } from './landscape-fit'
-import { ChipPot } from './chip-pot'
 import {
   BJ_CARD_FLIGHT_MS,
   BJ_DEALER_STEP_MS,
@@ -56,8 +56,13 @@ import {
   bjDealDelay,
   bjDealStep,
   bjOpeningMs,
+  handLabel,
   handValue,
 } from "@/lib/casino";
+
+type FeltCard = { r: number; s: number };
+/** A face-down card arrives as rank 0; it never counts towards the total on screen. */
+const openCards = (cards: FeltCard[]) => cards.filter((c) => c.r > 0) as Parameters<typeof handLabel>[0];
 
 /** Follows a rising card count once the new card has had time to land, so a total never changes while the card is still in the air. */
 function useLanded(count: number) {
@@ -155,13 +160,19 @@ function useDealTimeline(round: number | undefined, cardsOut: boolean, result: b
 function HandTotal({
   cards,
   value,
+  label,
   doubled,
+  hidden,
   firstMs,
   secondMs,
 }: {
-  cards: { r: number; s: number }[];
+  cards: FeltCard[];
   value: number;
+  /** Soft hands read both ways, e.g. "6/16". */
+  label: string;
   doubled?: boolean;
+  /** The doubled card is still face down, so the total covers the first two cards only. */
+  hidden?: boolean;
   firstMs: number | null;
   secondMs: number | null;
 }) {
@@ -169,7 +180,7 @@ function HandTotal({
   const hits = useLanded(cards.length);
   const landed = opening < 2 ? Math.min(opening, cards.length) : hits;
   const settled = landed >= cards.length;
-  const shownValue = settled ? value : handValue(cards.slice(0, landed) as Parameters<typeof handValue>[0]);
+  const shownValue = settled ? label : handLabel(openCards(cards.slice(0, landed)));
   if (landed === 0) return null;
   return (
     <span
@@ -180,6 +191,7 @@ function HandTotal({
       )}
     >
       {settled && value > 21 ? "Battı" : shownValue}
+      {settled && hidden && " + ?"}
       {settled && doubled && " ×2"}
     </span>
   );
@@ -198,7 +210,9 @@ function DealerTotal({
   const landed = useLanded(cards.length);
   if (landed === 0) return null;
   const settled = landed >= cards.length;
-  const value = handValue(cards.slice(0, landed) as Parameters<typeof handValue>[0]);
+  const open = openCards(cards.slice(0, landed));
+  const value = handValue(open);
+  const shown = handLabel(open);
   return (
     <span
       aria-live="polite"
@@ -206,7 +220,7 @@ function DealerTotal({
     >
       {settled && blackjack
         ? "Krupiye Blackjack"
-        : `Krupiye ${value}${settled && !hidden && value > 21 ? " · battı" : ""}${hidden ? " · 1 kapalı" : ""}`}
+        : `Krupiye ${shown}${settled && !hidden && value > 21 ? " · battı" : ""}${hidden ? " · 1 kapalı" : ""}`}
     </span>
   );
 }
@@ -353,6 +367,7 @@ function dealerLine(
   dealerValue: number,
   dealerBlackjack = false,
   opened = true,
+  turnSeat: number | null = null,
 ) {
   if (!opened && phase !== "waiting" && phase !== "bet") return "Kartları desteden dağıtıyorum...";
   if (phase === "insurance")
@@ -360,13 +375,15 @@ function dealerLine(
   if (phase === "result" && dealerBlackjack)
     return "Krupiye blackjack yaptı. Sigortalılar 2:1 alır, kimse kart çekmeden el bitti.";
   if (phase === "waiting")
-    return "Masa boş kanka. Bahsini seç, koltuğa otur, kartları hemen dağıtayım!";
+    return "Masa boş kanka. Boş koltuğa otur, çipini koy, kartları hemen dağıtayım!";
   if (phase === "bet")
     return seated > 1
-      ? `Bahisler açık, ${secondsLeft} saniye. Herkes "Dağıt" derse hemen başlarım.`
-      : `Bahisler açık, ${secondsLeft} saniye. Beklemek istemezsen "Hemen dağıt" de.`;
+      ? `Bahisler açık, ${secondsLeft} saniye. Çipler konup herkes "Dağıt" derse hemen başlarım.`
+      : `Bahisler açık, ${secondsLeft} saniye. Çipini koy, beklemek istemezsen "Hemen dağıt" de.`;
   if (phase === "play")
-    return `Kartlar dağıtıldı. Kart mı, dur mu? ${secondsLeft} saniye.`;
+    return turnSeat
+      ? `Sıra Koltuk ${turnSeat}'te. Kart mı, dur mu? ${secondsLeft} saniye.`
+      : `Kartlar dağıtıldı. Kart mı, dur mu? ${secondsLeft} saniye.`;
   if (phase === "reveal") return "Kapalı kartımı açıyorum, gerekirse kart çekiyorum...";
   return dealerValue > 21
     ? `Krupiye ${dealerValue} ile battı! Masada kalan herkes kazandı.`
@@ -429,12 +446,15 @@ function SeatPod({
   selected = false,
   onSelect,
   revealed,
+  opened,
   deal,
 }: {
   index: number;
   anchor: number;
   seat: Seat | null;
   phase: string;
+  /** The opening deal has landed; side bet outcomes stay hidden until then. */
+  opened: boolean;
   /** Outcomes stay hidden until the dealer has finished drawing on screen. */
   revealed: boolean;
   /** Delays of this seat's two opening cards; null when the hand was already on the table. */
@@ -530,7 +550,7 @@ function SeatPod({
   const net = revealed ? seatNet(seat) : null;
   const win = net !== null && net > 0;
   const lose = net !== null && net < 0;
-  const acting = phase === "play" && !seat.done;
+  const acting = phase === "play" && seat.turn;
   const opening = seat.split ? null : deal;
   return (
     <div
@@ -563,35 +583,15 @@ function SeatPod({
         )}
       >
         {seat.hands.map((h, k) => (
-          <div
+          <CardStack
             key={k}
-            aria-label={seat.split ? `${k + 1}. el, ${h.value}` : undefined}
-            className={cn(
-              "relative flex justify-center rounded-lg",
-              seat.split ? "-space-x-5 sm:-space-x-4" : "-space-x-3 sm:-space-x-2",
-              h.active && seat.split && "ring-2 ring-primary ring-offset-2 ring-offset-transparent",
-              seat.split && !h.active && phase === "play" && "opacity-70",
-            )}
-          >
-            {h.cards.map((c, i) => (
-              <PlayingCard
-                key={`${i}-${c.r}-${c.s}`}
-                card={c}
-                index={i}
-                anim="bj-shoe-deal"
-                delayMs={opening && i < 2 ? opening[i] : 0}
-                small={!seat.mine || seat.split}
-                medium={seat.mine && !seat.split}
-              />
-            ))}
-            <HandTotal
-              cards={h.cards}
-              value={h.value}
-              doubled={h.doubled}
-              firstMs={opening ? opening[0] : null}
-              secondMs={opening ? opening[1] : null}
-            />
-          </div>
+            hand={h}
+            label={seat.split ? `${k + 1}. el, ${h.label}` : undefined}
+            medium={seat.mine && !seat.split}
+            ring={h.active && seat.split}
+            dim={seat.split && !h.active && phase === "play"}
+            opening={opening}
+          />
         ))}
       </div>
       <div
@@ -625,7 +625,7 @@ function SeatPod({
           </span>
         </span>
       </div>
-      <SideBetTags side={seat.side} mine={seat.mine} />
+      <SideBetTags side={opened ? seat.side : { ...seat.side, settled: false }} mine={seat.mine} />
       {seat.insurance > 0 && phase !== "result" && (
         <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none text-foreground">
           Sigortalı {formatAC(seat.insurance)}
@@ -651,11 +651,105 @@ function SeatPod({
         <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
           {seat.insDecided ? "Karar verdi" : "Düşünüyor"}
         </span>
-      ) : phase === "play" && seat.done ? (
+      ) : phase === "play" && seat.turn ? (
+        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wider text-primary-foreground">
+          Sırada
+        </span>
+      ) : phase === "play" && seat.done && !seat.sittingOut ? (
         <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
           {seat.surrendered ? "Teslim oldu" : "Durdu"}
         </span>
+      ) : seat.sittingOut && phase !== "bet" && phase !== "waiting" ? (
+        <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground">Bu eli izliyor</span>
       ) : null}
+    </div>
+  );
+}
+
+type SeatHand = Seat["hands"][number];
+
+/**
+ * Cards of one hand piled the way a dealer lays them: each new card sits up and to the right of the last,
+ * leaving the corner index of every card underneath readable. A doubled card goes in sideways across the
+ * top-left of the second card, face down when it was a face-down double.
+ */
+function CardStack({
+  hand,
+  label,
+  medium,
+  ring,
+  dim,
+  opening,
+}: {
+  hand: SeatHand;
+  label?: string;
+  medium: boolean;
+  ring: boolean;
+  dim: boolean;
+  opening: [number, number] | null;
+}) {
+  const sideways = hand.doubled && hand.cards.length === 3;
+  const upright = sideways ? 2 : hand.cards.length;
+  const steps = Math.max(0, upright - 1);
+  return (
+    <div
+      aria-label={label}
+      className={cn(
+        "relative shrink-0 rounded-lg transition-opacity",
+        medium
+          ? "[--ch:4rem] [--cw:3rem] sm:[--ch:5rem] sm:[--cw:3.5rem]"
+          : "[--ch:3.5rem] [--cw:2.5rem] sm:[--ch:4rem] sm:[--cw:2.75rem]",
+        ring && "ring-2 ring-primary ring-offset-2 ring-offset-transparent",
+        dim && "opacity-70",
+      )}
+      style={{
+        width: `calc(var(--cw) + ${steps} * var(--cw) * 0.42)`,
+        height: sideways ? "calc(var(--ch) * 1.45)" : `calc(var(--ch) + ${steps} * var(--ch) * 0.24)`,
+      }}
+    >
+      {hand.cards.map((c, i) => {
+        const hidden = c.r === 0;
+        const card = (
+          <PlayingCard
+            card={hidden ? undefined : c}
+            hidden={hidden}
+            index={i}
+            anim="bj-shoe-deal"
+            delayMs={opening && i < 2 ? opening[i] : 0}
+            small={!medium}
+            medium={medium}
+          />
+        );
+        if (sideways && i === 2) {
+          return (
+            <div
+              key={`${i}-${c.r}-${c.s}`}
+              className="absolute z-10 rotate-90"
+              style={{ left: "calc(var(--cw) * 0.22)", bottom: "calc(var(--ch) * 0.42)" }}
+            >
+              {card}
+            </div>
+          );
+        }
+        return (
+          <div
+            key={`${i}-${c.r}-${c.s}`}
+            className="absolute"
+            style={{ left: `calc(${i} * var(--cw) * 0.42)`, bottom: `calc(${i} * var(--ch) * 0.24)`, zIndex: i }}
+          >
+            {card}
+          </div>
+        );
+      })}
+      <HandTotal
+        cards={hand.cards}
+        value={hand.value}
+        label={hand.label}
+        doubled={hand.doubled}
+        hidden={hand.hidden}
+        firstMs={opening ? opening[0] : null}
+        secondMs={opening ? opening[1] : null}
+      />
     </div>
   );
 }
@@ -707,15 +801,25 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     data?.phaseEndsAt && now ? Math.max(0, data.phaseEndsAt - now) : 0;
   const secondsLeft = Math.ceil(msLeft / 1000);
   const progress = data?.phaseTotal ? Math.min(1, msLeft / data.phaseTotal) : 0;
-  const myTurn = phase === "play" && opened && me && !me.done;
+  const myTurn = phase === "play" && opened && me && me.turn;
+  const turnSeat = phase === "play" && opened ? (seats.find((s) => s?.turn)?.seat ?? null) : null;
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
   const canPick = !me && (phase === "waiting" || phase === "bet");
   const chosenSeat =
     canPick && pickedSeat !== null && !seats[pickedSeat - 1] ? pickedSeat : null;
+  const discardRef = useRef<HTMLDivElement>(null);
+  const [collecting, setCollecting] = useState(false);
+  useEffect(() => {
+    if (serverPhase !== "result" || !revealed) return setCollecting(false);
+    const t = setTimeout(() => setCollecting(true), 2600);
+    return () => clearTimeout(t);
+  }, [serverPhase, revealed, data?.roundId]);
 
+  // Tapping an empty seat sits down at once; chips go on the felt afterwards.
   function pickSeat(n: number) {
     setError("");
-    setPickedSeat((cur) => (cur === n ? null : n));
+    setPickedSeat(n);
+    void join(false, n);
   }
 
   useEffect(() => {
@@ -787,17 +891,16 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
   const [notice, setNotice] = useState("");
   const [queued, setQueued] = useState<number | null>(null);
 
-  async function join(fresh = false) {
+  async function join(fresh = false, seatNo: number | null = null) {
     if (busy || !requireLogin()) return;
-    if (totalBet > points) return setError("Bakiyen bu bahis için yetersiz.");
     setBusy(true);
     setError("");
     setNotice("");
     const res = await joinBlackjackTable(
-      bet,
+      0,
       fresh ? null : (data?.tableNo ?? null),
-      side,
-      fresh ? null : chosenSeat,
+      { pairs: 0, t213: 0 },
+      fresh ? null : (seatNo ?? chosenSeat),
       fresh,
     );
     setBusy(false);
@@ -859,7 +962,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
 
   async function changeBet(b: number, s?: SideStakes) {
     if (busy || !me) return;
-    if (b === me.baseBet && !s) return;
+    if (b === me.baseBet && (!s || (s.pairs === me.side.pairs && s.t213 === me.side.t213))) return;
     setBusy(true);
     setError("");
     const res = await changeBlackjackBet(b, s);
@@ -883,7 +986,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     mutate();
   }
 
-  async function act(a: "hit" | "stand" | "double" | "split" | "surrender") {
+  async function act(a: "hit" | "stand" | "double" | "facedown" | "split" | "surrender") {
     if (busy) return;
     setBusy(true);
     setError("");
@@ -911,7 +1014,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
       <BlackjackLobby
         tables={data.tables}
         busy={busy}
-        openLabel={`Kendi masanı aç · ${formatAC(totalBet)}`}
+        openLabel="Kendi masanı aç"
         onPick={enterTable}
         onOpen={() => join(true)}
         message={error}
@@ -951,6 +1054,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     <div className="grid gap-4 lg:grid-cols-[1fr_20rem] rail-narrow:grid-cols-[minmax(0,1fr)]">
       <LandscapeFit label="Canlı Blackjack">
       <DeckOrigin.Provider value={deckRef}>
+      <DiscardTray.Provider value={{ ref: discardRef, on: collecting }}>
       <section
         className="relative flex flex-col overflow-hidden rounded-3xl border border-primary/30 bg-[color-mix(in_oklch,var(--wood)_80%,var(--background))] p-2 sm:p-3"
         aria-label="Canlı blackjack masası"
@@ -989,7 +1093,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
             aria-live="polite"
             className="rounded-xl border border-primary/30 bg-background/70 px-3 py-1.5 text-center text-xs font-semibold text-foreground sm:py-2 sm:text-sm"
           >
-            {dealerLine(phase, seated, secondsLeft, data.dealerValue, data.dealerBlackjack, opened)}
+            {dealerLine(phase, seated, secondsLeft, data.dealerValue, data.dealerBlackjack, opened, turnSeat)}
           </p>
 
           <div className="mx-auto w-full rounded-t-[2.5rem] rounded-b-[9rem] bg-wood p-2 shadow-[inset_0_2px_0_rgb(255_255_255/0.08),0_18px_40px_-12px_rgb(0_0_0/0.7)] sm:rounded-[999px] sm:p-3.5">
@@ -999,12 +1103,19 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                 className="pointer-events-none absolute right-[9%] top-[13%] flex flex-col items-center gap-0.5 sm:right-[14%] sm:top-[9%]"
                 aria-hidden="true"
               >
-                <div ref={deckRef} className="relative h-9 w-7 rotate-[18deg] sm:h-12 sm:w-9">
-                  <div className="absolute inset-0 translate-x-1 translate-y-1 rounded-md border border-primary/30 bg-secondary" />
-                  <div className="absolute inset-0 translate-x-0.5 translate-y-0.5 rounded-md border border-primary/40 bg-secondary" />
-                  <div className="absolute inset-0 rounded-md border-2 border-primary/70 bg-[color-mix(in_oklch,var(--wood)_70%,black)] shadow-lg" />
+                <div className="bj-shoe">
+                  <div className="bj-shoe-body" />
+                  <div ref={deckRef} className="bj-shoe-card" />
+                  <div className="bj-shoe-mouth" />
                 </div>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-primary/80 sm:text-[10px]">6 deste</span>
+              </div>
+              <div
+                className="pointer-events-none absolute left-[9%] top-[13%] sm:left-[14%] sm:top-[9%]"
+                aria-hidden="true"
+              >
+                <div ref={discardRef} className="bj-discard">
+                  <div className="bj-discard-card" />
+                </div>
               </div>
               <div
                 className="pointer-events-none absolute inset-3 rounded-t-[1.5rem] rounded-b-[7.5rem] border border-primary/15 sm:inset-5 sm:rounded-[999px]"
@@ -1083,6 +1194,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                   seat={s}
                   phase={phase}
                   revealed={revealed}
+                  opened={opened}
                   deal={s ? openingOf(order.get(s.seat) ?? 0) : null}
                   selectable={canPick}
                   selected={chosenSeat === i + 1}
@@ -1173,6 +1285,16 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                   <Layers className="size-4" aria-hidden="true" /> İkiye katla
                 </button>
               )}
+              {me.can.double && points >= me.baseBet && (
+                <button
+                  disabled={busy}
+                  onClick={() => act("facedown")}
+                  title="Bahsin ikiye katlanır, tek kart kapalı gelir ve el sonunda açılır"
+                  className="flex items-center gap-2 rounded-xl border border-primary/50 bg-background/70 px-5 py-3 text-sm font-bold uppercase text-foreground disabled:opacity-50"
+                >
+                  <EyeOff className="size-4" aria-hidden="true" /> Kapalı katla
+                </button>
+              )}
               {me.can.split && points >= me.baseBet && (
                 <button
                   disabled={busy}
@@ -1194,9 +1316,27 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
               )}
             </div>
             </div>
-          ) : phase === "bet" && me ? (
-            <div className="flex flex-col items-center gap-2">
-              {me.ready ? (
+          ) : phase === "play" && opened && me && !me.done ? (
+            <p className="text-center text-sm text-muted-foreground">
+              Sıra {turnSeat ? `Koltuk ${turnSeat}'te` : "diğer oyuncularda"}. Kararlar Koltuk 1'den 6'ya sırayla veriliyor.
+            </p>
+          ) : (phase === "bet" || phase === "waiting") && me ? (
+            <div className="flex w-full flex-col items-center gap-2">
+              <FeltBets
+                bets={settings.bets}
+                main={me.baseBet}
+                pairs={me.side.pairs}
+                t213={me.side.t213}
+                disabled={busy}
+                spare={points}
+                onChange={(b, s) => changeBet(b, s)}
+                onError={setError}
+              />
+              {me.baseBet === 0 ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  Çip seç, ana bahis yuvarlağına dokun. Yan bahisler isteğe bağlı.
+                </p>
+              ) : me.ready ? (
                 <p className="text-center text-sm text-muted-foreground">
                   {seated > 1
                     ? `Hazırsın. Diğer oyuncular bekleniyor, en geç ${secondsLeft} saniye.`
@@ -1212,16 +1352,6 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                   {seated > 1 ? "Hazırım, dağıt" : "Hemen dağıt"}
                 </button>
               )}
-              <ChipPot
-                bets={settings.bets}
-                current={me.baseBet}
-                disabled={busy}
-                onPlace={(b) => changeBet(b)}
-              />
-              <SideBetPicker
-                value={{ pairs: me.side.pairs, t213: me.side.t213 }}
-                onChange={(s) => changeBet(me.baseBet, s)}
-              />
               <p className="w-full text-pretty px-2 text-center text-xs leading-relaxed text-muted-foreground">
                 Koltuk {me.seat} senin, kalkana kadar her el burada oynarsın.
                 Basmazsan kartlar {secondsLeft} saniye sonra kendiliğinden
@@ -1232,15 +1362,6 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
             </div>
           ) : !me ? (
             <div className="flex w-full flex-col items-center gap-2 sm:gap-3">
-              <span className="sr-only text-xs font-bold uppercase tracking-wider text-muted-foreground sm:not-sr-only">
-                Ana bahis
-              </span>
-              <ChipPot
-                bets={settings.bets}
-                current={bet}
-                onPlace={setBet}
-              />
-              <SideBetPicker value={side} onChange={setSide} />
               <button
                 disabled={busy}
                 onClick={() => join()}
@@ -1251,10 +1372,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                 ) : (
                   <Armchair className="size-4" aria-hidden="true" />
                 )}
-                {chosenSeat
-                  ? `Koltuk ${chosenSeat}'e otur`
-                  : "Masaya otur"}{" "}
-                · {formatAC(totalBet)}
+                Boş koltuğa otur
               </button>
               <button
                 type="button"
@@ -1268,9 +1386,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
               <p className="text-center text-xs text-muted-foreground">
                 {!member
                   ? "Oynamak için giriş yap. İzlemek serbest."
-                  : chosenSeat
-                    ? `Koltuk ${chosenSeat} seçili. Vazgeçmek için tekrar dokun.`
-                    : "Masadaki boş bir koltuğa dokunup yerini seç, ya da direkt otur, ilk boş koltuk senin."}
+                  : "Boş bir koltuğa dokun, hemen oturursun. Çiplerini oturduktan sonra masaya koyarsın."}
               </p>
             </div>
           ) : phase === "result" && me?.breakdown ? (
@@ -1324,6 +1440,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
           </p>
         </div>
       </section>
+      </DiscardTray.Provider>
       </DeckOrigin.Provider>
       </LandscapeFit>
 

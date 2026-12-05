@@ -1,9 +1,18 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { BUTTON_TEXT_MAX } from '@/lib/tg-buttons'
-import { DEFAULT_MENU, MENU_QUESTION_MAX, inRows, type SupportMenu } from '@/lib/tg-system-buttons-shared'
+import {
+  DEFAULT_MENU,
+  MENU_QUESTION_MAX,
+  MENU_TOPICS_MAX,
+  inRows,
+  menuSponsors,
+  menuTopics,
+  type SponsorButton,
+  type SupportMenu,
+} from '@/lib/tg-system-buttons-shared'
 import { saveSupportMenuAction } from '@/app/panel/tg-post-actions'
 import { StylePicker } from '@/components/panel/tg-button-rows'
 import { TgButtonPreview } from '@/components/panel/tg-button-preview'
@@ -51,12 +60,45 @@ export function TgSupportMenu({ initial, sponsors, categories }: { initial: Supp
     })
 
   const siteNames = sponsors.length ? sponsors : ['Sponsor A', 'Sponsor B']
-  const topicNames = categories.length ? categories : ['Diğer']
+  const topicNames = menuTopics(menu, categories)
+  const shownSponsors = menuSponsors(menu, siteNames)
   const siteRows = [
-    ...inRows(siteNames.map((text) => ({ text, style: menu.sponsorStyle })), menu.sponsorPerRow),
+    ...inRows(shownSponsors.map((s) => ({ text: s.text, style: s.style, emoji: s.emoji })), menu.sponsorPerRow),
     [{ text: menu.generalText, style: menu.generalStyle, emoji: menu.generalEmoji }],
   ]
   const topicRows = inRows(topicNames.map((text) => ({ text, style: menu.categoryStyle })), menu.categoryPerRow)
+
+  const ordered = [...sponsors].sort((a, b) => {
+    const order = menu.sponsorOrder ?? []
+    const rank = (n: string) => (order.includes(n) ? order.indexOf(n) : order.length + sponsors.indexOf(n))
+    return rank(a) - rank(b)
+  })
+  const editSponsor = (name: string, patch: Partial<SponsorButton>) =>
+    setMenu((m) => {
+      const next = { ...(m.sponsorButtons?.[name] ?? {}), ...patch }
+      for (const k of Object.keys(next) as (keyof SponsorButton)[]) if (next[k] === undefined || next[k] === '' || next[k] === false) delete next[k]
+      const all = { ...(m.sponsorButtons ?? {}) }
+      if (Object.keys(next).length) all[name] = next
+      else delete all[name]
+      return { ...m, sponsorButtons: Object.keys(all).length ? all : undefined }
+    })
+  const moveSponsor = (name: string, step: -1 | 1) => {
+    const list = [...ordered]
+    const at = list.indexOf(name)
+    const to = at + step
+    if (to < 0 || to >= list.length) return
+    ;[list[at], list[to]] = [list[to], list[at]]
+    set({ sponsorOrder: list })
+  }
+  const topicDraft = menu.topics ?? (categories.length ? categories : [])
+  const setTopics = (topics: string[]) => set({ topics: topics.length ? topics : undefined })
+  const moveTopic = (at: number, step: -1 | 1) => {
+    const list = [...topicDraft]
+    const to = at + step
+    if (to < 0 || to >= list.length) return
+    ;[list[at], list[to]] = [list[to], list[at]]
+    setTopics(list)
+  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -81,6 +123,39 @@ export function TgSupportMenu({ initial, sponsors, categories }: { initial: Supp
         </label>
         <StylePicker label="Sponsor butonlarının rengi" value={menu.sponsorStyle} onChange={(sponsorStyle) => set({ sponsorStyle })} />
         <PerRow label="Bir satırda kaç sponsor butonu" value={menu.sponsorPerRow} onChange={(sponsorPerRow) => set({ sponsorPerRow })} />
+        {sponsors.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Sponsor butonları (sıra, yazı, renk, emoji, gizle)</span>
+            <ul className="flex flex-col gap-2">
+              {ordered.map((name, i) => {
+                const own = menu.sponsorButtons?.[name] ?? {}
+                return (
+                  <li key={name} className={`flex flex-col gap-2 rounded-xl border border-border bg-background p-3 ${own.hidden ? 'opacity-60' : ''}`}>
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{name}</span>
+                      <button type="button" aria-label={`${name} yukarı`} disabled={i === 0} onClick={() => moveSponsor(name, -1)} className="flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground disabled:opacity-40">
+                        <ArrowUp className="size-4" aria-hidden />
+                      </button>
+                      <button type="button" aria-label={`${name} aşağı`} disabled={i === ordered.length - 1} onClick={() => moveSponsor(name, 1)} className="flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground disabled:opacity-40">
+                        <ArrowDown className="size-4" aria-hidden />
+                      </button>
+                      <button type="button" aria-pressed={!!own.hidden} onClick={() => editSponsor(name, { hidden: !own.hidden })} className="flex h-9 items-center gap-1 rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground">
+                        {own.hidden ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                        {own.hidden ? 'Gizli' : 'Görünür'}
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                      <input aria-label={`${name} butonunun yazısı`} value={own.text ?? ''} placeholder={`Yazı (boşsa: ${name})`} maxLength={BUTTON_TEXT_MAX} onChange={(e) => editSponsor(name, { text: e.target.value })} className={input} />
+                      <input aria-label={`${name} premium emoji kimliği`} value={own.emoji ?? ''} inputMode="numeric" placeholder="Premium emoji kimliği" onChange={(e) => editSponsor(name, { emoji: e.target.value.replace(/\D/g, '') || undefined })} className={input} />
+                    </div>
+                    <StylePicker label="Bu butonun rengi (boşsa genel sponsor rengi)" value={own.style} onChange={(style) => editSponsor(name, { style })} />
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="text-xs leading-relaxed text-muted-foreground">Yeni sponsor eklemek ya da silmek için Telegram Merkezi &rarr; Destek &rarr; Sponsorlar listesini kullan; burada butonun görünüşü ve sırası ayarlanır.</p>
+          </div>
+        )}
         <div className="flex flex-col gap-2 rounded-xl bg-secondary/40 p-3">
           <span className="text-xs font-medium text-muted-foreground">Genel butonu (sponsorla ilgili olmayan sorular)</span>
           <input
@@ -119,6 +194,41 @@ export function TgSupportMenu({ initial, sponsors, categories }: { initial: Supp
         </label>
         <StylePicker label="Konu butonlarının rengi" value={menu.categoryStyle} onChange={(categoryStyle) => set({ categoryStyle })} />
         <PerRow label="Bir satırda kaç konu butonu" value={menu.categoryPerRow} onChange={(categoryPerRow) => set({ categoryPerRow })} />
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-muted-foreground">{`Konu butonları (en fazla ${MENU_TOPICS_MAX})`}</span>
+          <ul className="flex flex-col gap-2">
+            {topicDraft.map((topic, i) => (
+              <li key={i} className="flex items-center gap-2">
+                <input
+                  aria-label={`${i + 1}. konu`}
+                  value={topic}
+                  maxLength={BUTTON_TEXT_MAX}
+                  onChange={(e) => setTopics(topicDraft.map((t, j) => (j === i ? e.target.value : t)))}
+                  className={input}
+                />
+                <button type="button" aria-label="Yukarı" disabled={i === 0} onClick={() => moveTopic(i, -1)} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground disabled:opacity-40">
+                  <ArrowUp className="size-4" aria-hidden />
+                </button>
+                <button type="button" aria-label="Aşağı" disabled={i === topicDraft.length - 1} onClick={() => moveTopic(i, 1)} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground disabled:opacity-40">
+                  <ArrowDown className="size-4" aria-hidden />
+                </button>
+                <button type="button" aria-label={`${topic || 'Konuyu'} sil`} onClick={() => setTopics(topicDraft.filter((_, j) => j !== i))} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-destructive">
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            disabled={topicDraft.length >= MENU_TOPICS_MAX}
+            onClick={() => setTopics([...topicDraft, 'Yeni konu'])}
+            className="inline-flex h-10 items-center justify-center gap-1 self-start rounded-xl border border-dashed border-border px-4 text-sm text-muted-foreground hover:text-foreground disabled:opacity-40"
+          >
+            <Plus className="size-4" aria-hidden />
+            Konu ekle
+          </button>
+          <p className="text-xs leading-relaxed text-muted-foreground">Liste boşsa Destek ayarlarındaki konular kullanılır.</p>
+        </div>
         <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{`Site: ${siteNames[0]}\n${menu.topicQuestion}`}</p>
         <TgButtonPreview rows={topicRows} />
       </div>

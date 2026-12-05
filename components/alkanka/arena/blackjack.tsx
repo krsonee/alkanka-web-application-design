@@ -15,6 +15,26 @@ import { ChipPot } from './chip-pot'
 /** The deck that cards on this table are dealt from. Each card measures its own distance to it, so it leaves the deck wherever it lands. */
 export const DeckOrigin = createContext<RefObject<HTMLElement | null> | null>(null)
 
+/** Discard tray of the table; when `on` turns true every card on the felt flies into it. */
+export const DiscardTray = createContext<{ ref: RefObject<HTMLElement | null>; on: boolean } | null>(null)
+
+function useCollect(ref: RefObject<HTMLDivElement | null>) {
+  const tray = useContext(DiscardTray)
+  const on = !!tray?.on
+  useLayoutEffect(() => {
+    const el = ref.current
+    const target = tray?.ref.current
+    if (!on || !el || !target) return
+    const rest = el.getBoundingClientRect()
+    const to = target.getBoundingClientRect()
+    if (!rest.width || !to.width) return
+    const scale = el.offsetWidth ? rest.width / el.offsetWidth : 1
+    el.style.setProperty('--discard-x', `${(to.left + to.width / 2 - rest.left - rest.width / 2) / scale}px`)
+    el.style.setProperty('--discard-y', `${(to.top + to.height / 2 - rest.top - rest.height / 2) / scale}px`)
+  }, [on, ref, tray])
+  return on
+}
+
 function useDealFromDeck() {
   const deck = useContext(DeckOrigin)
   const ref = useRef<HTMLDivElement>(null)
@@ -55,8 +75,10 @@ export function PlayingCard({
   anim?: string
 }) {
   const ref = useDealFromDeck()
+  const collecting = useCollect(ref)
   const red = card && (card.s === 1 || card.s === 2)
-  const delay = delayMs ?? index * 90
+  const delay = collecting ? (index % 6) * 45 : (delayMs ?? index * 90)
+  if (collecting) anim = 'bj-collect'
   if (small || medium) {
     return (
       <div

@@ -35,7 +35,7 @@ import { joinTournament, leaveTournament } from '@/lib/tournaments'
 import { placeLiveBets, withdrawLiveBets } from '@/lib/roulette-live'
 import { assertCanPlay, capPayout } from '@/lib/member-limits'
 import { assertRateLimit } from '@/lib/rate-limit'
-import { actAtTable as bjLiveAct, readyAtTable as bjLiveReady, joinBlackjack as bjLiveJoin, leaveTable as bjLiveLeave, changeTableBet as bjLiveBet, insureAtTable as bjLiveInsure, type TableAction } from '@/lib/blackjack-live'
+import { actAtTable as bjLiveAct, readyAtTable as bjLiveReady, joinBlackjack as bjLiveJoin, leaveTable as bjLiveLeave, changeTableBet as bjLiveBet, insureAtTable as bjLiveInsure, TABLE_ACTIONS as bjTableActions, type TableAction } from '@/lib/blackjack-live'
 
 type Fail = { ok: false; error: string; retry?: boolean }
 const fail = (error: unknown): Fail => {
@@ -512,7 +512,7 @@ export async function insureBlackjackTable(take: boolean) {
 export async function actBlackjackTable(action: TableAction) {
   try {
     const m = await member()
-    if (!['hit', 'stand', 'double', 'split', 'surrender'].includes(action)) throw new Error('Geçersiz hamle.')
+    if (!bjTableActions.includes(action)) throw new Error('Geçersiz hamle.')
     const res = await bjLiveAct(m, action)
     return { ok: true as const, ...res }
   } catch (e) {

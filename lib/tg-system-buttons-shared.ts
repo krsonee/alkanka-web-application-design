@@ -52,6 +52,41 @@ export type SupportMenu = {
   categoryStyle?: ButtonStyle
   sponsorPerRow: number
   categoryPerRow: number
+  /** Per-sponsor overrides, keyed by the sponsor's name in the Sponsors list. */
+  sponsorButtons?: Record<string, SponsorButton>
+  /** Sponsor names in the order the bot lists them; unlisted sponsors follow. */
+  sponsorOrder?: string[]
+  /** The topic step's buttons; empty means the Support settings' categories. */
+  topics?: string[]
+}
+
+export type SponsorButton = { text?: string; style?: ButtonStyle; emoji?: string; hidden?: boolean }
+
+export const MENU_TOPICS_MAX = 20
+
+export type MenuSponsor = { index: number; name: string; text: string; style?: ButtonStyle; emoji?: string }
+
+/** The sponsor buttons the bot shows, in order; `index` stays the sponsor's place in the Sponsors list. */
+export function menuSponsors(menu: SupportMenu, names: string[]): MenuSponsor[] {
+  const order = menu.sponsorOrder ?? []
+  const rank = (name: string) => {
+    const at = order.indexOf(name)
+    return at < 0 ? order.length + names.indexOf(name) : at
+  }
+  return names
+    .map((name, index) => ({ name, index }))
+    .filter(({ name }) => !menu.sponsorButtons?.[name]?.hidden)
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .map(({ name, index }) => {
+      const own = menu.sponsorButtons?.[name] ?? {}
+      return { index, name, text: own.text || name, style: own.style ?? menu.sponsorStyle, emoji: own.emoji }
+    })
+}
+
+/** The topic step's buttons; the bot resolves `ct:<i>` against this same list. */
+export function menuTopics(menu: SupportMenu, categories: string[]): string[] {
+  if (menu.topics?.length) return menu.topics
+  return categories.length ? categories : ['Diğer']
 }
 
 export const SUPPORT_MENU_KEY = 'tg_support_menu'
@@ -88,6 +123,29 @@ export function cleanMenu(input: unknown): SupportMenu {
   if (generalEmoji) menu.generalEmoji = generalEmoji
   if (sponsorStyle) menu.sponsorStyle = sponsorStyle
   if (categoryStyle) menu.categoryStyle = categoryStyle
+  const own = r.sponsorButtons && typeof r.sponsorButtons === 'object' ? (r.sponsorButtons as Record<string, unknown>) : {}
+  const sponsorButtons: Record<string, SponsorButton> = {}
+  for (const [name, raw] of Object.entries(own).slice(0, 100)) {
+    const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+    const entry: SponsorButton = {}
+    const text = String(b.text ?? '').trim().slice(0, BUTTON_TEXT_MAX)
+    const style = cleanStyle(b.style)
+    const emoji = cleanEmojiId(b.emoji)
+    if (text) entry.text = text
+    if (style) entry.style = style
+    if (emoji) entry.emoji = emoji
+    if (b.hidden === true) entry.hidden = true
+    if (Object.keys(entry).length) sponsorButtons[name.slice(0, 120)] = entry
+  }
+  if (Object.keys(sponsorButtons).length) menu.sponsorButtons = sponsorButtons
+  if (Array.isArray(r.sponsorOrder)) {
+    const order = [...new Set(r.sponsorOrder.map((n) => String(n).slice(0, 120)).filter(Boolean))].slice(0, 100)
+    if (order.length) menu.sponsorOrder = order
+  }
+  if (Array.isArray(r.topics)) {
+    const topics = [...new Set(r.topics.map((t) => String(t).trim().slice(0, BUTTON_TEXT_MAX)).filter(Boolean))].slice(0, MENU_TOPICS_MAX)
+    if (topics.length) menu.topics = topics
+  }
   return menu
 }
 

@@ -3188,3 +3188,123 @@ button.okt-tile { border: 0; padding: 0; font-family: inherit; }
   box-shadow: inset 0 0 0 1px var(--border);
   &:hover { background: oklch(1 0 0 / 0.1); }
 }
+
+/* Blackjack betting rack: chips go from the smallest to the largest value in casino colours. */
+@utility bj-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--chip-ink, oklch(0.99 0 0));
+  background:
+    repeating-conic-gradient(from 0deg, oklch(1 0 0 / 0.9) 0deg 12deg, transparent 12deg 45deg),
+    var(--chip, oklch(0.6 0 0));
+  box-shadow: inset 0 0 0 4px var(--chip, oklch(0.6 0 0)), inset 0 0 0 5px oklch(1 0 0 / 0.35), 0 4px 10px -2px oklch(0 0 0 / 0.6);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 22%;
+    border-radius: 9999px;
+    background: var(--chip, oklch(0.6 0 0));
+    box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.45);
+    z-index: 0;
+  }
+  & > * { position: relative; z-index: 1; }
+  &:not(:disabled):hover { transform: translateY(-2px); }
+  &:disabled { opacity: 0.5; }
+  @media (width >= 40rem) { width: 3.5rem; height: 3.5rem; font-size: 0.75rem; }
+}
+.bj-chip { isolation: isolate; text-shadow: 0 1px 1px oklch(0 0 0 / 0.5); }
+.bj-chip-1 { --chip: oklch(0.94 0.01 90); --chip-ink: oklch(0.2 0.02 260); }
+.bj-chip-2 { --chip: oklch(0.55 0.2 27); }
+.bj-chip-3 { --chip: oklch(0.52 0.13 155); }
+.bj-chip-4 { --chip: oklch(0.25 0.02 260); }
+.bj-chip-5 { --chip: oklch(0.5 0.17 300); }
+.bj-chip-6 { --chip: oklch(0.8 0.135 86); --chip-ink: oklch(0.2 0.02 60); }
+.bj-chip-picked { transform: translateY(-6px) scale(1.06); box-shadow: inset 0 0 0 4px var(--chip), 0 0 0 3px var(--primary), 0 10px 18px -4px oklch(0 0 0 / 0.7); }
+.bj-chip-sm { width: 1.5rem; height: 1.5rem; font-size: 0; @media (width >= 40rem) { width: 1.75rem; height: 1.75rem; } }
+
+/* Betting circles printed on the felt. */
+.bj-spot {
+  border: 2px solid color-mix(in oklch, var(--primary) 70%, transparent);
+  background: radial-gradient(circle, color-mix(in oklch, var(--primary) 10%, transparent) 0 60%, transparent 61%), oklch(0 0 0 / 0.18);
+  box-shadow: inset 0 0 0 5px oklch(0 0 0 / 0.18), inset 0 0 0 6px color-mix(in oklch, var(--primary) 35%, transparent);
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+.bj-spot:not(:disabled):hover { transform: scale(1.04); border-color: var(--primary); }
+.bj-spot-filled { border-color: var(--primary); box-shadow: inset 0 0 0 5px oklch(0 0 0 / 0.18), 0 0 18px -4px var(--primary); }
+
+/* Card shoe: a dark box leaning toward the dealer with the next card peeking from its mouth. */
+.bj-shoe {
+  position: relative;
+  width: 3.4rem;
+  height: 2.6rem;
+  transform: rotate(-14deg);
+  filter: drop-shadow(0 6px 8px oklch(0 0 0 / 0.55));
+}
+.bj-shoe-body {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 18%, 78% 0, 100% 30%, 100% 100%, 0 100%);
+  background: linear-gradient(160deg, oklch(0.3 0.02 260), oklch(0.16 0.01 260));
+  border-radius: 0.3rem;
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 55%, transparent);
+}
+.bj-shoe-mouth {
+  position: absolute;
+  left: 4%;
+  bottom: 10%;
+  width: 34%;
+  height: 62%;
+  border-radius: 0.2rem;
+  background: oklch(0.08 0 0);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 40%, transparent);
+}
+.bj-shoe-card {
+  position: absolute;
+  left: -14%;
+  bottom: 18%;
+  width: 38%;
+  height: 48%;
+  border-radius: 0.2rem;
+  transform: rotate(-8deg);
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 60%, transparent), 0 2px 4px oklch(0 0 0 / 0.5);
+}
+@media (width >= 40rem) { .bj-shoe { width: 4.6rem; height: 3.5rem; } }
+
+/* Discard tray on the left: used cards are collected here when a hand ends. */
+.bj-discard {
+  position: relative;
+  width: 2.6rem;
+  height: 3.2rem;
+  border-radius: 0.4rem;
+  background: oklch(0 0 0 / 0.28);
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--primary) 35%, transparent);
+  transform: rotate(10deg);
+}
+.bj-discard-card {
+  position: absolute;
+  inset: 12% 14%;
+  border-radius: 0.25rem;
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 45%, transparent);
+}
+@media (width >= 40rem) { .bj-discard { width: 3.4rem; height: 4.2rem; } }
+
+@utility bj-collect {
+  animation: bj-to-discard 650ms cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+@keyframes bj-to-discard {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--discard-x, -200px), var(--discard-y, -80px)) rotate(-30deg) scale(0.55); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .bj-collect { animation-duration: 1ms; } }
