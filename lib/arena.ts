@@ -141,6 +141,8 @@ export type ArenaGameSettings = {
   bets: number[]
   multiplier: number
   commission: number
+  /** Most a member can win against the bot in a day in a game whose score the browser reports. */
+  botDailyProfit?: number
   image?: string
   /** The uploaded cover is a plain picture with no lettering of its own, so the site prints the game name on it. */
   imageBare?: boolean
@@ -166,6 +168,10 @@ export function gameCovers(settings: ArenaSettings): GameCovers {
   }
   return out
 }
+
+/** Bot matches whose final score is reported by the player's browser, so the server cannot replay them. */
+export const SCORE_BOT_GAMES: readonly ArenaGame[] = ['kafa-topu', 'kafa-basketbolu']
+export const DEFAULT_SCORE_BOT_DAILY_PROFIT = 3000
 
 const base = { enabled: true, pvpEnabled: true, bets: [10, 25, 50, 100, 250, 500, 1000, 2500], commission: 10 }
 
@@ -314,6 +320,7 @@ export function mergeArena(saved: Partial<Record<string, Partial<ArenaGameSettin
       bets: Array.isArray(s.bets) && s.bets.length ? s.bets.filter((b) => Number.isInteger(b) && b > 0) : d.bets,
       multiplier: typeof s.multiplier === 'number' && s.multiplier >= 1 ? s.multiplier : d.multiplier,
       commission: typeof s.commission === 'number' && s.commission >= 0 && s.commission <= 50 ? s.commission : d.commission,
+      ...(typeof s.botDailyProfit === 'number' && Number.isInteger(s.botDailyProfit) && s.botDailyProfit >= 0 ? { botDailyProfit: s.botDailyProfit } : {}),
       ...(typeof s.image === 'string' && /^(https:\/\/|\/)/.test(s.image) ? { image: s.image } : {}),
       ...(s.imageBare === true ? { imageBare: true } : {}),
     }
