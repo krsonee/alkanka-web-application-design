@@ -8,7 +8,7 @@ import { notifyTable } from '@/lib/pvp/table-events'
 import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
 import { CLIENT_SETTLED } from '@/lib/solo-sessions'
-import { ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
+import { ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, SCORE_BOT_GAMES, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
 import {
   bjAct,
   bjActionCost,
@@ -284,14 +284,16 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
           note = `Kampanya çarpanı ${multLabel(lift.mult)} işledi: kârın ${lift.amount.toLocaleString('tr-TR')} KC oldu.`
         }
       }
-      if (gross > stake && SCORE_GAMES.includes(game)) {
+      if (gross > stake && SCORE_BOT_GAMES.includes(game)) {
         // Runs inside the payout gate, so two results sent at once cannot both fit under the cap.
+        // The two head games share one cap; billiards keeps its own.
         const cap = s.botDailyProfit ?? DEFAULT_SCORE_BOT_DAILY_PROFIT
+        const capped = SCORE_GAMES.includes(game) ? SCORE_GAMES : [game]
         const today = await pool.query(
           `SELECT COALESCE(sum(delta), 0)::bigint AS won FROM game_history
             WHERE user_id = $1 AND mode = 'bot' AND game = ANY($2::text[])
               AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Istanbul') AT TIME ZONE 'Europe/Istanbul')`,
-          [m.id, SCORE_GAMES],
+          [m.id, capped],
         )
         const room = Math.max(0, cap - Number(today.rows[0]?.won ?? 0))
         if (gross - stake > room) {
