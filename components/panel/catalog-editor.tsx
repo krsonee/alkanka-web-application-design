@@ -10,7 +10,7 @@ import { CatalogCalendar, type CalendarTournament } from '@/components/panel/cat
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { loadEventBoard, loadPredictionPicks, resetCatalog, saveCatalogList, saveCategoryOrder, settleEventNow } from '@/app/panel/catalog-actions'
 import { EVENT_GAME_OPTIONS, EVENT_RANKS, RANK_LABEL, RANK_SHORT, cleanPayouts, eventGameLabel, lastPrizePlace, parseKc, payoutTotal, type EventRank } from '@/lib/event-rules'
-import { BONUS_TYPES, EVENT_KINDS, PREDICTION_PAYOUT, TYPE_NAME_MAX, predictionPayout, sortByOrder, type Catalog, type CategoryOrder } from '@/lib/catalog-shared'
+import { BONUS_TYPES, EVENT_KINDS, PREDICTION_PAYOUT, TYPE_LIST_MAX, TYPE_NAME_MAX, predictionPayout, sortByOrder, toggleType, typeList, type Catalog, type CategoryOrder } from '@/lib/catalog-shared'
 import { SortableList } from '@/components/panel/sortable-list'
 import type { LeagueMatch } from '@/lib/predictions'
 import { LeagueAdmin } from '@/components/panel/league-admin'
@@ -35,7 +35,7 @@ type Field =
   | { key: string; label: string; type: 'choice'; options: { value: string; label: string }[] }
   | { key: string; label: string; type: 'sponsor' }
   /** A name picked from the suggestions or typed by hand. */
-  | { key: string; label: string; type: 'combo'; options: string[]; max: number }
+  | { key: string; label: string; type: 'combo'; options: string[]; max: number; multi?: boolean }
   | { key: string; label: string; type: 'toggle'; text: string }
   /** The sponsor's logo over the middle of the record's picture: `sponsor` and `image` name the fields it is drawn from. */
   | { key: string; label: string; type: 'sponsorLogo'; sponsor: string; image: string; wide?: boolean }
@@ -114,7 +114,7 @@ const SCHEMAS: Record<Kind, { title: string; hint: string; field: string; fields
     fields: [
       { key: 'title', label: 'Başlık', type: 'text', max: 60 },
       { key: 'sponsorId', label: 'Sponsor', type: 'sponsor' },
-      { key: 'type', label: 'Tür · listeden seç ya da kendin yaz', type: 'combo', options: BONUS_TYPES, max: TYPE_NAME_MAX },
+      { key: 'type', label: 'Tür · birden fazla seçebilirsin (yazarken virgülle ayır)', type: 'combo', options: BONUS_TYPES, max: TYPE_LIST_MAX, multi: true },
       { key: 'amount', label: 'Tutar', type: 'text', max: 60 },
       { key: 'wager', label: 'Çevrim', type: 'text', max: 40 },
       { key: 'code', label: 'Promo kod', type: 'text', max: 30 },
@@ -276,9 +276,9 @@ function FieldInput({ field, item, set, sponsors, library, used = [] }: { field:
               <button
                 key={o}
                 type="button"
-                aria-pressed={value === o}
-                onClick={() => set({ [field.key]: o })}
-                className={cn('rounded-full border px-2 py-0.5 text-[11px] font-semibold', value === o ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:border-primary hover:text-primary')}
+                aria-pressed={field.multi ? typeList(String(value ?? '')).includes(o) : value === o}
+                onClick={() => set({ [field.key]: field.multi ? toggleType(String(value ?? ''), o) : o })}
+                className={cn('rounded-full border px-2 py-0.5 text-[11px] font-semibold', (field.multi ? typeList(String(value ?? '')).includes(o) : value === o) ? 'border-primary bg-primary/15 text-primary' : 'border-border text-muted-foreground hover:border-primary hover:text-primary')}
               >
                 {o}
               </button>
@@ -497,7 +497,11 @@ function ListEditor({ kind, initial, sponsors, library, hidden, order, setOrder,
   }
   const nameOf = (item: Item) => (kind === 'predictions' ? `${item.home} - ${item.away}` : String(item[schema.field] || 'Adsız'))
   // Names already in use on this list, offered next to the usual ones wherever a kind is typed by hand.
-  const usedNames = Array.from(new Set(items.map((x) => String((kind === 'campaigns' ? x.tag : x.type) ?? '').trim()).filter(Boolean)))
+  const usedNames = Array.from(
+    new Set(
+      items.flatMap((x) => (kind === 'campaigns' ? [String(x.tag ?? '').trim()] : typeList(String(x.type ?? '')))).filter(Boolean),
+    ),
+  )
   const save = () =>
     start(async () => {
       const r = await saveCatalogList(kind, items)
@@ -553,7 +557,7 @@ function ListEditor({ kind, initial, sponsors, library, hidden, order, setOrder,
           values={
             kind === 'campaigns'
               ? items.map((x) => String(x.tag || '')).filter(Boolean)
-              : [...items.map((x) => String(x.type || '')).filter(Boolean), ...BONUS_TYPES]
+              : Array.from(new Set([...items.flatMap((x) => typeList(String(x.type || ''))), ...BONUS_TYPES]))
           }
           order={kind === 'campaigns' ? order.campaignTags : order.bonusTypes}
           onSave={async (next) => {

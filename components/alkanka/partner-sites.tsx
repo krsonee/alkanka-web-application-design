@@ -7,7 +7,7 @@ import { ArrowRight, ArrowUpRight, Check, CircleSlash, Clock, Copy, Crown, Gem, 
 import { cn } from '@/lib/utils'
 import { useCatalog } from './catalog-context'
 import { useSponsorById } from './sponsors-context'
-import { isCampaignLive, sortByOrder } from '@/lib/catalog-shared'
+import { isCampaignLive, sortByOrder, typeList } from '@/lib/catalog-shared'
 import {
   SPECIAL_ODDS,
   TIER_INFO,
@@ -693,9 +693,10 @@ const BONUS_COMMON_RULES = [
 ]
 
 function bonusDetail(b: Bonus, sponsorName?: string): DetailContent {
-  const info = BONUS_TYPE_RULES[b.type] ?? { about: 'Sponsor siteye özel bonus.', rules: [] }
+  const kinds = typeList(b.type)
+  const info = BONUS_TYPE_RULES[kinds.find((k) => BONUS_TYPE_RULES[k]) ?? ''] ?? { about: 'Sponsor siteye özel bonus.', rules: [] }
   return {
-    eyebrow: `${b.type} bonusu · ${sponsorName ?? 'Sponsor'}`,
+    eyebrow: `${kinds.join(' + ') || b.type} bonusu · ${sponsorName ?? 'Sponsor'}`,
     title: b.title,
     description: info.about,
     facts: [
@@ -775,9 +776,9 @@ export function BonusBoard() {
     return sponsor ? [{ id, name: sponsor.name }] : []
   })
   const ofSite = BONUSES.filter((b) => !site || b.sponsorId === site)
-  const types = ['Tümü', ...sortByOrder(ofSite.map((b) => b.type), order?.bonusTypes ?? [])]
+  const types = ['Tümü', ...Array.from(new Set(sortByOrder(ofSite.flatMap((b) => typeList(b.type)), order?.bonusTypes ?? [])))]
   const picked = types.includes(type) ? type : 'Tümü'
-  const list = ofSite.filter((b) => picked === 'Tümü' || b.type === picked)
+  const list = ofSite.filter((b) => picked === 'Tümü' || typeList(b.type).includes(picked))
   const detailSponsor = detail ? sponsorById(detail.sponsorId) : undefined
 
   return (
@@ -800,7 +801,7 @@ export function BonusBoard() {
         {types.map((t) => (
           <Chip key={t} active={picked === t} onClick={() => setType(picked === t ? 'Tümü' : t)}>
             {t}
-            <Count n={t === 'Tümü' ? ofSite.length : ofSite.filter((b) => b.type === t).length} active={picked === t} />
+            <Count n={t === 'Tümü' ? ofSite.length : ofSite.filter((b) => typeList(b.type).includes(t)).length} active={picked === t} />
           </Chip>
         ))}
       </ChipRail>
