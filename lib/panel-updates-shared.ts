@@ -39,6 +39,30 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-tavla-bot-sunucu-zari',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    important: true,
+    area: 'Oyunlar · Tavla (bota karşı)',
+    title: 'Tavla bot maçında zar ve sonuç artık sunucu tarafından belirlenmektedir',
+    summary:
+      'Bota karşı Tavla maçında zarlar sunucudan gelir ve galibiyet ödenmeden önce sunucu maçı oyuncunun hamleleriyle baştan oynatarak doğrular. Tarayıcıdan gönderilen sahte "kazandım" sonucu artık ödeme almaz.',
+    facts: [
+      { label: 'Galibiyet sınırı', value: 'Tavla için yeni bir galibiyet ya da kazanç sınırı eklenmemiştir (kodda sabit)' },
+      { label: 'Doğrulanamayan galibiyet', value: 'Ödenmez, maç kayıp sayılır (kodda sabit)' },
+      { label: 'Zar bağlantı denemesi', value: 'Zar alınamazsa 8 kez yeniden denenir (kodda sabit)' },
+    ],
+    body: [
+      'Daha önce bot maçında zarı, taşları ve kazananı oyuncunun tarayıcısı belirliyor, sunucu yalnızca bildirilen sonuca güveniyordu. Bu açık, sonucu elle değiştirerek coin kazanılmasına imkân veriyordu.',
+      'Artık her maçın zarları sunucuda saklanan gizli bir anahtardan üretilir. Oyuncu kazandığında hamle kaydı sunucuya gönderilir; sunucu aynı zarlarla ve aynı bot hamleleriyle maçı yeniden oynatır, sonuç tutmazsa ödeme yapılmaz.',
+      'Oyuncuya görünen masa, kurallar ve oyun akışı değişmemiştir.',
+    ],
+    notes: [
+      'Okey bot maçı henüz bu sisteme geçmemiştir; ayrı bir güncellemeyle eklenecektir.',
+      'Bilardo, Kafa Topu ve Kafa Basketbolu için mevcut günlük bot kârı sınırı geçerliliğini korumaktadır.',
+    ],
+  },
+  {
     id: '2026-12-05-duyuru-personel-kontrolu',
     date: '2026-12-05',
     kind: 'yeni',

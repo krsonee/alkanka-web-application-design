@@ -8,6 +8,7 @@ import { notifyTable } from '@/lib/pvp/table-events'
 import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
 import { CLIENT_SETTLED } from '@/lib/solo-sessions'
+import { MAX_TAVLA_ROLLS, newTavlaSeed, replayTavla, tavlaRoll as tavlaRollAt } from '@/lib/games/tavla-replay'
 import { ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, SCORE_BOT_GAMES, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
 import {
   bjAct,
@@ -81,8 +82,37 @@ export async function startBotGame(game: string, stake: number) {
     await settleNoted(m)
     await pool.query(`UPDATE solo_sessions SET status = 'terk' WHERE user_id = $1 AND game = $2 AND status = 'acik'`, [m.id, game])
     if (!(await debit(m.id, stake, `Bota karşı oyun bahsi (${game})`))) throw new Error('Yetersiz Kanka Coin.')
-    const r = await pool.query(`INSERT INTO solo_sessions (user_id, game, stake, status) VALUES ($1,$2,$3,'acik') RETURNING id`, [m.id, game, stake])
+    // Tavla dice come from the server: the seed never leaves it, and the result is checked by replaying the game.
+    const state = game === 'tavla' ? JSON.stringify({ seed: newTavlaSeed(), rolls: 0 }) : null
+    const r = await pool.query(
+      `INSERT INTO solo_sessions (user_id, game, stake, status, state) VALUES ($1,$2,$3,'acik',$4::jsonb) RETURNING id`,
+      [m.id, game, stake, state],
+    )
     return { ok: true as const, sessionId: String(r.rows[0].id), balance: await getBalance(m.id) }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+/**
+ * Hands out the dice of a tavla bot match one roll at a time. A roll already given can be asked again (a refresh
+ * resumes the game); the next one only after the previous was taken, so later rolls cannot be looked up in advance.
+ */
+export async function tavlaRoll(sessionId: string, index: number) {
+  try {
+    const m = await member()
+    if (!Number.isInteger(index) || index < 0 || index >= MAX_TAVLA_ROLLS) throw new Error('Geçersiz zar isteği.')
+    const r = await pool.query(
+      `UPDATE solo_sessions
+          SET state = state || jsonb_build_object('rolls', GREATEST((state->>'rolls')::int, $3::int + 1))
+        WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = 'tavla'
+          AND state ? 'seed' AND (state->>'rolls')::int >= $3::int
+        RETURNING state->>'seed' AS seed`,
+      [sessionId, m.id, index],
+    )
+    const seed = r.rows[0]?.seed as string | undefined
+    if (!seed) throw new Error('Zar alınamadı, oyun oturumu bulunamadı.')
+    return { ok: true as const, dice: tavlaRollAt(seed, index) }
   } catch (e) {
     return fail(e)
   }
@@ -132,14 +162,20 @@ export async function cancelBotGame(sessionId: string) {
 }
 
 /** `left` says the player got up from the table instead of playing the match out. */
-export async function finishBotGame(sessionId: string, result: 'win' | 'loss' | 'draw', score?: { for: number; against: number }, left = false) {
+export async function finishBotGame(
+  sessionId: string,
+  result: 'win' | 'loss' | 'draw',
+  score?: { for: number; against: number },
+  left = false,
+  proof?: unknown,
+) {
   let m: Awaited<ReturnType<typeof member>>
   try {
     m = await member()
   } catch (e) {
     return fail(e)
   }
-  return settleBotSession(m, sessionId, result, score, left)
+  return settleBotSession(m, sessionId, result, score, left, proof)
 }
 
 type Score = { for: number; against: number }
@@ -203,7 +239,14 @@ export async function settleNotedBotGames() {
   }
 }
 
-async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId: string, result: 'win' | 'loss' | 'draw', score?: Score, left = false) {
+async function settleBotSession(
+  m: Awaited<ReturnType<typeof member>>,
+  sessionId: string,
+  result: 'win' | 'loss' | 'draw',
+  score?: Score,
+  left = false,
+  proof?: unknown,
+) {
   try {
     // The session is closed inside the gate too: when the gate cannot be had, the session stays open and the
     // result can be sent again instead of the stake being lost.
@@ -221,6 +264,11 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
         result = scoreResult(whistle)
         left = false
       }
+      const seeded = await pool.query(`SELECT state->>'seed' AS seed FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = 'tavla'`, [
+        sessionId,
+        m.id,
+      ])
+      const tavlaSeed = (seeded.rows[0]?.seed as string | null | undefined) ?? null
       const r = await pool.query(
         `UPDATE solo_sessions SET status = 'bitti', state = $3::jsonb WHERE id = $1 AND user_id = $2 AND status = 'acik'
          RETURNING game, stake, extract(epoch FROM now() - created_at) AS secs`,
@@ -255,6 +303,19 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
       if (voided) {
         final = 'draw'
         note = 'Oyun çok kısa sürdüğü için galibiyet sayılmadı, bahsin iade edildi.'
+      }
+      if (!voided && final === 'win' && tavlaSeed) {
+        // The browser only claims the win; the server plays the game again from its own dice and the move log.
+        const replay = replayTavla(tavlaSeed, (proof as { log?: unknown } | null | undefined)?.log)
+        if (replay.outcome === 'win') {
+          score = { for: 15, against: replay.against }
+        } else {
+          voided = true
+          final = 'draw'
+          score = undefined
+          note = 'Hamle kaydı oyunla uyuşmadığı için galibiyet sayılmadı, bahsin iade edildi.'
+          console.warn('[tavla-replay] galibiyet doğrulanamadı', { sessionId, user: m.id, outcome: replay.outcome })
+        }
       }
       if (!voided && final === 'win' && SCORE_GAMES.includes(game)) {
         // The browser reports the score, so the server holds it to the match clock it started itself.
