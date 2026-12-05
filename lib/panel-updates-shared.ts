@@ -39,6 +39,41 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-duyuru-personel-kontrolu',
+    date: '2026-12-05',
+    kind: 'yeni',
+    important: true,
+    area: 'Panel · Güncellemeler',
+    title: 'Her duyurunun personel tarafından kontrol edilmesi zorunlu hale getirilmiştir',
+    summary:
+      'Ana yönetici dışındaki her personel, her duyuruyu açarak anlatılan değişikliği kontrol etmek ve "Sorun yok" ya da "Sorun bildir" seçeneğiyle yanıtlamak zorundadır. Sorun bildirimi not ve ekran görüntüsüyle yapılabilir; tüm yanıtlar yalnızca ana yönetici tarafından görülür.',
+    facts: [
+      { label: 'Kimler kontrol eder', value: 'Ana yönetici dışındaki tüm aktif personel hesapları (kodda sabit)' },
+      { label: 'Not uzunluğu', value: 'En az 5, en fazla 4.000 karakter (kodda sabit)' },
+      { label: 'Görsel sayısı', value: 'Bir bildirimde en fazla 4 görsel (kodda sabit)' },
+      { label: 'Görsel türü ve boyutu', value: 'PNG, JPG veya WEBP; her görsel en fazla 5 MB, bir gönderimde toplam en fazla 4 MB (kodda sabit)' },
+      { label: 'Gönderim sınırı', value: 'Bir personel 10 dakikada en fazla 40 kontrol gönderebilir (kodda sabit)' },
+      { label: 'Kimler görür', value: 'Yalnızca ana yönetici. Personel kendi yanıtının durumunu görür, başka personelin yanıtını göremez. Görseller yükleyen personel dahil yalnızca ana yöneticiye açılır.' },
+    ],
+    body: [
+      'Personel hesaplarında menüdeki "Güncellemeler" sayacı artık okunmamış değil, kontrol edilmemiş duyuru sayısını gösterir. Kontrol bekleyen duyuru bulunduğu sürece panelin üst kısmında "kontrolünüzü bekliyor" uyarısı yer alır.',
+      'Her duyurunun içinde, ayrıntıların altında "Kontrol zorunludur" kutusu bulunur. "Sorun yok" seçildiğinde kontrol kaydedilir. "Sorun bildir" seçildiğinde sorunun yazılacağı alan ve görsel ekleme düğmesi açılır. Gönderilen yanıt daha sonra "Bildirimi değiştir" ile güncellenebilir.',
+      'Ana yönetici hesabında her duyurunun içinde "Personel kontrolleri" bölümü yer alır: sorun yok diyenler, sorun bildirenler (not ve görselleriyle) ve henüz kontrol etmeyenler ayrı ayrı listelenir. Üstteki "Sorun bildirilen" süzgeci yalnızca sorun bildirilmiş duyuruları gösterir.',
+    ],
+    steps: [
+      'Ayarlar → Güncellemeler bölümünü açınız; "Kontrol bekleyen" süzgeci kendiliğinden seçili gelir.',
+      'Bir duyurunun başlığına tıklayarak ayrıntıyı açınız ve anlatılan değişikliği panelde ya da sitede kendiniz deneyiniz.',
+      'Sorun yoksa "Sorun yok" düğmesine basınız.',
+      'Sorun varsa "Sorun bildir" düğmesine basınız, hangi ekranda ne yaptığınızı ve ne olduğunu yazınız, gerekirse ekran görüntüsü ekleyip "Sorunu ana yöneticiye gönder" düğmesine basınız.',
+      'Ana yönetici: sorunları görmek için "Sorun bildirilen" süzgecini seçiniz ve duyuruyu açınız.',
+    ],
+    notes: [
+      'Daha önce yayımlanmış duyurular da kontrol bekleyen listeye girer; her biri ayrı ayrı yanıtlanmalıdır.',
+      'Pasif hale getirilen personel hesaplarının yanıtları listede gösterilmez.',
+    ],
+    where: { label: 'Ayarlar → Güncellemeler', href: '/panel?b=updates' },
+  },
+  {
     id: '2026-12-05-duyuru-ayrinti',
     date: '2026-12-05',
     kind: 'gelistirme',

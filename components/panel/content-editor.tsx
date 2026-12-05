@@ -466,10 +466,14 @@ export function ContentEditor({
         >
           <Megaphone className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span className="flex-1">
-            <span className="font-semibold">Okunmamış {updatesUnread} panel duyurusu var.</span>{' '}
-            <span className="text-muted-foreground">Yeni özellikleri ve değişiklikleri incelemek için tıklayın.</span>
+            <span className="font-semibold">
+              {isOwner ? `Okunmamış ${updatesUnread} panel duyurusu var.` : `${updatesUnread} panel duyurusu kontrolünüzü bekliyor.`}
+            </span>{' '}
+            <span className="text-muted-foreground">
+              {isOwner ? 'Yeni özellikleri ve değişiklikleri incelemek için tıklayın.' : 'Her duyuruyu kontrol edip "Sorun yok" ya da "Sorun bildir" ile yanıtlamanız zorunludur.'}
+            </span>
           </span>
-          <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">Oku</span>
+          <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">{isOwner ? 'Oku' : 'Kontrol et'}</span>
         </button>
       )}
       {loading && tab !== 'account' ? (
