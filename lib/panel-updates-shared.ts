@@ -39,6 +39,117 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-blackjack-masa-yenileme',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    important: true,
+    area: 'Oyunlar · Canlı Blackjack',
+    title: 'Canlı Blackjack: anında oturma, çip tepsisi, face down ikiye katlama ve yeni kart düzeni',
+    summary:
+      'Boş koltuğa dokunan üye hemen oturur ve önüne renkli çipler gelir. Çip seçilip ana bahis, Perfect Pairs (solda) ve 21+3 (sağda) alanlarına basılarak bahis konur. Face down ikiye katlama, soft el yazısı (6/16), koltuk sırasıyla karar, kart shoe\'su ve atılan kart tepsisi eklendi.',
+    facts: [
+      { label: 'Çip tutarları', value: 'Masanın bahis seçenekleriyle aynıdır, küçükten büyüğe sıralanır ve en fazla 6 renk kullanılır (Oyunlar → Oyun ayarları & masalar → Blackjack → bahis seçenekleri)' },
+      { label: 'Karar sırası', value: 'Koltuk 1\'den koltuk 6\'ya doğru (kodda sabit)' },
+      { label: 'Yan bahis sonucu', value: 'Kartlar dağıtıldıktan sonra, ilk karar anında gösterilir (kodda sabit)' },
+      { label: 'Face down ikiye katlama', value: 'Normal ikiye katlamayla aynı şartlarda açıktır; üçüncü kart kapalı gelir ve el sonunda açılır (kodda sabit)' },
+      { label: 'Soft el yazısı', value: 'As içeren soft ellerde iki değer yazılır (ör. As + 5 = 6/16). As + 10 değerli kart Blackjack yazar (kodda sabit)' },
+    ],
+    body: [
+      'Oturma: Üye boş koltuğa dokunduğunda bahis sorulmadan hemen oturur. Koltuğun önünde çip tepsisi açılır; çipler değere göre farklı renktedir. Üye bir çip seçer, ardından ana bahis yuvarlağına ya da yan bahis alanlarına basar. Her basış seçili çip kadar bahis ekler. Ana bahis yuvarlağı büyütülmüştür.',
+      'Yan bahisler: Perfect Pairs ana bahsin solunda, 21+3 sağındadır. Sonucu artık kartlar dağıtılmadan önce görünmez; kartlar dağıtılıp ilk karar anı geldiğinde kazandı/kaybetti olarak gösterilir.',
+      'Karar sırası: Kartlar dağıtıldıktan sonra karar sırası koltuk 1\'den başlayıp koltuk 6\'ya doğru ilerler. Önce karar veren oyuncuya kart verilmesi durumu kaldırılmıştır.',
+      'Face down: Oyuncu "Face down" ile bahsini ikiye katlayabilir. Üçüncü kart kapalı gelir, ikinci kartın sol üstüne konur ve el sonuçlanırken açılır. Kazanç/kayıp açılan karta göre hesaplanır.',
+      'Kart düzeni: İkinci ve sonraki kartlar yan yana değil, her biri bir öncekinin sol üstündeki değeri kapatmayacak şekilde üst üste dizilir. Kartlar masadaki kart shoe\'sundan çıkar; el bitince ekranın solundaki atılan kart tepsisine animasyonla toplanır.',
+    ],
+    notes: [
+      'Ödeme oranları, kasa kuralları ve bahis sınırları değiştirilmemiştir.',
+      'Gerçek kalabalık masada ve gerçek telefonda henüz denenmemiştir; sorun görülürse ekran görüntüsüyle bildirilmelidir.',
+    ],
+    where: { label: 'Oyun ayarları & masalar', href: '/panel?b=games' },
+  },
+  {
+    id: '2026-12-06-market-sponsor-ve-coin-yetiyor',
+    date: '2026-12-06',
+    kind: 'yeni',
+    area: 'Site · Market',
+    title: 'Markette sponsor süzgeci ve "Coinim yetiyor" sekmesi',
+    summary:
+      'Sponsor ödüllerinde "Tüm sponsorlar" ve her sponsorun adı ayrı seçenek olarak görünür; sponsor seçilince yalnız onun ödülleri listelenir. Yeni "Coinim yetiyor" sekmesi, üyenin bakiyesinin o an yettiği ürünleri gösterir.',
+    facts: [
+      { label: 'Sponsor seçenekleri', value: 'Sponsor ödülü olan her sponsor otomatik listelenir; ayrı ayar yoktur (Üyeler → Market → ürünün sponsoru)' },
+      { label: 'Coinim yetiyor', value: 'Fiyatı (indirim dahil) üyenin bakiyesine eşit ya da altında olan, stokta bulunan ürünler (kodda sabit)' },
+    ],
+    body: [
+      'Sponsor ödülleri sekmesinde üstte "Tüm sponsorlar" ve sponsor adları yer alır. Seçim sayfa adresine yazılır (`?sponsor=`), böylece sponsor bazlı link paylaşılabilir.',
+      '"Coinim yetiyor" sekmesi giriş yapmış üyenin bakiyesine göre hesaplanır ve sayacı sekmenin yanında görünür.',
+    ],
+    where: { label: 'Market', href: '/panel?b=market' },
+  },
+  {
+    id: '2026-12-06-uyelik-telefon-kurali',
+    date: '2026-12-06',
+    kind: 'duzeltme',
+    area: 'Site · Üyelik',
+    title: 'Üyelikte telefon numarası kuralı',
+    summary:
+      'Telefon numarası zorunlu değildir; ancak yazılırsa 90 ile başlayan geçerli bir Türkiye cep numarası olmalıdır. Rastgele sayılar artık kabul edilmez.',
+    facts: [
+      { label: 'Biçim', value: '90 5XX XXX XX XX, toplam 12 rakam (kodda sabit)' },
+      { label: 'Boş bırakma', value: 'Serbesttir (kodda sabit)' },
+      { label: 'Reddedilen örnekler', value: 'Tamamı aynı rakam (90 5555555555 gibi), 90 ile başlamayan ya da eksik/fazla rakamlı numaralar (kodda sabit)' },
+    ],
+    body: [
+      'Kural hem kayıt formunda hem sunucuda uygulanır; form atlansa bile hatalı numara kaydedilmez. Boşluk, tire gibi işaretler yok sayılır.',
+    ],
+    notes: ['Mevcut üyelerin daha önce kaydedilmiş numaraları değiştirilmemiştir.'],
+  },
+  {
+    id: '2026-12-06-destek-botu-menu-duzenleme',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram · Destek botu',
+    title: 'Destek botu /start menüsü: sponsor butonları ve konular düzenlenebilir',
+    summary:
+      'Destek menüsünde her sponsor butonunun sırası, yazısı, rengi, premium emojisi ayrı ayrı ayarlanabilir ve buton gizlenebilir. Konu butonları eklenebilir, silinebilir, yeniden adlandırılabilir ve sıralanabilir.',
+    facts: [
+      { label: 'Konu sayısı', value: 'En fazla 20 konu (kodda sabit)' },
+      { label: 'Buton yazısı', value: 'Telegram buton yazısı sınırıyla aynı (kodda sabit)' },
+      { label: 'Sıra ve görünüm', value: 'Telegram → Botlar → Destek menüsü → Sponsor butonları / Konu butonları' },
+    ],
+    body: [
+      'Sponsor butonu yazısı boş bırakılırsa sponsorun adı kullanılır; rengi boşsa genel sponsor rengi uygulanır.',
+      'Konu listesi boş bırakılırsa Destek ayarlarındaki konular kullanılır.',
+    ],
+    steps: [
+      'Telegram → Botlar → Destek menüsü bölümünü açın.',
+      'Sponsor butonlarında okla sıralayın, yazı/renk/emoji girin, gerekirse "Görünür/Gizli" ile gizleyin.',
+      'Konu butonlarında "Konu ekle" ile ekleyin, çöp kutusuyla silin, oklarla sıralayın.',
+      'Sağdaki önizlemeyi kontrol edip kaydedin.',
+    ],
+    notes: ['Yeni sponsor eklemek ya da silmek için Telegram Merkezi → Destek → Sponsorlar listesi kullanılmaya devam eder.'],
+    where: { label: 'Destek menüsü', href: '/panel?b=telegram' },
+  },
+  {
+    id: '2026-12-06-panel-menu-duzeni',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Panel · Menü',
+    title: 'Panel menüsü: sabitlenen bölümler, son açılanlar ve açılır kapanır gruplar',
+    summary:
+      'Sık kullanılan bölümler yıldızla menünün en üstüne sabitlenebilir, son açılan bölümler ayrı listede görünür ve menü grupları kapatılarak menü kısaltılabilir.',
+    facts: [
+      { label: 'Sabitlenen bölüm', value: 'En fazla 8 (kodda sabit)' },
+      { label: 'Son açılanlar', value: 'Son 5 bölüm (kodda sabit)' },
+      { label: 'Saklandığı yer', value: 'Kullanılan cihaz ve tarayıcı; her personelin kendi cihazına özeldir (kodda sabit)' },
+    ],
+    body: [
+      'Menüde bir bölümün üzerine gelindiğinde sağda yıldız görünür; yıldıza basılınca bölüm "Sabitlenenler" grubuna eklenir. Tekrar basılınca kaldırılır.',
+      'Grup başlığına basılınca grup kapanır ya da açılır. Kapalı grupta bekleyen iş varsa sayısı başlıkta gösterilir. Açık olan bölümün grubu her zaman açık kalır.',
+      'Bölüm üzerine gelindiğinde ne işe yaradığı kısa açıklamayla görünür. Arama (Ctrl K) önceki gibi çalışır ve aramada bütün gruplar açılır.',
+    ],
+    notes: ['Bölümlerin yerleri, yetkiler ve ayarlar değiştirilmemiştir.'],
+  },
+  {
     id: '2026-12-05-tavla-bot-sunucu-zari',
     date: '2026-12-05',
     kind: 'gelistirme',
