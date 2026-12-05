@@ -1097,7 +1097,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
           </p>
 
           <div className="mx-auto w-full rounded-t-[2.5rem] rounded-b-[9rem] bg-wood p-2 shadow-[inset_0_2px_0_rgb(255_255_255/0.08),0_18px_40px_-12px_rgb(0_0_0/0.7)] sm:rounded-[999px] sm:p-3.5">
-            <div className="felt-table relative mx-auto aspect-[6/5] w-full rounded-t-[2rem] rounded-b-[8.5rem] border-2 border-primary/40 sm:aspect-[16/9] sm:rounded-[999px]">
+            <div className="felt-table relative mx-auto aspect-[4/5] w-full rounded-t-[2rem] rounded-b-[8.5rem] border-2 border-primary/40 sm:aspect-[16/9] sm:rounded-[999px]">
               <TableBrand corners={false} jako={false} />
               <div
                 className="pointer-events-none absolute right-[9%] top-[13%] flex flex-col items-center gap-0.5 sm:right-[14%] sm:top-[9%]"
