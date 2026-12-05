@@ -39,6 +39,23 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-blackjack-telefon-masa',
+    date: '2026-12-05',
+    kind: 'duzeltme',
+    area: 'Oyunlar → Blackjack',
+    title: 'Blackjack masası telefonda daha uzun: kartlar ve koltuklar üst üste binmiyor',
+    summary: 'Telefonda Blackjack masası 6:5 yerine 4:5 oranında çizilir. Oyuncunun kartları krupiyenin yazısının, "Sırada" etiketi de "Masadan kalk" düğmesinin üstüne binmez.',
+    body: [
+      'Telefonda (640 px altı) masa daha uzun çizilir. Altı koltuk, krupiye eli ve oyuncu kartları birbirinden ayrı durur. Krupiye satırı ("Krupiye 10 · 1 kapalı") her zaman okunur.',
+      'Tablet ve masaüstünde masa değişmedi; 16:9 oranında kalır.',
+    ],
+    facts: [
+      { label: 'Telefonda masa oranı', value: '4:5', where: 'Kodda sabit' },
+      { label: 'Telefon sayılan genişlik', value: '640 px altı', where: 'Kodda sabit' },
+    ],
+    notes: ['Canlı sitede sahte masa verisiyle 390 px genişlikte denendi; gerçek masada ve gerçek telefonda denenmedi.'],
+  },
+  {
     id: '2026-12-05-alti-tespit',
     date: '2026-12-05',
     kind: 'gelistirme',
