@@ -3,7 +3,7 @@ import { generateText } from 'ai'
 import { rows, sql } from '@/lib/db'
 import { botToken, callBot } from '@/lib/telegram-mirror'
 import { getSupportMenu, systemButton } from '@/lib/tg-system-buttons'
-import { DEFAULT_MENU, inRows } from '@/lib/tg-system-buttons-shared'
+import { DEFAULT_MENU, inRows, menuSponsors, menuTopics } from '@/lib/tg-system-buttons-shared'
 import { decor } from '@/lib/tg-buttons'
 import type { TgMessage } from '@/lib/telegram-chat'
 import { ensureHubTables, getHub, modLog, saveHub, who, type TgCallback, type TgUser } from '@/lib/tg-hub'
@@ -119,7 +119,11 @@ async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: num
   if (!sponsors.length) return sendCategories(token, hub, chatId, tgId, GENERAL, welcome || undefined)
   const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
   const buttons = inRows(
-    sponsors.map((s, i) => ({ text: s.name, callback_data: `sp:${i}`, ...decor({ style: menu.sponsorStyle }) })),
+    menuSponsors(menu, sponsors.map((s) => s.name)).map((s) => ({
+      text: s.text,
+      callback_data: `sp:${s.index}`,
+      ...decor({ style: s.style, emoji: s.emoji }),
+    })),
     menu.sponsorPerRow,
   )
   buttons.push([{ text: menu.generalText, callback_data: 'sp:-1', ...decor({ style: menu.generalStyle, emoji: menu.generalEmoji }) }])
@@ -134,7 +138,7 @@ async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: num
 async function sendCategories(token: string, hub: HubConfig, chatId: number, tgId: number, sponsor: string, intro?: string) {
   await setState(tgId, { step: 'category', sponsor })
   const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
-  const cats = hub.support.categories.length ? hub.support.categories : ['Diğer']
+  const cats = menuTopics(menu, hub.support.categories)
   const rowsOf = inRows(
     cats.map((c, i) => ({ text: c, callback_data: `ct:${i}`, ...decor({ style: menu.categoryStyle }) })),
     menu.categoryPerRow,
@@ -457,7 +461,8 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
     return sendCategories(token, hub, chatId, q.from.id, sponsor)
   }
   if (parts[0] === 'ct' && chatId) {
-    const category = hub.support.categories[Number(parts[1])] ?? 'Diğer'
+    const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
+    const category = menuTopics(menu, hub.support.categories)[Number(parts[1])] ?? 'Diğer'
     const state = await getState(q.from.id)
     await setState(q.from.id, { step: 'text', sponsor: state?.sponsor ?? GENERAL, category })
     await removeButtons()
