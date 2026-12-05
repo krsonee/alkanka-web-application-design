@@ -39,6 +39,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-sosyal-medya-sekmeleri',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Sosyal medya',
+    title: 'Sosyal medya bölümü üç sekmeye ayrıldı',
+    summary: 'Hesaplar ve kanallar, üye hesap doğrulama ve etkinlikler artık ayrı sekmelerde. Bekleyen sayılar sekme adında görünür.',
+    body: [
+      'Sosyal medya bölümünde resmi hesap linkleri, Telegram kanalları, API ayarları, üye hesap doğrulama, etkinlik ekleme ve katılım onayı daha önce tek sayfada alt alta duruyordu. Artık üç sekme var: "Hesaplar ve kanallar", "Hesap doğrulama" ve "Etkinlikler".',
+      'Onay bekleyen üye hesabı varsa sayısı "Hesap doğrulama (2)" gibi sekme adında yazar. Onay bekleyen etkinlik katılımı varsa sayısı "Etkinlikler (3)" gibi yazar.',
+      'API anahtarları eskisi gibi sadece ana yöneticiye görünür ve "Hesaplar ve kanallar" sekmesindedir. Ayarların kendisi ve onay işlemleri değişmedi.',
+    ],
+    steps: [
+      'Sosyal medya bölümünü açın.',
+      'Resmi hesap linklerini ve Telegram kanallarını "Hesaplar ve kanallar" sekmesinden düzenleyin.',
+      'Üyelerin bağladığı hesapları "Hesap doğrulama" sekmesinden onaylayın ya da reddedin.',
+      'Yeni etkinlik eklemek ve katılımları onaylamak için "Etkinlikler" sekmesine geçin.',
+    ],
+  },
+  {
     id: '2026-12-05-gorevler-sekmeleri',
     date: '2026-12-05',
     kind: 'gelistirme',
