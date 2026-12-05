@@ -7,7 +7,8 @@ export const ANNOUNCE_KINDS = [
 export type AnnounceKind = (typeof ANNOUNCE_KINDS)[number]['value']
 export const isAnnounceKind = (v: unknown): v is AnnounceKind => ANNOUNCE_KINDS.some((k) => k.value === v)
 
-export type AnnounceTargets = { main: boolean; chat: boolean; dm: boolean }
+/** `dmAll`: every member whose Telegram is linked to the site, entered or not. */
+export type AnnounceTargets = { main: boolean; chat: boolean; dm: boolean; dmAll?: boolean }
 
 /** `ok` or the reason it did not go; DM counts how many entrants were reached. */
 export type AnnounceResult = { main?: string; chat?: string; dm?: { sent: number; total: number } }

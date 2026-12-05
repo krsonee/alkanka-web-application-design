@@ -500,8 +500,8 @@ export async function announceTournamentAction(_: ActionState, form: FormData): 
     const id = Number(form.get('id'))
     const kind = form.get('kind')
     if (!isAnnounceKind(kind)) return { ok: false, message: 'Duyuru türünü seç.' }
-    const targets = { main: form.get('main') === 'on', chat: form.get('chat') === 'on', dm: form.get('dm') === 'on' }
-    if (!targets.main && !targets.chat && !targets.dm) return { ok: false, message: 'En az bir yer seç: ana kanal, sohbet grubu ya da katılanlara DM.' }
+    const targets = { main: form.get('main') === 'on', chat: form.get('chat') === 'on', dm: form.get('dm') === 'on', dmAll: form.get('dmAll') === 'on' }
+    if (!targets.main && !targets.chat && !targets.dm && !targets.dmAll) return { ok: false, message: 'En az bir yer seç: ana kanal, sohbet grubu, katılanlara ya da tüm üyelere DM.' }
     const t = await getTournament(id)
     if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
     if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
@@ -516,7 +516,7 @@ export async function announceTournamentAction(_: ActionState, form: FormData): 
     const problems: string[] = []
     if (result.main) (result.main === 'ok' ? parts.push('ana kanal') : problems.push(`Ana kanal: ${result.main}`))
     if (result.chat) (result.chat === 'ok' ? parts.push('sohbet grubu') : problems.push(`Sohbet grubu: ${result.chat}`))
-    if (result.dm) parts.push(`${result.dm.sent} / ${result.dm.total} katılana DM`)
+    if (result.dm) parts.push(`${result.dm.sent} / ${result.dm.total} ${targets.dmAll ? 'üyeye' : 'katılana'} DM`)
     await logPanel('tournaments', `Turnuva duyurusu: ${label}`, await tournamentLabel(id), [...parts, ...problems].join(' · '))
     const sent = parts.length ? `Gönderildi: ${parts.join(', ')}.` : ''
     const dmNote = result.dm && result.dm.sent < result.dm.total ? ' DM gitmeyenler Telegram hesabını siteye bağlamamış ya da botu engellemiş.' : ''
