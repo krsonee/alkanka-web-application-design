@@ -17,6 +17,11 @@ import {
 } from '@/lib/kanka-puan'
 import { roleSummary, type RoleLimit, type RoleLimits } from '@/lib/kanka-puan-shared'
 import { closeSignup, openSignup } from '@/lib/signup-gate'
+import { rows, sql } from '@/lib/db'
+import { logPanel } from '@/lib/panel-log'
+import { mailEnabled, sendResetMail } from '@/lib/mail'
+import { saveMailSettings } from '@/lib/mail-settings'
+import type { MailSettings } from '@/lib/mail-settings-shared'
 import { listLedger } from '@/lib/wallet-ledger'
 import type { LedgerPage } from '@/lib/wallet-ledger-shared'
 import {
@@ -326,6 +331,37 @@ export async function memberPasswordAction(userId: string, password: string) {
 }
 
 export type ResetLinkOutcome = { ok: true; url: string; minutes: number } | { ok: false; error: string }
+
+export async function mailSettingsAction(input: MailSettings) {
+  return guard(async () => {
+    const saved = await saveMailSettings(input)
+    await logAudit('Mail ayarları kaydedildi', null, saved.verifyRequired ? 'Mail onayı zorunlu' : 'Mail onayı kapalı')
+    return saved.verifyRequired ? 'Kaydedildi. Yeni üyeler mail onayı yapmadan giriş yapamaz.' : 'Kaydedildi. Mail onayı kapalı, yeni üyeler onaysız giriş yapabilir.'
+  })
+}
+
+export async function memberVerifyAction(userId: string, verified: boolean) {
+  return guard(async () => {
+    const [u] = await rows<{ name: string | null; email: string }>(
+      sql`UPDATE public."user" SET "emailVerified" = ${verified === true}, "updatedAt" = now() WHERE id = ${String(userId)} RETURNING name, email`,
+    )
+    if (!u) throw new Error('Üye bulunamadı.')
+    await logPanel('users', verified ? 'Hesap onaylı yapıldı' : 'Hesap onayı kaldırıldı', `${u.name ?? 'Adsız'} (${u.email})`, null)
+    return verified ? 'Hesap onaylı yapıldı, üye mail onayı yapmadan giriş yapabilir.' : 'Hesap onayı kaldırıldı.'
+  })
+}
+
+export async function memberResetMailAction(userId: string) {
+  return guard(async () => {
+    if (!mailEnabled) throw new Error('Mail gönderimi kurulu değil.')
+    const [u] = await rows<{ name: string | null; email: string }>(sql`SELECT name, email FROM public."user" WHERE id = ${String(userId)}`)
+    if (!u) throw new Error('Üye bulunamadı.')
+    if (!u.email || u.email.endsWith('.invalid') || !u.email.includes('@')) throw new Error('Üyenin geçerli bir e-postası yok.')
+    const url = await createResetLink(String(userId))
+    await sendResetMail(u.email, url, u.name ?? '', RESET_LINK_MINUTES)
+    return `Şifre değiştirme bağlantısı ${u.email} adresine gönderildi (${RESET_LINK_MINUTES} dakika geçerli).`
+  })
+}
 
 export async function memberResetLinkAction(userId: string): Promise<ResetLinkOutcome> {
   if (!(await canPanel('users'))) return { ok: false, error: 'Bu işlem için yetkin yok ya da oturum süren doldu.' }

@@ -24,6 +24,7 @@ export type MemberRow = {
   sharedIp: number
   /** How many staff notes this member has. */
   notes: number
+  emailVerified: boolean
 }
 
 export type MemberDetail = MemberRow & {
@@ -111,6 +112,7 @@ type RawMember = {
   reason: string | null
   shared_ip: string | null
   notes: string | null
+  verified: boolean | null
 }
 
 function toRow(m: RawMember): MemberRow {
@@ -133,6 +135,7 @@ function toRow(m: RawMember): MemberRow {
     banReason: m.reason,
     sharedIp,
     notes: Number(m.notes ?? 0),
+    emailVerified: m.verified === true,
   }
 }
 
@@ -144,7 +147,7 @@ const memberJoins = sql`
   LEFT JOIN member_bans b ON b.user_id = u.id AND (b.until IS NULL OR b.until > now())`
 
 const baseSelect = sql`
-  SELECT u.id, u.name, u.email, u.phone, u.image, u."createdAt" AS created_at,
+  SELECT u.id, u.name, u.email, u.phone, u.image, u."createdAt" AS created_at, u."emailVerified" AS verified,
     o.src, o.flagged, w.balance,
     (SELECT coalesce(sum(points), 0) FROM kp_events k WHERE k.user_id = u.id) AS points,
     l.tg_id::text AS tg_id, coalesce(l.tg_username, l.tg_name) AS tg_name,

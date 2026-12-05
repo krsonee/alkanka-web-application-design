@@ -3,11 +3,11 @@
 import { useState, useTransition } from 'react'
 import { Check, Copy, KeyRound, Shuffle, UserCog } from 'lucide-react'
 import { confirmed } from '@/components/panel/confirm-dialog'
-import { memberInfoAction, memberPasswordAction, memberResetLinkAction } from '@/app/panel/members-actions'
+import { memberInfoAction, memberPasswordAction, memberResetLinkAction, memberResetMailAction, memberVerifyAction } from '@/app/panel/members-actions'
 
 type Outcome = { ok: true; message: string } | { ok: false; error: string }
 type Run = (fn: () => Promise<Outcome>, after?: () => void) => void
-type Member = { id: string; name: string; email: string; phone: string | null }
+type Member = { id: string; name: string; email: string; phone: string | null; emailVerified: boolean }
 
 const input = 'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary'
 const ghost = 'flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-secondary disabled:opacity-40'
@@ -101,6 +101,46 @@ export function MemberAccount({ member, busy, run }: { member: Member; busy: boo
         <p className="text-xs leading-relaxed text-muted-foreground">
           Önce üyenin gerçekten hesabın sahibi olduğundan emin ol: kayıtlı e-postasını, telefonunu ya da bağlı Telegram hesabını sor. Şifre panelde hiçbir yerde saklanmaz ve görünmez.
         </p>
+
+        <div className="flex flex-col gap-2 rounded-lg bg-background p-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+            E-posta onayı
+            <span className={member.emailVerified ? 'rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary' : 'rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground'}>
+              {member.emailVerified ? 'Onaylı' : 'Onaysız'}
+            </span>
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Onaylı hesap mail onayı istemeden giriş yapar. Maili gelmeyen yeni üyeyi buradan açabilirsin.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            className={ghost}
+            onClick={() =>
+              confirmed(
+                member.emailVerified ? `${member.name} hesabının onayı kaldırılsın mı?` : `${member.name} hesabı onaylı yapılsın mı?`,
+                () => run(() => memberVerifyAction(member.id, !member.emailVerified)),
+              )
+            }
+          >
+            {member.emailVerified ? 'Onayı kaldır' : 'Onaylı hesap yap'}
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-lg bg-background p-3">
+          <p className="text-sm font-medium text-foreground">Şifre linkini maille gönder</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Şifre sıfırlama şablonuyla {member.email} adresine tek kullanımlık bağlantı gider. Önceki bağlantılar geçersiz olur.
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            className={ghost}
+            onClick={() => confirmed(`${member.email} adresine şifre linki gönderilsin mi?`, () => run(() => memberResetMailAction(member.id)))}
+          >
+            Şifre linki gönder
+          </button>
+        </div>
 
         <div className="flex flex-col gap-2 rounded-lg bg-background p-3">
           <p className="text-sm font-medium text-foreground">Tek kullanımlık bağlantı (önerilen)</p>
