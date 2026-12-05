@@ -8,6 +8,10 @@ import type { MirrorBot } from '@/lib/telegram-mirror'
 import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MODES, RAID_BAN_MINUTES, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
 import type { HubConfig, HubGroup, HubStats, KnownChat, LeaderRow, LockRow, LogPage, QuietRow, ReplyRule, SponsorSupportStat, TicketRow } from '@/lib/tg-hub-shared'
 import { TelegramTabs } from '@/components/panel/telegram-tabs'
+import { TG_TAB_HINTS } from '@/lib/tg-panel-map'
+
+const HUB_DAILY = 'Günlük iş'
+const HUB_SETTINGS = 'Grup ayarları'
 import { ChatField } from '@/components/panel/tg-chat-field'
 import { Card, NumberField, Toggle, btn, btnGhost, input, useAction, useKnownChats, useTgAccess } from '@/components/panel/tg-hub-ui'
 import { HistorySection } from '@/components/panel/tg-history-panel'
@@ -998,37 +1002,42 @@ export function TgHubManager({ data }: { data: TgHubData }) {
   const rev = data.rev
   // Settings need the setup permission; lists, tickets and cleaning are open to moderators as well.
   const tabs = [
+    { id: 'hub-overview', group: HUB_DAILY, label: 'Özet', content: <OverviewSection d={data} /> },
+    {
+      id: 'hub-support',
+      group: HUB_DAILY,
+      label: `Destek${openTickets ? ` (${openTickets})` : ''}`,
+      status: data.hub.support.enabled ? ('on' as const) : ('idle' as const),
+      content: <SupportSection key={rev} d={data} />,
+    },
+    { id: 'hub-log', group: HUB_DAILY, label: 'Kayıtlar', content: <LogSection initial={data.log} groups={groups} /> },
+    { id: 'hub-clean', group: HUB_DAILY, label: 'Temizlik', content: <CleanupSection d={data} /> },
     setup && {
       id: 'hub-setup',
+      group: HUB_SETTINGS,
       label: 'Kurulum',
       // An unfinished setup only counts as a fault once the guard is switched on and has nothing to guard with.
       status: data.hub.guardBotId && data.hub.groups.length ? ('on' as const) : data.hub.guard.enabled ? ('off' as const) : ('idle' as const),
       issue: 'Bekçi açık ama bot ya da korunan grup seçilmemiş',
       content: <SetupSection key={rev} d={data} />,
     },
-    { id: 'hub-overview', label: 'Özet', content: <OverviewSection d={data} /> },
-    { id: 'hub-log', label: 'Kayıtlar', content: <LogSection initial={data.log} groups={groups} /> },
-    setup && { id: 'hub-guard', label: 'Bekçi', status: data.hub.guard.enabled ? ('on' as const) : ('idle' as const), content: <GuardSection key={rev} d={data} /> },
+    setup && { id: 'hub-guard', group: HUB_SETTINGS, label: 'Bekçi', status: data.hub.guard.enabled ? ('on' as const) : ('idle' as const), content: <GuardSection key={rev} d={data} /> },
     {
       id: 'hub-shield',
+      group: HUB_SETTINGS,
       label: `Koruma${data.locks.length ? ` (${data.locks.length})` : ''}`,
       content: <ShieldSection key={rev} hub={data.hub} locks={data.locks} quiet={data.quiet} canSetup={setup} />,
     },
-    {
-      id: 'hub-support',
-      label: `Destek${openTickets ? ` (${openTickets})` : ''}`,
-      status: data.hub.support.enabled ? ('on' as const) : ('idle' as const),
-      content: <SupportSection key={rev} d={data} />,
-    },
-    setup && { id: 'hub-autoreply', label: 'Oto Cevap', status: data.hub.autoReply.enabled ? ('on' as const) : ('idle' as const), content: <AutoReplySection key={rev} d={data} /> },
-    setup && { id: 'hub-counter', label: 'Sayaç', status: data.hub.counter.enabled ? ('on' as const) : ('idle' as const), content: <CounterSection key={rev} d={data} /> },
-    { id: 'hub-clean', label: 'Temizlik', content: <CleanupSection d={data} /> },
-    setup && { id: 'hub-history', label: 'Ayar geçmişi', content: <HistorySection /> },
-  ].filter((t): t is Exclude<typeof t, false> => Boolean(t))
+    setup && { id: 'hub-autoreply', group: HUB_SETTINGS, label: 'Oto Cevap', status: data.hub.autoReply.enabled ? ('on' as const) : ('idle' as const), content: <AutoReplySection key={rev} d={data} /> },
+    setup && { id: 'hub-counter', group: HUB_SETTINGS, label: 'Sayaç', status: data.hub.counter.enabled ? ('on' as const) : ('idle' as const), content: <CounterSection key={rev} d={data} /> },
+    setup && { id: 'hub-history', group: HUB_SETTINGS, label: 'Ayar geçmişi', content: <HistorySection /> },
+  ]
+    .filter((t): t is Exclude<typeof t, false> => Boolean(t))
+    .map((t) => ({ ...t, hint: TG_TAB_HINTS[t.id]?.hint, words: TG_TAB_HINTS[t.id]?.words }))
   return (
     <>
       {/* The Durum tab one level up lists every failing section, so the red box is not repeated here. */}
-      <TelegramTabs label="Telegram Merkezi bölümleri" legend={false} issues="none" tabs={tabs} param="t" />
+      <TelegramTabs label="Telegram Merkezi bölümleri" legend={false} issues="none" tabs={tabs} param="t" finder />
       <MemberCardHost />
     </>
   )
