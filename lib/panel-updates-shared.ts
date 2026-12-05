@@ -39,6 +39,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-blackjack-bahsi-tekrarla',
+    date: '2026-12-05',
+    kind: 'duzeltme',
+    area: 'Oyunlar → Blackjack',
+    title: 'Blackjack: bahis yeni ele kendiliğinden geçmiyor, "Bahsi tekrarla" düğmesi geldi',
+    summary: 'El bitince oyuncunun koltuğu korunur ama coin kendiliğinden düşmez. Yeni elde son bahis "Bahsi tekrarla" düğmesiyle tek dokunuşta geri konur.',
+    body: [
+      'Önceden el biter bitmez aynı bahis (ana bahis ve yan bahisler) yeni ele kendiliğinden konuyor ve coin üyeye sorulmadan düşüyordu. Artık yeni el boş başlar; üyenin son bahsi sadece hatırlanır.',
+      'Bahis süresinde çip tepsisinin üstünde "Bahsi tekrarla · X KC" düğmesi çıkar. Basılınca son elin ana bahsi ve yan bahisleri birlikte konur ve coin o anda düşer. Bakiye yan bahislere yetmezse sadece ana bahis konur. Ana bahse de yetmezse düğme pasif kalır.',
+      'Düğme sadece yuvarlaklar boşken görünür. Üye yeni çip koyarsa düğme kaybolur; bahsini kendisi düzenler.',
+      'Hiç bahis koymayan oyuncu o eli izler ve koltuğu korunur. Bahis koymadan art arda belirli sayıda el geçen oyuncu eskisi gibi masadan kaldırılır.',
+    ],
+    facts: [
+      { label: 'Tekrarlanan tutar', value: 'Üyenin son oynadığı elin ana bahsi + yan bahisleri (kodda sabit)' },
+      { label: 'Masadaki çip değerleri', value: 'Oyunlar → Blackjack → bahis seçenekleri. Son bahis artık listede yoksa düğme "yeni çip seç" uyarısı verir' },
+      { label: 'Bahis koymadan masadan kaldırılma', value: 'Art arda boş geçen el sınırı kodda sabit (MAX_IDLE_HANDS), panelden değişmez' },
+    ],
+    notes: ['Sadece tür denetiminden geçti; gerçek masada, giriş yapmış üyeyle ve telefonda henüz denenmedi.'],
+  },
+  {
     id: '2026-12-05-blackjack-telefon-masa',
     date: '2026-12-05',
     kind: 'duzeltme',

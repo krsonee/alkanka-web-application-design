@@ -26,6 +26,7 @@ import type { BlackjackLiveState } from "@/lib/blackjack-live";
 import {
   actBlackjackTable,
   changeBlackjackBet,
+  repeatBlackjackBet,
   insureBlackjackTable,
   joinBlackjackTable,
   leaveBlackjackTable,
@@ -974,6 +975,17 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
     mutate();
   }
 
+  async function repeatBet() {
+    if (busy || !me) return;
+    setBusy(true);
+    setError("");
+    const res = await repeatBlackjackBet();
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setBalance(res.balance);
+    mutate();
+  }
+
   async function insure(take: boolean) {
     if (busy) return;
     setBusy(true);
@@ -1331,6 +1343,8 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
                 spare={points}
                 onChange={(b, s) => changeBet(b, s)}
                 onError={setError}
+                last={me.lastBet}
+                onRepeat={repeatBet}
               />
               {me.baseBet === 0 ? (
                 <p className="text-center text-sm text-muted-foreground">
@@ -1394,7 +1408,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
               <Breakdown seat={me} />
               {!me.leaving && (
                 <p className="text-center text-xs text-muted-foreground">
-                  Koltuğun seni bekliyor, yeni el aynı bahislerle başlıyor. Bahis süresinde değiştirebilirsin.
+                  Koltuğun seni bekliyor. Yeni elde coin kendiliğinden düşmez: &quot;Bahsi tekrarla&quot;ya bas ya da yeni çip koy.
                 </p>
               )}
             </div>

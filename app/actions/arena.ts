@@ -35,7 +35,7 @@ import { joinTournament, leaveTournament } from '@/lib/tournaments'
 import { placeLiveBets, withdrawLiveBets } from '@/lib/roulette-live'
 import { assertCanPlay, capPayout } from '@/lib/member-limits'
 import { assertRateLimit } from '@/lib/rate-limit'
-import { actAtTable as bjLiveAct, readyAtTable as bjLiveReady, joinBlackjack as bjLiveJoin, leaveTable as bjLiveLeave, changeTableBet as bjLiveBet, insureAtTable as bjLiveInsure, TABLE_ACTIONS as bjTableActions, type TableAction } from '@/lib/blackjack-live'
+import { actAtTable as bjLiveAct, readyAtTable as bjLiveReady, joinBlackjack as bjLiveJoin, leaveTable as bjLiveLeave, changeTableBet as bjLiveBet, repeatTableBet as bjLiveRepeat, insureAtTable as bjLiveInsure, TABLE_ACTIONS as bjTableActions, type TableAction } from '@/lib/blackjack-live'
 
 type Fail = { ok: false; error: string; retry?: boolean }
 const fail = (error: unknown): Fail => {
@@ -493,6 +493,17 @@ export async function changeBlackjackBet(bet: number, side?: { pairs?: number; t
     const s = (await getArenaSettings()).blackjack
     const sides = side ? { pairs: Number(side.pairs) || 0, t213: Number(side.t213) || 0 } : undefined
     const res = await bjLiveBet(m, Number(bet), s.bets, sides)
+    return { ok: true as const, ...res }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+export async function repeatBlackjackBet() {
+  try {
+    const m = await member()
+    const s = (await getArenaSettings()).blackjack
+    const res = await bjLiveRepeat(m, s.bets)
     return { ok: true as const, ...res }
   } catch (e) {
     return fail(e)

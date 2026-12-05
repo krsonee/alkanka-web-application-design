@@ -112,7 +112,10 @@ function ensureColumns() {
   columnsReady ??= pool
     .query(
       `ALTER TABLE blackjack_live ADD COLUMN IF NOT EXISTS face_down boolean NOT NULL DEFAULT false,
-         ADD COLUMN IF NOT EXISTS face_down2 boolean NOT NULL DEFAULT false`,
+         ADD COLUMN IF NOT EXISTS face_down2 boolean NOT NULL DEFAULT false,
+         ADD COLUMN IF NOT EXISTS last_bet integer NOT NULL DEFAULT 0,
+         ADD COLUMN IF NOT EXISTS last_pairs integer NOT NULL DEFAULT 0,
+         ADD COLUMN IF NOT EXISTS last_213 integer NOT NULL DEFAULT 0`,
     )
     .then(() => undefined)
     .catch((e) => {
@@ -273,30 +276,28 @@ async function creditIn(c: PoolClient, userId: string, amount: number) {
 }
 
 /**
- * Everyone who sat through the last hand keeps their seat and their stake for the next one.
- * Side bets drop off first when the balance can't cover them; a player who can't cover the main bet, asked to leave, or sat idle too long is stood up.
+ * Everyone who sat through the last hand keeps their seat for the next one, but no coins move on their own:
+ * the next hand starts with an empty spot and the last stake is only remembered, so "Bahsi tekrarla" can put it back.
+ * A player who asked to leave or sat idle too long is stood up.
  */
 async function carryOver(c: PoolClient, fromRound: number, round: Round): Promise<Round> {
   const prev = await c.query(
-    `SELECT seat, user_id, user_name, bet, side_pairs, side_213, acted, idle FROM blackjack_live WHERE round_id = $1 AND leaving = false ORDER BY seat`,
+    `SELECT seat, user_id, user_name, bet, side_pairs, side_213, last_bet, last_pairs, last_213, acted, idle
+       FROM blackjack_live WHERE round_id = $1 AND leaving = false ORDER BY seat`,
     [fromRound],
   )
   let carried = 0
   for (const p of prev.rows) {
     const idle = p.acted ? 0 : Number(p.idle) + 1
     if (idle >= MAX_IDLE_HANDS) continue
-    const userId = String(p.user_id)
-    const bet = Number(p.bet)
-    let pairs = Number(p.side_pairs) || 0
-    let t213 = Number(p.side_213) || 0
-    if (!(await debitIn(c, userId, bet + pairs + t213))) {
-      pairs = 0
-      t213 = 0
-      if (!(await debitIn(c, userId, bet))) continue
-    }
+    const played = Number(p.bet) > 0
+    const lastBet = played ? Number(p.bet) : Number(p.last_bet) || 0
+    const lastPairs = played ? Number(p.side_pairs) || 0 : Number(p.last_pairs) || 0
+    const last213 = played ? Number(p.side_213) || 0 : Number(p.last_213) || 0
     await c.query(
-      `INSERT INTO blackjack_live (round_id, seat, user_id, user_name, bet, side_pairs, side_213, idle) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [round.id, Number(p.seat), userId, String(p.user_name), bet, pairs, t213, idle],
+      `INSERT INTO blackjack_live (round_id, seat, user_id, user_name, bet, side_pairs, side_213, idle, last_bet, last_pairs, last_213)
+       VALUES ($1,$2,$3,$4,0,0,0,$5,$6,$7,$8)`,
+      [round.id, Number(p.seat), String(p.user_id), String(p.user_name), idle, lastBet, lastPairs, last213],
     )
     carried++
   }
@@ -641,6 +642,38 @@ export async function changeTableBet(member: Member, bet: number, allowedBets: n
   return { balance: await getBalance(member.id) }
 }
 
+/**
+ * "Bahsi tekrarla": puts the stake of the player's last hand back on an empty spot and charges it now.
+ * Side bets drop off when the balance only covers the main bet.
+ */
+export async function repeatTableBet(member: Member, allowedBets: number[]) {
+  await inTx(async (c) => {
+    const no = await myTable(c, member)
+    const round = await advance(c, no)
+    if (round.phase !== 'bet') throw new Error('Bahis sadece kartlar dağıtılmadan konur.')
+    const r = await c.query(
+      `SELECT id, bet, side_pairs, side_213, last_bet, last_pairs, last_213 FROM blackjack_live WHERE round_id = $1 AND user_id = $2 FOR UPDATE`,
+      [round.id, member.id],
+    )
+    const row = r.rows[0]
+    if (!row) throw new Error('Önce masaya otur.')
+    if (Number(row.bet) > 0) throw new Error('Bahsin zaten masada.')
+    const bet = Number(row.last_bet) || 0
+    if (bet <= 0) throw new Error('Tekrarlanacak bahis yok, çip seçip koy.')
+    if (!isStackedBet(bet, allowedBets)) throw new Error('Son bahsin artık masada yok, yeni çip seç.')
+    let pairs = BJ_SIDE_STAKES.includes(Number(row.last_pairs)) ? Number(row.last_pairs) : 0
+    let t213 = BJ_SIDE_STAKES.includes(Number(row.last_213)) ? Number(row.last_213) : 0
+    if (!(await debitIn(c, member.id, bet + pairs + t213))) {
+      pairs = 0
+      t213 = 0
+      if (!(await debitIn(c, member.id, bet))) throw new Error('Yetersiz Kanka Coin.')
+    }
+    await c.query(`UPDATE blackjack_live SET bet = $2, side_pairs = $3, side_213 = $4, acted = true, ready = false WHERE id = $1`, [row.id, bet, pairs, t213])
+    if (round.endsAt !== null && round.endsAt - Date.now() < BJ_JOIN_GRACE_MS) await setPhase(c, round.id, 'bet', BJ_JOIN_GRACE_MS)
+  })
+  return { balance: await getBalance(member.id) }
+}
+
 /** Insurance costs half the main bet and pays 2:1 when the dealer turns out to have blackjack. With a blackjack in hand this is "even money". */
 export async function insureAtTable(member: Member, take: boolean) {
   await inTx(async (c) => {
@@ -774,7 +807,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
   const { id: roundId, phase } = round
 
   const rows = await pool.query(
-    `SELECT user_id, user_name, ready, leaving, idle, ${SEAT_COLS} FROM blackjack_live WHERE round_id = $1 ORDER BY seat`,
+    `SELECT user_id, user_name, ready, leaving, idle, last_bet, last_pairs, last_213, ${SEAT_COLS} FROM blackjack_live WHERE round_id = $1 ORDER BY seat`,
     [roundId],
   )
   const dealing = phase === 'insurance' || phase === 'play' || phase === 'result'
@@ -784,7 +817,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
   const dealer = !dealing ? [] : reveal ? dealerFull : [dealerFull[0]]
 
   const seats = Array.from({ length: BJ_SEATS }, (_, i) => {
-    const row = rows.rows.find((x) => Number(x.seat) === i + 1) as (SeatRow & { user_id: string; user_name: string; ready: boolean; leaving: boolean; idle: number }) | undefined
+    const row = rows.rows.find((x) => Number(x.seat) === i + 1) as (SeatRow & { user_id: string; user_name: string; ready: boolean; leaving: boolean; idle: number; last_bet: number | string; last_pairs: number | string; last_213: number | string }) | undefined
     if (!row) return null
     const bet = Number(row.bet)
     const handList = dealing ? handsOf(roundId, row) : []
@@ -827,6 +860,8 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
       name: String(row.user_name),
       mine: member ? row.user_id === member.id : false,
       baseBet: bet,
+      /** Stake of the player's last hand, offered back by "Bahsi tekrarla" while the spot is empty. */
+      lastBet: { main: Number(row.last_bet) || 0, pairs: Number(row.last_pairs) || 0, t213: Number(row.last_213) || 0 },
       bet: hands.length ? hands.reduce((a, h) => a + h.stake, 0) : bet,
       hands,
       split: !!row.split,
