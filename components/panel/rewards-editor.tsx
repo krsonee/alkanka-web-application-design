@@ -12,6 +12,14 @@ import { WheelPreview } from '@/components/panel/wheel-preview'
 import { RewardsForecast } from '@/components/panel/rewards-forecast'
 import type { MiniPlayStats } from '@/lib/rewards-forecast'
 
+type RewardTab = 'ozet' | 'cark' | 'sandik' | 'zar'
+const REWARD_TABS: { id: RewardTab; label: string }[] = [
+  { id: 'ozet', label: 'Özet ve tahmin' },
+  { id: 'cark', label: 'Şans çarkı' },
+  { id: 'sandik', label: 'Gizemli sandık' },
+  { id: 'zar', label: 'Zar at' },
+]
+
 const input = 'w-full rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none'
 const label = 'flex flex-col gap-1.5 text-xs font-medium text-muted-foreground'
 
@@ -59,6 +67,7 @@ export function RewardsEditor({
   const [cfg, setCfg] = useState(initial)
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
   const [pending, start] = useTransition()
+  const [tab, setTab] = useState<RewardTab>('ozet')
 
   const patch = <K extends keyof RewardConfig>(key: K, value: Partial<RewardConfig[K]>) =>
     setCfg((c) => ({ ...c, [key]: { ...c[key], ...value } }))
@@ -83,7 +92,28 @@ export function RewardsEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <RewardsForecast config={cfg} winRate={winRate} hidden={hidden} stats={stats} />
+      <div role="tablist" aria-label="Ödül ayarları" className="flex flex-wrap gap-1 rounded-2xl border border-border bg-card p-1">
+        {REWARD_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors',
+              tab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+            )}
+          >
+            {t.label}
+            {t.id !== 'ozet' && hidden.includes(t.id) && <span className="text-[10px] font-bold uppercase opacity-80">gizli</span>}
+          </button>
+        ))}
+      </div>
+      <div hidden={tab !== 'ozet'}>
+        <RewardsForecast config={cfg} winRate={winRate} hidden={hidden} stats={stats} />
+      </div>
+      <div hidden={tab !== 'cark'}>
       <Card icon={Target} game="cark" hidden={hidden.includes('cark')} title="Şans çarkı" hint="8 dilim. Kısa yazı çarkın üstünde görünür, puan üyenin hesabına geçer.">
         <WheelPreview segments={cfg.wheel.segments} winRate={winRate} />
         <Num text="Kaç saatte bir çevirebilir" value={cfg.wheel.cooldownHours} min={1} max={168} onChange={(n) => patch('wheel', { cooldownHours: n })} />
@@ -113,7 +143,9 @@ export function RewardsEditor({
           ))}
         </div>
       </Card>
+      </div>
 
+      <div hidden={tab !== 'sandik'}>
       <Card icon={Gift} game="sandik" hidden={hidden.includes('sandik')} title="Gizemli sandık" hint="Üye sandık seçmez: “Sandığı aç” düğmesine basar, hangi sandığın açılacağını aşağıdaki seçilme şanslarına göre Jako belirler. Açılan sandıktan ödüllerinden biri rastgele çıkar. Ödülleri virgülle yaz (ör. 40, 60, 90).">
         <Num text="Günlük hak" value={cfg.chest.dailyPlays} min={1} max={20} onChange={(n) => patch('chest', { dailyPlays: n })} />
         <div className="grid gap-3 md:grid-cols-3">
@@ -149,7 +181,9 @@ export function RewardsEditor({
           })}
         </div>
       </Card>
+      </div>
 
+      <div hidden={tab !== 'zar'}>
       <Card icon={Dices} game="zar" hidden={hidden.includes('zar')} title="Zar at" hint="İki zar atılır. Önce jackpot (6-6), sonra çift, sonra toplam eşiği kontrol edilir; puan = zar toplamı × çarpan.">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           <Num text="Günlük hak" value={cfg.dice.dailyPlays} min={1} max={20} onChange={(n) => patch('dice', { dailyPlays: n })} />
@@ -160,6 +194,7 @@ export function RewardsEditor({
           <Num text="Düşük toplam çarpanı" value={cfg.dice.lowX} max={10000} onChange={(n) => patch('dice', { lowX: n })} />
         </div>
       </Card>
+      </div>
 
       <div className="sticky bottom-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/95 p-3 backdrop-blur">
         <button type="button" onClick={save} disabled={pending} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">

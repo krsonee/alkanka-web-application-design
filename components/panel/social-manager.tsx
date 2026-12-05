@@ -18,6 +18,7 @@ import {
 import { saveChannelsAction } from '@/app/panel/telegram-actions'
 import { BROADCAST_CHANNELS, type BroadcastSlug } from '@/lib/telegram-channels-shared'
 import { SocialGuide } from '@/components/panel/social-guide'
+import { TelegramTabs } from '@/components/panel/telegram-tabs'
 import type { AdminEntry, AdminSocialAccount } from '@/lib/social'
 import { PLATFORM_LABEL, SOCIAL_PLATFORMS, profileUrl, type SocialEvent, type SocialLinks, type SocialPlatform } from '@/lib/social-shared'
 import { cn } from '@/lib/utils'
@@ -356,14 +357,38 @@ export function SocialManager({
   entries: AdminEntry[]
   api?: ComponentProps<typeof SocialApiForm>
 }) {
+  const pendingAccounts = accounts.filter((a) => a.status === 'pending').length
+  const pendingEntries = entries.filter((e) => e.status === 'pending').length
   return (
     <div className="flex flex-col gap-6">
       <SocialGuide />
-      <LinksForm links={links} />
-  <TelegramChannelsForm links={links} channels={channels} />
-      {api ? <SocialApiForm {...api} /> : null}
-      <AccountsReview accounts={accounts} />
-      <EventsAdmin events={events} entries={entries} />
+      <TelegramTabs
+        label="Sosyal medya bölümleri"
+        legend={false}
+        tabs={[
+          {
+            id: 'hesaplar',
+            label: 'Hesaplar ve kanallar',
+            content: (
+              <div className="flex flex-col gap-6">
+                <LinksForm links={links} />
+                <TelegramChannelsForm links={links} channels={channels} />
+                {api ? <SocialApiForm {...api} /> : null}
+              </div>
+            ),
+          },
+          {
+            id: 'dogrulama',
+            label: pendingAccounts ? `Hesap doğrulama (${pendingAccounts})` : 'Hesap doğrulama',
+            content: <AccountsReview accounts={accounts} />,
+          },
+          {
+            id: 'etkinlikler',
+            label: pendingEntries ? `Etkinlikler (${pendingEntries})` : 'Etkinlikler',
+            content: <EventsAdmin events={events} entries={entries} />,
+          },
+        ]}
+      />
     </div>
   )
 }
