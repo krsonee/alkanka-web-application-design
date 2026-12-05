@@ -23,7 +23,7 @@ export type SearchHit = {
 const LIMIT = 5
 const SETTING_LIMIT = 6
 
-type Row = PanelModule | PanelView | 'account' | 'audit' | 'staff'
+type Row = PanelModule | PanelView | 'account' | 'audit' | 'staff' | 'updates'
 
 /**
  * Screens and settings that sit inside a section, so the menu filter alone cannot find them.
@@ -154,6 +154,7 @@ const SETTINGS: ({ title: string; words?: string; query?: string; anyOf?: PanelM
   { title: 'Zamanlanmış mesajlar', words: 'ileri tarih zamanla okunma oranı', row: 'messages' },
   { title: 'Mesaj şablonları', words: 'hazır şablon', row: 'messages' },
   { title: 'Ayar geçmişi', words: 'geri al eski hali', row: 'audit', query: 's=history' },
+  { title: 'Panel güncellemeleri', words: 'duyuru yenilik değişiklik sürüm notları yeni özellik', row: 'updates' },
   { title: 'Şifre değiştir', words: 'parola', row: 'account' },
   { title: 'İki adımlı doğrulama', words: '2fa yedek kodlar authenticator', row: 'account' },
 ]
@@ -177,7 +178,7 @@ export async function panelSearchAction(raw: string): Promise<SearchHit[]> {
   const needle = lower(q)
   const has = (text: string) => lower(text).includes(needle)
   const can = (m: PanelModule) => session.isOwner || session.permissions.includes(m)
-  const opens = (row: Row) => (row === 'account' ? true : row === 'audit' || row === 'staff' ? session.isOwner : can(rowPermission(row)))
+  const opens = (row: Row) => (row === 'account' || row === 'updates' ? true : row === 'audit' || row === 'staff' ? session.isOwner : can(rowPermission(row)))
 
   /** A section that is a tab on another screen for this account opens there. */
   const address = (row: string, query?: string): Pick<SearchHit, 'tab' | 'href'> => {
