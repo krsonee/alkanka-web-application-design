@@ -983,23 +983,35 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
         tabHome('ambient', can) === 'games' ? getAmbientSettings().catch(miss(null)) : null,
         tabHome('themes', can) === 'games' ? getThemeCatalog().catch(miss(DEFAULT_OFFERS)) : null,
       ])
-      const tables = (
-        <div className="flex flex-col gap-6">
-          <GameStats />
-          <TableMetrics />
-          <OpenTables now={Date.now()} tables={openTables} />
-          <ArenaSettingsEditor
-            settings={mergeArena(content['arena:settings'] as Partial<ArenaSettings> | undefined)}
-            winRate={Number((content['arena:house'] as { winRate?: number } | undefined)?.winRate ?? 40)}
-          />
-        </div>
-      )
-      if (!ambient && !themeCatalog) return tables
       return (
         <TelegramTabs
           label="Oyun bölümleri"
           tabs={[
-            { id: 'tables', label: 'Ayarlar & masalar', content: tables },
+            {
+              id: 'tables',
+              label: 'Oyun ayarları',
+              content: (
+                <ArenaSettingsEditor
+                  settings={mergeArena(content['arena:settings'] as Partial<ArenaSettings> | undefined)}
+                  winRate={Number((content['arena:house'] as { winRate?: number } | undefined)?.winRate ?? 40)}
+                />
+              ),
+            },
+            {
+              id: 'open',
+              label: `Açık masalar (${openTables.length})`,
+              content: <OpenTables now={Date.now()} tables={openTables} />,
+            },
+            {
+              id: 'stats',
+              label: 'İstatistik',
+              content: (
+                <div className="flex flex-col gap-6">
+                  <GameStats />
+                  <TableMetrics />
+                </div>
+              ),
+            },
             ...(ambient ? [{ id: 'ambient', label: 'Masa doluluğu', content: <AmbientEditor settings={ambient} /> }] : []),
             ...(themeCatalog ? [{ id: 'themes', label: 'Masa temaları', content: <ThemeManager catalog={themeCatalog} /> }] : []),
           ]}

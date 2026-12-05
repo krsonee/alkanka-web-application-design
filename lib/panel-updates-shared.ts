@@ -39,6 +39,23 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-oyunlar-sekmeler',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Oyunlar',
+    title: 'Oyunlar bölümü sekmelere ayrıldı: ayarlar en başta',
+    summary:
+      'Oyunlar bölümündeki dört büyük blok (istatistik, masa ölçümleri, açık masalar, oyun ayarları) eskiden alt alta duruyordu ve oyun ayarlarına ulaşmak için sayfanın en altına inmek gerekiyordu. Artık her biri kendi sekmesinde.',
+    body: [
+      '"Oyun ayarları" sekmesi ilk açılan sekmedir: oyun kartları, bahis sınırları, bot ayarları burada.',
+      '"Açık masalar" sekmesinin adında o an açık masa sayısı yazar.',
+      '"İstatistik" sekmesinde oyun istatistikleri ve masa ölçümleri birlikte durur.',
+      '"Masa doluluğu" ve "Masa temaları" sekmeleri yerinde kaldı.',
+    ],
+    steps: ['Sol menüden Oyunlar bölümünü açın.', 'Üstteki sekmelerden istediğiniz bölüme geçin.'],
+    notes: ['Hiçbir ayar, değer ya da yetki değişmedi; sadece ekranın düzeni değişti.'],
+  },
+  {
     id: '2026-12-06-panel-haritasi',
     date: '2026-12-06',
     kind: 'gelistirme',
