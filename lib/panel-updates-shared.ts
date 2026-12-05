@@ -16,6 +16,8 @@ export type PanelUpdate = {
   title: string
   /** One or two sentences shown on the closed card. */
   summary: string
+  /** Exact numbers and limits, each with where it is changed. Shown first when the entry is opened. */
+  facts?: { label: string; value: string }[]
   /** Full explanation, one paragraph per item. */
   body: string[]
   /** Setup or usage, in order. Only for things staff have to do. */
@@ -36,6 +38,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 }
 
 export const PANEL_UPDATES: PanelUpdate[] = [
+  {
+    id: '2026-12-05-duyuru-ayrinti',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Panel · Güncellemeler',
+    title: 'Duyurular kısa satırlar halinde listelenmekte, sayılar ve sınırlar ayrı tabloda gösterilmektedir',
+    summary:
+      'Duyuru listesi ekranda daha az yer kaplayacak şekilde tek satırlık başlıklara dönüştürülmüştür. Açılan duyuruda sınırlar, süreler ve tutarlar "Sayılar ve sınırlar" tablosunda, değiştirildikleri panel alanıyla birlikte yer almaktadır.',
+    facts: [
+      { label: 'Kapalı duyuru', value: 'Tek satır: tür, önem işareti, başlık, tarih' },
+      { label: 'Okunmamış işareti', value: 'Satır başındaki altın nokta ve kalın başlık' },
+      { label: 'Açık duyuru', value: 'Özet, Sayılar ve sınırlar, ayrıntı, adımlar, dikkat edilecekler, panel bağlantısı' },
+    ],
+    body: [
+      'Daha önce her duyuru özetiyle birlikte büyük bir kart olarak gösterildiği için okunmamış duyurular sayfayı uzatmaktaydı. Duyurular artık kapalı gelir ve yalnızca başlıkları görünür; ayrıntı, başlığa tıklandığında aynı satırın altında açılır. Aynı anda yalnızca bir duyuru açık kalır.',
+      'Oyun sınırları, süreler, tutarlar gibi kesin değer içeren duyurularda bu değerler ayrı bir tabloda verilir. Tabloda her değerin panelde hangi bölümden ve hangi alandan değiştirildiği, değiştirilemiyorsa bunun açıkça belirtildiği yazar.',
+      '"Okunmamış" süzgecindeyken açtığınız duyuru, okuma sırasında listeden kaybolmaz; süzgeç değiştirildiğinde listeden çıkar.',
+    ],
+    where: { label: 'Ayarlar → Güncellemeler', href: '/panel?b=updates' },
+  },
   {
     id: '2026-12-05-panel-guncellemeler',
     date: '2026-12-05',
@@ -64,21 +86,35 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     area: 'Oyunlar · Bilardo',
     title: "Bilardo bot maçlarına günlük kazanç sınırı getirilmiştir",
     summary:
-      'Bilardo bot maçlarında bir üyenin bir günde elde edebileceği net kazanç, Kafa Topu ve Kafa Basketbolu ile aynı şekilde sınırlandırılmıştır.',
+      'Bir üyenin Bilardo bot maçlarından bir günde kazanabileceği net kâr en fazla 3.000 KC olarak sınırlandırılmıştır. Sınır, panelde Oyunlar → Bilardo kartı → "Bota karşı günlük kâr sınırı (KC)" alanından değiştirilir.',
+    facts: [
+      { label: 'Varsayılan günlük kâr sınırı', value: '3.000 KC (üye başına, yalnızca Bilardo bot maçları)' },
+      { label: 'Panelden girilebilecek değer', value: '0 ile 10.000.000 KC arası, 100 KC adımlarla' },
+      { label: 'Sınırın değiştirildiği yer', value: 'Oyunlar → Bilardo kartı → "Bota karşı günlük kâr sınırı (KC)"' },
+      { label: 'Sıfırlanma zamanı', value: 'Her gün Türkiye saatiyle 00.00' },
+      { label: 'Sınır dolduğunda', value: 'Galibiyette yalnızca bahis iade edilir, kâr ödenmez' },
+      { label: 'Asgari galibiyet süresi', value: '40 saniye; daha kısa sürede biten galibiyet beraberlik sayılır ve bahis iade edilir (değiştirilemez)' },
+      { label: 'Ortak sınır', value: 'Yok. Bilardo sınırı ayrı sayılır, Kafa Topu ve Kafa Basketbolu sınırına eklenmez' },
+    ],
     body: [
-      'Bilardo oyunu maç sonunda skor bildirmemekte, yalnızca kazanıldığı veya kaybedildiği bilgisini iletmektedir. Bu nedenle sonucun sunucu tarafından skor üzerinden doğrulanması mümkün değildir. Olası kötüye kullanımın etkisini sınırlamak amacıyla Bilardo bot maçları günlük bot kârı sınırına bağlanmıştır.',
-      'Varsayılan sınır günlük 3.000 KC net kazançtır. Sınıra ulaşan üye o gün bot maçı oynamaya devam edebilir; ancak sınırın üzerindeki galibiyetler için ödeme yapılmaz. Sınır her gün Türkiye saatiyle gece yarısı sıfırlanır.',
+      'Bilardo oyunu maç sonunda skor bildirmemekte, yalnızca maçın kazanıldığı veya kaybedildiği bilgisini iletmektedir. Bu bilgi üyenin tarayıcısından geldiği için sunucu tarafından skor üzerinden doğrulanamaz. Olası kötüye kullanımın etkisini sınırlamak amacıyla Bilardo bot maçları günlük kâr sınırına bağlanmıştır.',
+      'Sınır, üyenin o gün Bilardo bot maçlarında elde ettiği net kârın (kazanılanlardan kaybedilen bahisler düşüldükten sonra kalan tutar) toplamı üzerinden hesaplanır. Örnek: Sınır 3.000 KC iken üye gün içinde 2.500 KC net kâr etmişse, bir sonraki galibiyetinde en fazla 500 KC kâr alır; o andan sonraki galibiyetlerde yalnızca bahsi iade edilir.',
+      'Sınıra ulaşan üye oynamaya devam edebilir. Kaybedilen maçlarda bahis her zaman olduğu gibi düşülür; kayıplar net kârı azalttığı için üye gün içinde yeniden kâr alanı kazanabilir.',
+      'Kampanya çarpanı işleyen maçlarda sınır, çarpan uygulandıktan sonraki kâr üzerinden uygulanır. Aynı anda gönderilen birden fazla sonuç sınırı aşamaz; sonuçlar sırayla işlenir.',
+      'Sistem canlı ortamda sahte galibiyet bildirimiyle denenmiştir: maç başladıktan 6 saniye sonra gönderilen sahte galibiyet "Berabere, bahis iade edildi" olarak sonuçlanmıştır. 45 saniye sonra gönderilen sahte galibiyet ise kabul edilmiştir; Bilardo\'da süre kontrolü tek başına yeterli olmadığından asıl koruma bu günlük sınırdır.',
     ],
     steps: [
-      'Panelde "Oyunlar" bölümünü açın.',
-      'Bilardo oyun kartını bulun.',
-      'Günlük bot kârı sınırı alanına istediğiniz tutarı girin ve kaydedin.',
+      'Sol menüde "Oyunlar" bölümünü açın.',
+      'Oyun kartları arasında "Bilardo" kartını bulun.',
+      'Kartta "Bota karşı günlük kâr sınırı (KC)" alanına yeni tutarı yazın. Sınırı tamamen kapatmak, yani bot maçında hiç kâr verilmemesini sağlamak için 0 yazın.',
+      'Sayfanın altındaki "Kaydet" düğmesine basın. Değişiklik kaydedildiği anda geçerli olur ve panel kayıtlarına "Bilardo bota karşı günlük kâr sınırı eski → yeni KC" satırı olarak düşer.',
     ],
     notes: [
-      'Oyuncuya karşı oynanan Bilardo masaları bu sınırdan etkilenmez.',
-      'Sınırı yükseltmek kötüye kullanım riskini de artırır; değişiklik yapmadan önce ana yöneticiye danışılması önerilir.',
+      'Oyuncuya karşı (üyeler arası) oynanan Bilardo masaları bu sınırdan etkilenmez.',
+      'Sınırı yükseltmek kötüye kullanım riskini artırır; değişiklik yapmadan önce ana yöneticiye danışılması önerilir.',
+      'Üye "kazandım ama coin gelmedi / sadece bahsim döndü" derse önce o gün Bilardo bot maçlarından ne kadar net kâr ettiğine bakınız; sınır dolmuşsa bu bir hata değildir.',
     ],
-    where: { label: 'Oyunlar', href: '/panel?b=games' },
+    where: { label: 'Oyunlar → Bilardo kartı', href: '/panel?b=games' },
     important: true,
   },
   {
@@ -88,22 +124,35 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     area: 'Oyunlar · Kafa Topu, Kafa Basketbolu',
     title: 'Kafa Topu ve Kafa Basketbolu bot maçlarının sonucu artık sunucu tarafından denetlenmektedir',
     summary:
-      'Süresi dolmadan bildirilen galibiyetler ve olağan dışı skorlar kazanç olarak kabul edilmemekte, bahis iade edilerek beraberlik sayılmaktadır.',
+      'Süresi dolmadan bildirilen galibiyetler ve olağan dışı skorlar beraberlik sayılmakta, bahis iade edilmektedir. İki oyunun toplamında üye başına günlük kâr sınırı 3.000 KC olup Oyunlar → Kafa Topu / Kafa Basketbolu kartından değiştirilir.',
+    facts: [
+      { label: 'Varsayılan günlük kâr sınırı', value: '3.000 KC (üye başına, Kafa Topu + Kafa Basketbolu bot maçlarının toplamı)' },
+      { label: 'Panelden girilebilecek değer', value: '0 ile 10.000.000 KC arası, 100 KC adımlarla' },
+      { label: 'Sınırın değiştirildiği yer', value: 'Oyunlar → Kafa Topu kartı veya Kafa Basketbolu kartı → "Bota karşı günlük kâr sınırı (KC)". Her iki kartta ayrı alan vardır; sınır, maçın oynandığı oyunun kartındaki değerdir' },
+      { label: 'Sıfırlanma zamanı', value: 'Her gün Türkiye saatiyle 00.00' },
+      { label: 'Asgari maç süresi', value: '55 saniye (maç 60 saniyedir). Daha erken bildirilen galibiyet beraberlik sayılır (değiştirilemez)' },
+      { label: 'Kafa Topu skor sınırı', value: 'En fazla 15 gol ve en fazla 10 gol fark. Aşan skor beraberlik sayılır (değiştirilemez)' },
+      { label: 'Kafa Basketbolu skor sınırı', value: 'En fazla 45 sayı ve en fazla 35 sayı fark. Aşan skor beraberlik sayılır (değiştirilemez)' },
+      { label: 'Kural dışı sonuçta', value: 'Maç beraberlik olarak kapanır, bahis eksiksiz iade edilir, maç görevlerde sayılmaz' },
+    ],
     body: [
       'Daha önce bu iki oyunda maç sonucu doğrudan üyenin tarayıcısından bildirilmekte ve sunucu tarafından ayrıca doğrulanmamaktaydı. Bu açık, bazı hesaplar tarafından haksız kazanç elde etmek için kullanılmıştır.',
-      'Yapılan düzenleme ile maçın başladığı an sunucuya kaydedilmektedir. Maç süresi (55 saniye) dolmadan bildirilen galibiyetler ile oyunda gerçekçi olarak ulaşılamayacak skorlar galibiyet sayılmamakta; maç beraberlik olarak kapatılmakta ve üyenin bahsi iade edilmektedir.',
-      'Ek olarak, bu iki oyunda bir üyenin bot maçlarından bir günde elde edebileceği net kazanç sınırlandırılmıştır. Varsayılan sınır günlük 3.000 KC olup oyun kartından değiştirilebilir.',
-      'Sistem canlı ortamda sahte galibiyet bildirimi ile denenmiş; her iki oyunda da sonuç "Berabere, bahis iade edildi" olarak sonuçlanmıştır.',
+      'Yapılan düzenleme ile maçın başladığı an sunucuya kaydedilmektedir. Maç süresi dolmadan (55 saniyeden önce) bildirilen galibiyetler ile oyunda gerçekçi olarak ulaşılamayacak skorlar galibiyet sayılmamakta; maç beraberlik olarak kapatılmakta ve üyenin bahsi iade edilmektedir.',
+      'Ek olarak, bu iki oyunda bir üyenin bot maçlarından bir günde elde edebileceği net kâr sınırlandırılmıştır. Sınır iki oyunun toplamına uygulanır: Örneğin üye Kafa Topu\'nda 2.000 KC net kâr ettiyse, aynı gün Kafa Basketbolu\'nda en fazla 1.000 KC daha kâr edebilir. Sınır dolduktan sonraki galibiyetlerde yalnızca bahis iade edilir.',
+      'Sistem canlı ortamda sahte galibiyet bildirimiyle denenmiş; her iki oyunda da sonuç "Berabere, bahis iade edildi" olarak sonuçlanmıştır.',
     ],
     steps: [
-      'Panelde "Oyunlar" bölümünü açın.',
-      'Kafa Topu veya Kafa Basketbolu kartında günlük bot kârı sınırı alanını kontrol edin.',
-      'Gerekirse tutarı değiştirip kaydedin.',
+      'Sol menüde "Oyunlar" bölümünü açın.',
+      'Oyun kartları arasında "Kafa Topu" ve "Kafa Basketbolu" kartlarını bulun.',
+      'Her iki kartta "Bota karşı günlük kâr sınırı (KC)" alanına aynı tutarı yazmanız önerilir; böylece hangi oyunda oynanırsa oynansın aynı sınır geçerli olur. Bot maçında hiç kâr verilmemesi için 0 yazın.',
+      'Sayfanın altındaki "Kaydet" düğmesine basın. Değişiklik anında geçerli olur ve panel kayıtlarına eski ve yeni değerle birlikte yazılır.',
     ],
     notes: [
-      'Üyelerden "maçı kazandım ama berabere yazdı" şeklinde bir bildirim gelirse, maçın erken bitip bitmediği ve günlük sınırın dolup dolmadığı kontrol edilmelidir.',
+      'Süre ve skor sınırları kodda sabittir, panelden değiştirilemez; panelden değiştirilebilen tek değer günlük kâr sınırıdır.',
+      'Üyelerden "maçı kazandım ama berabere yazdı" şeklinde bir bildirim gelirse önce maçın 55 saniyeden önce bitip bitmediği, skorun yukarıdaki sınırları aşıp aşmadığı ve o günkü kâr sınırının dolup dolmadığı kontrol edilmelidir.',
+      'Oyuncuya karşı (üyeler arası) masalar şimdilik yalnızca 0 KC bahisle açılabilmektedir.',
     ],
-    where: { label: 'Oyunlar', href: '/panel?b=games' },
+    where: { label: 'Oyunlar → Kafa Topu / Kafa Basketbolu kartı', href: '/panel?b=games' },
     important: true,
   },
   {
@@ -114,6 +163,15 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Çok kısa süren bot galibiyetlerinde bahis artık kaybedilmemektedir',
     summary:
       'Asgari oyun süresinin altında biten galibiyetler önceden kayıp sayılıp bahis yakılırken, artık beraberlik sayılmakta ve bahis üyeye iade edilmektedir.',
+    facts: [
+      { label: 'Tavla', value: 'En az 60 saniye' },
+      { label: 'Okey (bot masası)', value: 'En az 45 saniye' },
+      { label: 'Bilardo', value: 'En az 40 saniye' },
+      { label: 'Kafa Topu, Kafa Basketbolu', value: 'En az 50 saniye (ayrıca 55 saniyelik maç süresi kontrolü uygulanır)' },
+      { label: 'Diğer bot oyunları', value: 'En az 30 saniye' },
+      { label: 'Süre altında biten galibiyet', value: 'Beraberlik; bahis iade edilir, maç görevlerde sayılmaz' },
+      { label: 'Panelden değiştirilebilir mi', value: 'Hayır, bu süreler kodda sabittir' },
+    ],
     body: [
       'Bot maçlarında, belirlenen asgari süreden daha kısa sürede biten galibiyetler kötüye kullanımı önlemek amacıyla kabul edilmemektedir. Ancak önceki uygulamada bu maçlar kayıp olarak işleniyor ve üyenin bahsi geri verilmiyordu. Bu durum, hızlı oynayan üyelerin haksız yere coin kaybetmesine neden olmuştur.',
       'Düzeltme ile bu tür maçlar beraberlik olarak kaydedilmekte ve bahis eksiksiz iade edilmektedir. Bu maçlar oyun sayan görevlerde ve şartlarda sayılmaz.',
@@ -148,6 +206,13 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Mail şablonları ve mail onayı ayarı panelden yönetilebilmektedir',
     summary:
       'Hesap onayı ve şifre sıfırlama e-postalarının metni panelden düzenlenebilir; mail onayının zorunlu olup olmayacağı panelden belirlenebilir.',
+    facts: [
+      { label: 'Ayarın yeri', value: 'Üyeler → üst şerit → "Mail ayarları"' },
+      { label: 'Kullanılabilen etiketler', value: '{{ad}} kullanıcı adı, {{link}} bağlantı, {{sure}} geçerlilik süresi' },
+      { label: 'Zorunlu etiket', value: '{{link}}; bulunmayan şablon kaydedilmez' },
+      { label: 'Şifre sıfırlama bağlantısının süresi', value: '15 dakika' },
+      { label: 'Gönderen adres', value: 'Alkanka <info@alkanka.online>' },
+    ],
     body: [
       'Üyelere gönderilen hesap onayı ve şifre sıfırlama e-postaları artık Alkanka panelinden düzenlenebilmektedir. Şablon alanı boş bırakılırsa sistemin hazır şablonu kullanılır.',
       'Şablonlarda şu etiketler kullanılabilir: {{ad}} üyenin kullanıcı adını, {{link}} onay veya sıfırlama bağlantısını, {{sure}} bağlantının geçerlilik süresini gösterir. {{link}} etiketi bulunmayan bir şablon, üyenin bağlantıya ulaşamaması sonucunu doğuracağı için kaydedilmez.',
@@ -225,6 +290,13 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Turnuvalar Telegram üzerinden duyurulabilmekte ve katılımcılara özel mesaj gönderilebilmektedir',
     summary:
       'Her turnuva için ana kanala, sohbet grubuna ve katılımcılara özel mesajla duyuru yapılabilir. Yeni açılan turnuvalar ana kanalda otomatik olarak duyurulur.',
+    facts: [
+      { label: 'Duyurunun yeri', value: 'Turnuvalar → turnuva kartı → "Telegram\'da duyur"' },
+      { label: 'Duyuru türleri', value: 'Turnuva açıldı, Kayıtlar kapanıyor, Turnuva başladı' },
+      { label: 'Tekrar gönderim engeli', value: 'Aynı duyuru 2 dakika içinde ikinci kez gönderilmez' },
+      { label: 'Otomatik "Yeni turnuva" postu', value: 'Ana kanal ve sohbet grubu; formun son adımındaki "Açılınca ana kanalda duyur" ile kapatılır (varsayılan açık)' },
+      { label: 'Kayıt şartı', value: 'Üyenin Telegram hesabı siteye bağlı olmalı' },
+    ],
     body: [
       'Panelde her turnuva kartında "Telegram\'da duyur" bölümü bulunmaktadır. Buradan "Turnuva açıldı", "Kayıtlar kapanıyor" ve "Turnuva başladı" duyuruları ana kanala, sohbet grubuna ve dilenirse turnuvaya katılan üyelere özel mesaj olarak gönderilebilir. Aynı duyurunun art arda gönderilmesini önlemek için iki dakika içinde aynı duyuru tekrar gönderilmez.',
       'Yeni bir turnuva kaydedildiğinde ana kanala ve sohbet grubuna otomatik "Yeni turnuva" postu gönderilir. Turnuva formunun son adımındaki "Açılınca ana kanalda duyur" seçeneği ile bu otomatik gönderim kapatılabilir.',
@@ -319,6 +391,12 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Bot maçlarındaki günlük 1.500 KC ve 15 galibiyet sınırı kaldırılmıştır',
     summary:
       'Bot maçlarında genel olarak uygulanan günlük kazanç ve galibiyet sınırı kaldırılmış, buna karşılık botların oyun gücü artırılmıştır.',
+    facts: [
+      { label: 'Kaldırılan sınır', value: 'Bütün bot maçlarında günlük 1.500 KC kazanç ve 15 galibiyet' },
+      { label: 'Şu an sınırı olmayan bot oyunları', value: 'Tavla, Okey (bot masası) ve diğer bot oyunları' },
+      { label: 'Şu an sınırı olan bot oyunları', value: 'Kafa Topu + Kafa Basketbolu (toplam günlük 3.000 KC) ve Bilardo (ayrı, günlük 3.000 KC). Değiştirilen yer: Oyunlar → oyun kartı → "Bota karşı günlük kâr sınırı (KC)"' },
+      { label: 'Bot zorluğu', value: 'Bilardo ve Kafa Topu varsayılan "Zor"; Tavla botu daha az rastgele hamle yapar' },
+    ],
     body: [
       'Bot maçlarında daha önce bütün oyunlar için geçerli olan günlük 1.500 KC kazanç ve 15 galibiyet sınırı kaldırılmıştır.',
       'Bu değişiklikle birlikte botlar zorlaştırılmıştır: Tavla botu daha az rastgele hamle yapmakta, Bilardo ve Kafa Topu botları varsayılan olarak "Zor" seviyesinde oynamaktadır.',
@@ -378,6 +456,11 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Kalabalık turnuva kayıtlarında sitenin yavaşlaması önlenmiştir',
     summary:
       'Aynı anda çok sayıda üyenin kayıt olduğu durumlarda kayıtlar sıraya alınmakta, site diğer işlemler için açık kalmaktadır.',
+    facts: [
+      { label: 'Aynı anda işlenen kayıt', value: 'Sunucu başına en fazla 3 bekleyen kayıt' },
+      { label: 'Bir kaydın en uzun bekleme süresi', value: '8 saniye; aşılırsa üyeye "yoğunluk var" uyarısı gösterilir' },
+      { label: 'Panelden değiştirilebilir mi', value: 'Hayır' },
+    ],
     body: [
       'Turnuvaya kayıt isteği önce ön kontrolden geçirilir; ardından sınırlı sayıda istek aynı anda işlenir. Bu sayede yoğun kayıt anlarında veritabanı bağlantıları tükenmez.',
       'Çok yoğun anlarda bazı üyeler "Şu anda yoğunluk var, birkaç saniye sonra tekrar deneyin" uyarısı görebilir. Bu bir hata değildir; üyenin kısa süre sonra tekrar denemesi yeterlidir.',
@@ -408,6 +491,10 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     title: 'Stüdyo üretimleri sayfadan ayrılsanız da arka planda devam etmektedir',
     summary:
       'Görsel, sticker, hareketlendirme ve hareketli banner üretimleri artık sunucuda sürmekte; panelde başka bir bölüme geçmek üretimi iptal etmemektedir.',
+    facts: [
+      { label: 'Yarıda kalmış sayılma süresi', value: '15 dakika' },
+      { label: 'Süren işlerin görüldüğü yer', value: 'Stüdyo ekranının üstündeki şerit; diğer bölümlerde küçük gösterge' },
+    ],
     body: [
       'Daha önce üretim sırasında sayfa değiştirildiğinde iş yarıda kalıyordu. Artık üretim başlatıldıktan sonra sunucuda tamamlanır.',
       'Stüdyo ekranının üstünde süren işler şerit olarak gösterilir. Panelin diğer bölümlerinde ise küçük bir gösterge üretimin sürdüğünü bildirir; iş bitince sonuç Stüdyo listesinde görünür.',
