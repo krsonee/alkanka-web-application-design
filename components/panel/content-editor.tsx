@@ -30,6 +30,7 @@ import { useActionPulse } from '@/components/panel/flash'
 import { panelSearchAction, type SearchHit } from '@/app/panel/search-actions'
 import { cn } from '@/lib/utils'
 import { MERGED_ROWS, PANEL_GROUPS, PANEL_VIEWS, TELEGRAM_MODULES, foldedInto, type PanelModule, type PanelView } from '@/lib/panel-modules'
+import { ChevronDown as GroupChevron, History as RecentIcon, Star as PinStar } from 'lucide-react'
 
 type PanelTab = PanelModule | PanelView | 'staff' | 'account' | 'audit' | 'dashboard' | 'moderation' | 'updates'
 
@@ -188,6 +189,20 @@ export function ContentEditor({
   const [loading, startLoading] = useTransition()
   const [tab, setTab] = useState<PanelTab>(initialTab as PanelTab)
   const [filter, setFilter] = useState('')
+  const [prefs, setPrefs] = useState<NavPrefs>(EMPTY_PREFS)
+  useEffect(() => {
+    setPrefs(readPrefs())
+  }, [])
+  const savePrefs = (next: NavPrefs) => {
+    setPrefs(next)
+    try {
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+    } catch {}
+  }
+  const togglePin = (id: string) =>
+    savePrefs({ ...prefs, pins: prefs.pins.includes(id) ? prefs.pins.filter((p) => p !== id) : [...prefs.pins, id].slice(-PINS_MAX) })
+  const toggleGroup = (id: string) =>
+    savePrefs({ ...prefs, closed: prefs.closed.includes(id) ? prefs.closed.filter((c) => c !== id) : [...prefs.closed, id] })
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     if (!loading) {
@@ -278,6 +293,10 @@ export function ContentEditor({
     if (guard.count && !(await askConfirm('Kaydedilmemiş değişiklikler var. Kaydetmeden çıkılsın mı?'))) return
     guard.clear()
     setTab(id)
+    if (id !== 'dashboard') {
+      const latest = readPrefs()
+      savePrefs({ ...latest, recent: [id, ...latest.recent.filter((r) => r !== id)].slice(0, RECENT_MAX) })
+    }
     window.scrollTo({ top: 0 })
     startLoading(() => router.push(id === 'dashboard' ? '/panel' : `/panel?b=${id}`, { scroll: false }))
   }
@@ -359,17 +378,66 @@ export function ContentEditor({
               {hasModeration && <NavButton active={tab === 'moderation'} onClick={() => pick('moderation')} label="Moderasyon kuyruğu" pending={totalPending} icon={Inbox} />}
             </div>
           )}
+          {!q &&
+            (() => {
+              const all = groups.flatMap((g) => g.items)
+              const byId = (id: string) => all.find((i) => i.id === id)
+              const pinned = prefs.pins.map(byId).filter((i): i is NavItem => !!i)
+              const recent = prefs.recent.filter((id) => !prefs.pins.includes(id)).map(byId).filter((i): i is NavItem => !!i).slice(0, RECENT_MAX)
+              return (
+                <>
+                  {pinned.length > 0 && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="flex items-center gap-2 px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-primary">
+                        <PinStar className="size-3.5" aria-hidden="true" />
+                        Sabitlenenler
+                      </span>
+                      {pinned.map((i) => (
+                        <NavRow key={i.id} item={i} active={tab === i.id} pinned onPick={() => pick(i.id)} onPin={() => togglePin(i.id)} />
+                      ))}
+                    </div>
+                  )}
+                  {recent.length > 0 && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="flex items-center gap-2 px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        <RecentIcon className="size-3.5" aria-hidden="true" />
+                        Son açılanlar
+                      </span>
+                      {recent.map((i) => (
+                        <NavRow key={i.id} item={i} active={tab === i.id} pinned={false} onPick={() => pick(i.id)} onPin={() => togglePin(i.id)} />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           {shown.map((g) => {
             const Icon = GROUP_ICONS[g.id] ?? Wrench
+            const hasCurrent = g.items.some((i) => i.id === tab)
+            const open = !!q || hasCurrent || !prefs.closed.includes(g.id)
+            const waiting = g.items.reduce((n, i) => n + (i.id === 'updates' ? 0 : i.pending), 0)
             return (
               <div key={g.id} className="flex flex-col gap-0.5">
-                <span className="flex items-center gap-2 px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => !q && !hasCurrent && toggleGroup(g.id)}
+                  className="flex items-center gap-2 rounded-md px-2 pb-1 pt-0.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground max-lg:min-h-9"
+                >
                   <Icon className="size-3.5" aria-hidden="true" />
-                  {g.label}
-                </span>
-                {g.items.map((i) => (
-                  <NavButton key={i.id} active={tab === i.id} onClick={() => pick(i.id)} label={i.label} pending={i.pending} />
-                ))}
+                  <span className="flex-1">{g.label}</span>
+                  {!open && waiting > 0 && (
+                    <span className="rounded-full bg-destructive px-1.5 text-[11px] font-bold normal-case tabular-nums text-destructive-foreground">
+                      {waiting > 99 ? '99+' : waiting}
+                      <span className="sr-only"> bekleyen</span>
+                    </span>
+                  )}
+                  <GroupChevron className={cn('size-3.5 transition-transform', open ? 'rotate-0' : '-rotate-90')} aria-hidden="true" />
+                </button>
+                {open &&
+                  g.items.map((i) => (
+                    <NavRow key={i.id} item={i} active={tab === i.id} pinned={prefs.pins.includes(i.id)} onPick={() => pick(i.id)} onPin={() => togglePin(i.id)} />
+                  ))}
               </div>
             )
           })}
@@ -618,6 +686,45 @@ function NavButton({ active, onClick, label, pending, icon: Icon }: { active: bo
         </span>
       )}
     </button>
+  )
+}
+
+type NavPrefs = { pins: string[]; recent: string[]; closed: string[] }
+const PREFS_KEY = 'alk_panel_nav'
+const EMPTY_PREFS: NavPrefs = { pins: [], recent: [], closed: [] }
+const PINS_MAX = 8
+const RECENT_MAX = 5
+
+// Pins, recent sections and folded groups are a per-device layout choice, not panel data.
+function readPrefs(): NavPrefs {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? 'null') as Partial<NavPrefs> | null
+    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+    return { pins: list(raw?.pins), recent: list(raw?.recent), closed: list(raw?.closed) }
+  } catch {
+    return EMPTY_PREFS
+  }
+}
+
+function NavRow({ item, active, pinned, onPick, onPin }: { item: NavItem; active: boolean; pinned: boolean; onPick: () => void; onPin: () => void }) {
+  return (
+    <div className="group/row relative flex flex-col" title={item.hint}>
+      <NavButton active={active} onClick={onPick} label={item.label} pending={item.pending} />
+      <button
+        type="button"
+        onClick={onPin}
+        aria-pressed={pinned}
+        aria-label={pinned ? `${item.label} sabitlemesini kaldır` : `${item.label} bölümünü sabitle`}
+        className={cn(
+          'absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md transition-opacity focus-visible:opacity-100',
+          item.pending > 0 ? 'right-9' : '',
+          pinned ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100 max-lg:opacity-60',
+          active ? 'text-primary-foreground hover:bg-primary-foreground/15' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+        )}
+      >
+        <PinStar className={cn('size-3.5', pinned && 'fill-current')} aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 
