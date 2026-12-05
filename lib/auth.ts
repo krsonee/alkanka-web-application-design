@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { checkPhone } from './phone'
 import { pool } from '@/lib/db'
 import { mailEnabled, sendResetMail, sendVerifyMail } from '@/lib/mail'
 import { getMailSettings } from '@/lib/mail-settings'
@@ -98,7 +99,12 @@ export const auth = betterAuth({
       if (rows.length) {
         throw new APIError('BAD_REQUEST', { message: 'Bu kullanıcı adı alınmış, başka bir tane dene.' })
       }
-      return { context: { ...ctx, body: { ...ctx.body, name } } }
+      const phone = checkPhone(ctx.body?.phone)
+      if (!phone.ok) throw new APIError('BAD_REQUEST', { message: phone.message })
+      const body: Record<string, unknown> = { ...ctx.body, name }
+      if (phone.phone) body.phone = phone.phone
+      else delete body.phone
+      return { context: { ...ctx, body } }
     }),
     // One active device per member: a fresh login revokes every other session.
     after: createAuthMiddleware(async (ctx) => {

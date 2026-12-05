@@ -24,11 +24,12 @@ export function rewardText(reward: Reward, badgeName?: string | null) {
   return `+${reward.amount.toLocaleString('tr-TR')} ${rewardMeta(reward.kind).unit}`
 }
 
-export type MarketCategory = 'firsat' | 'sponsor' | 'alkanka' | 'avatar' | 'tema'
+export type MarketCategory = 'firsat' | 'yeter' | 'sponsor' | 'alkanka' | 'avatar' | 'tema'
 
 /** 'firsat' lists the products that are cheaper for members who finished a task; the site hides the tab while there are none. */
 export const MARKET_CATEGORIES: { id: MarketCategory; label: string }[] = [
   { id: 'firsat', label: 'Görevli fırsatlar' },
+  { id: 'yeter', label: 'Coinim yetiyor' },
   { id: 'sponsor', label: 'Sponsor ödülleri' },
   { id: 'alkanka', label: 'Site içi ödüller' },
   { id: 'avatar', label: 'Avatar & kapak' },

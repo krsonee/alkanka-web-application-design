@@ -1,5 +1,6 @@
 'use client'
 
+import { PHONE_RULE_TEXT, checkPhone } from '@/lib/phone'
 import { useEffect, useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -87,7 +88,12 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
     const email = String(form.get('email') ?? '').trim()
     const password = String(form.get('password') ?? '')
     const name = String(form.get('username') ?? '').trim()
-    const phone = String(form.get('phone') ?? '').replace(/[^\d+]/g, '').slice(0, 16)
+    const phoneCheck = checkPhone(form.get('phone'))
+    if (mode === 'kayit' && !phoneCheck.ok) {
+      setError(phoneCheck.message)
+      return
+    }
+    const phone = phoneCheck.ok ? phoneCheck.phone : null
     setError(null)
     setNotice(null)
     setPending(true)
@@ -286,7 +292,7 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
               )}
               {isRegister && (
                 <>
-                  <Field label="Telefon (isteğe bağlı)" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="05XX XXX XX XX" maxLength={20} />
+                  <Field label="Telefon (isteğe bağlı)" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="90 5XX XXX XX XX" maxLength={20} pattern="[\s+\-()]*9[\s\-()]*0[\s\-()]*5([\s\-()]*\d){9}[\s\-()]*" title={PHONE_RULE_TEXT} />
                   <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
                     <input type="checkbox" required className="mt-0.5 accent-[var(--primary)]" />
                     <span>
