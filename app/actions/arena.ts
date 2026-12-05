@@ -8,7 +8,7 @@ import { notifyTable } from '@/lib/pvp/table-events'
 import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/member'
 import { getArenaSettings } from '@/lib/arena-server'
 import { CLIENT_SETTLED } from '@/lib/solo-sessions'
-import { ARENA_META, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
+import { ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
 import {
   bjAct,
   bjActionCost,
@@ -54,6 +54,13 @@ async function member() {
 const MIN_WIN_SECONDS: Record<string, number> = { tavla: 60, okey: 45, bilardo: 40, 'kafa-topu': 50, 'kafa-basketbolu': 50 }
 const SCORE_GAMES = ['kafa-topu', 'kafa-basketbolu']
 const MAX_SCORE = 60
+/** Score games run a 60 second clock after kick-off; a little slack for a slow phone. */
+const MATCH_SECONDS = 55
+/** Beyond these a win against the bot is not believable and only the stake goes back. */
+const SCORE_SANITY: Record<string, { goals: number; margin: number }> = {
+  'kafa-topu': { goals: 15, margin: 10 },
+  'kafa-basketbolu': { goals: 45, margin: 35 },
+}
 
 function scoreMatches(result: 'win' | 'draw', score?: { for: number; against: number }) {
   if (!score) return false
@@ -86,7 +93,9 @@ export async function markBotGameStarted(sessionId: string) {
   try {
     const m = await member()
     await pool.query(
-      `UPDATE solo_sessions SET state = COALESCE(state, '{}'::jsonb) || '{"started":true}'::jsonb
+      `UPDATE solo_sessions
+          SET state = COALESCE(state, '{}'::jsonb)
+            || jsonb_build_object('started', true, 'kickoff', COALESCE(state->'kickoff', to_jsonb(floor(extract(epoch FROM now()))::bigint)))
         WHERE id = $1 AND user_id = $2 AND status = 'acik'`,
       [sessionId, m.id],
     )
@@ -156,8 +165,9 @@ export async function noteBotEnd(sessionId: string, score: Score) {
     await pool.query(
       `UPDATE solo_sessions
           SET state = COALESCE(state, '{}'::jsonb) || jsonb_build_object('final', jsonb_build_object('for', $3::int, 'against', $4::int))
-        WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($5::text[]) AND state->>'started' = 'true'`,
-      [sessionId, m.id, s.for, s.against, SCORE_GAMES],
+        WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($5::text[]) AND state->>'started' = 'true'
+          AND (state->>'kickoff')::numeric <= extract(epoch FROM now()) - $6`,
+      [sessionId, m.id, s.for, s.against, SCORE_GAMES, MATCH_SECONDS],
     )
     return { ok: true as const }
   } catch (e) {
@@ -200,9 +210,11 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
     return await withBotPayoutGate([m.id], async () => {
       // A final whistle already noted for this match wins over a late "left the table" or a lost result.
       const noted = await pool.query(
-        `SELECT state->'final' AS final FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($3::text[])`,
+        `SELECT state->'final' AS final, extract(epoch FROM now()) - (state->>'kickoff')::numeric AS played
+           FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = ANY($3::text[])`,
         [sessionId, m.id, SCORE_GAMES],
       )
+      const played = noted.rows[0]?.played == null ? null : Number(noted.rows[0].played)
       const whistle = validScore(noted.rows[0]?.final)
       if (whistle) {
         score = whistle
@@ -239,10 +251,23 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
       let final: 'win' | 'loss' | 'draw' = result === 'win' || result === 'draw' ? result : 'loss'
       let note: string | undefined
       // A win sooner than a real match can be is not paid, but it is not a loss either: the stake goes back.
-      const voided = final === 'win' && Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30)
+      let voided = final === 'win' && Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30)
       if (voided) {
         final = 'draw'
         note = 'Oyun çok kısa sürdüğü için galibiyet sayılmadı, bahsin iade edildi.'
+      }
+      if (!voided && final === 'win' && SCORE_GAMES.includes(game)) {
+        // The browser reports the score, so the server holds it to the match clock it started itself.
+        const limit = SCORE_SANITY[game]
+        const tooSoon = played == null || played < MATCH_SECONDS
+        const unreal = !!score && !!limit && (score.for > limit.goals || score.for - score.against > limit.margin)
+        if (tooSoon || unreal) {
+          voided = true
+          final = 'draw'
+          note = tooSoon
+            ? 'Maç süresi dolmadan gelen galibiyet sayılmadı, bahsin iade edildi.'
+            : 'Bu skor bota karşı gerçekçi bulunmadı, galibiyet sayılmadı, bahsin iade edildi.'
+        }
       }
       if (!voided && final !== 'loss' && SCORE_GAMES.includes(game) && !scoreMatches(final, score)) {
         final = 'loss'
@@ -257,6 +282,23 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
         if (lift.mult > 1) {
           gross = stake + lift.amount
           note = `Kampanya çarpanı ${multLabel(lift.mult)} işledi: kârın ${lift.amount.toLocaleString('tr-TR')} KC oldu.`
+        }
+      }
+      if (gross > stake && SCORE_GAMES.includes(game)) {
+        // Runs inside the payout gate, so two results sent at once cannot both fit under the cap.
+        const cap = s.botDailyProfit ?? DEFAULT_SCORE_BOT_DAILY_PROFIT
+        const today = await pool.query(
+          `SELECT COALESCE(sum(delta), 0)::bigint AS won FROM game_history
+            WHERE user_id = $1 AND mode = 'bot' AND game = ANY($2::text[])
+              AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Europe/Istanbul') AT TIME ZONE 'Europe/Istanbul')`,
+          [m.id, SCORE_GAMES],
+        )
+        const room = Math.max(0, cap - Number(today.rows[0]?.won ?? 0))
+        if (gross - stake > room) {
+          gross = stake + room
+          note = room
+            ? `Bu oyunlarda bota karşı günlük kâr sınırına ulaştın: bu maçtan ${room.toLocaleString('tr-TR')} KC kâr aldın.`
+            : 'Bu oyunlarda bota karşı günlük kâr sınırı doldu: bahsin iade edildi. Yarın yeniden kazanabilirsin.'
         }
       }
       const payout = await capPayout(m.id, stake, gross)

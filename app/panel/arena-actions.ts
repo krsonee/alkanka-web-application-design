@@ -6,7 +6,7 @@ import { after } from 'next/server'
 import { canPanel } from '@/lib/admin-auth'
 import type { PanelModule } from '@/lib/panel-modules'
 import { setContent } from '@/lib/content'
-import { ARENA_GAMES, ARENA_META, MAX_COMMISSION, isArenaGame, usesCommission, usesMultiplier, type ArenaSettings } from '@/lib/arena'
+import { ARENA_GAMES, ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, MAX_COMMISSION, SCORE_BOT_GAMES, isArenaGame, usesCommission, usesMultiplier, type ArenaSettings } from '@/lib/arena'
 import { getArenaSettings } from '@/lib/arena-server'
 import { cancelTable } from '@/lib/pvp/tables'
 import {
@@ -99,6 +99,10 @@ export async function saveArenaSettings(_: ActionState, form: FormData): Promise
       const hasCommission = usesCommission(g) && form.has(`${g}:commission`)
       const commission = hasCommission ? Math.round(Number(String(form.get(`${g}:commission`) ?? '').replace(',', '.'))) : current[g].commission
       if (hasCommission && (!Number.isFinite(commission) || commission < 0 || commission > MAX_COMMISSION)) return { message: `${title}: masa payı %0 ile %${MAX_COMMISSION} arasında olmalı.` }
+      const hasCap = SCORE_BOT_GAMES.includes(g) && form.has(`${g}:botDailyProfit`)
+      const botDailyProfit = hasCap ? Math.round(Number(String(form.get(`${g}:botDailyProfit`) ?? '').replace(',', '.'))) : current[g].botDailyProfit
+      if (hasCap && (!Number.isFinite(botDailyProfit) || (botDailyProfit as number) < 0 || (botDailyProfit as number) > 10_000_000)) return { message: `${title}: günlük kâr sınırı 0 ile 10.000.000 KC arasında olmalı.` }
+      if (botDailyProfit !== current[g].botDailyProfit) changes.push(`${title} bota karşı günlük kâr sınırı ${current[g].botDailyProfit ?? DEFAULT_SCORE_BOT_DAILY_PROFIT} → ${botDailyProfit} KC`)
       if (multiplier !== current[g].multiplier) changes.push(`${title} çarpan ${current[g].multiplier} → ${Math.round(multiplier * 100) / 100}`)
       if (commission !== current[g].commission) changes.push(`${title} masa payı %${current[g].commission} → %${commission}`)
       if (unique.join() !== current[g].bets.join()) changes.push(`${title} bahisler ${unique.join(', ')}`)
@@ -110,6 +114,7 @@ export async function saveArenaSettings(_: ActionState, form: FormData): Promise
         bets: unique,
         multiplier: Math.round(multiplier * 100) / 100,
         commission,
+        ...(botDailyProfit !== undefined ? { botDailyProfit } : {}),
         ...(image ? { image } : {}),
         ...(image && form.get(`${g}:imageBare`) === 'on' ? { imageBare: true } : {}),
       }

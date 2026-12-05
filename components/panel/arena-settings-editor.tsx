@@ -19,6 +19,8 @@ import {
   type ArenaGame,
   type ArenaGameSettings,
   type ArenaSettings,
+  DEFAULT_SCORE_BOT_DAILY_PROFIT,
+  SCORE_BOT_GAMES,
 } from '@/lib/arena'
 import { saveArenaSettings } from '@/app/panel/arena-actions'
 import { HideButton } from '@/components/panel/hide-button'
@@ -102,6 +104,20 @@ function GameCard({ game, settings }: { game: ArenaGame; settings: ArenaGameSett
           Bahis seçenekleri (KC, virgülle ayır, en fazla 8)
           <input name={`${game}:bets`} value={bets} onChange={(e) => setBets(e.target.value)} className={field} />
         </label>
+        {SCORE_BOT_GAMES.includes(game) ? (
+          <label className={labelCls}>
+            Bota karşı günlük kâr sınırı (KC)
+            <input
+              name={`${game}:botDailyProfit`}
+              type="number"
+              min={0}
+              step={100}
+              defaultValue={settings.botDailyProfit ?? DEFAULT_SCORE_BOT_DAILY_PROFIT}
+              className={field}
+            />
+            <span className="font-normal">Bu oyunda skoru üyenin tarayıcısı bildiriyor. Bir üye bota karşı bu iki oyunda günde en fazla bu kadar kâr eder; sınır dolunca galibiyette sadece bahsini geri alır.</span>
+          </label>
+        ) : null}
         {rule === 'multiplier' ? (
           <label className={labelCls}>
             Bota karşı kazanç çarpanı
