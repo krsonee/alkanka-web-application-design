@@ -39,6 +39,21 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-genel-bakis-sekmeleri',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Genel bakış',
+    title: 'Genel bakış sadeleşti: ayrıntılar sekmelere taşındı',
+    summary: 'Üstte sistem durumu, ana rakamlar, grafik, ajanda ve bekleyen işler duruyor. Diğer kartlar artık alttaki dört sekmede.',
+    body: [
+      'Genel bakış sayfasında daha önce on bir kart alt alta sıralanıyordu. Sayfanın üst kısmı aynı kaldı: sistem şeridi, ana rakamlar, trend grafiği, ajanda ve bekleyen işler.',
+      'Diğer kartlar alttaki sekmelere taşındı. "Trafik ve oyunlar" sekmesinde sponsorlar, üyelerin geldiği yerler, oyunlar, saat ısı haritası ve kayıtlar var. "Ekonomi ve üyeler" sekmesinde coin ekonomisi, geri dönen üyeler ve üye durumları var. "Kanallar" sekmesinde Telegram, kısa linkler ve Stüdyo var. "İşlem kaydı" sekmesinde son panel işlemleri var.',
+      'Hiçbir kart kaldırılmadı ve hiçbir rakam değişmedi. Tarih aralığı seçimi bütün sekmelerdeki rakamlara uygulanır.',
+    ],
+    notes: ['Sayfa açıldığında "Trafik ve oyunlar" sekmesi seçili gelir. Seçilen sekme kaydedilmez, sayfa yenilenince yine bu sekme açılır.'],
+    where: { label: 'Genel bakış', href: '/panel' },
+  },
+  {
     id: '2026-12-05-odul-ayarlari-sekmeleri',
     date: '2026-12-05',
     kind: 'gelistirme',

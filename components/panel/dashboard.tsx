@@ -113,6 +113,7 @@ export function PanelDashboard({ counts, pending, recent, stats: initial, system
   const [stats, setStats] = useState(initial)
   const [loading, startTransition] = useTransition()
   const [refreshing, setRefreshing] = useState(false)
+  const [detail, setDetail] = useState<DetailTab>('traffic')
   const paramsRef = useRef<Params>(initial ? toParams(initial) : {})
 
   const load = (params: Params) => {
@@ -296,44 +297,90 @@ export function PanelDashboard({ counts, pending, recent, stats: initial, system
               </div>
             </div>
 
-            {stats && (
-              <>
-                <div {...rise(240)}>
-                  <CardGrid tiles={[sponsorsTile(stats), originsTile(stats), gamesTile(stats)]} />
-                </div>
-
-                <div {...rise(280)}>
-                  <HeatmapCard stats={stats} />
-                </div>
-
-                <div {...rise(320)} className="dash-rise grid grid-cols-1 items-start gap-6 @5xl:grid-cols-12">
-                  <div className="min-w-0 @5xl:col-span-7">
-                    <EconomyCard stats={stats} />
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-6 @5xl:col-span-5">
-                    <RetentionCard stats={stats} />
-                    {counts && <MembersCard counts={counts} />}
-                  </div>
-                </div>
-
-                <div {...rise(340)}>
-                  <CardGrid tiles={[telegramTile(stats.extras), shortLinksTile(stats.extras), studioTile(stats.extras)]} />
-                </div>
-
-                <div {...rise(360)}>
-                  <SignupsCard stats={stats} />
-                </div>
-              </>
-            )}
-
             {!stats && counts && <MembersCard counts={counts} />}
-            <div {...rise(400)}>
-              <AuditCard recent={recent} />
-            </div>
+            <DetailTabs
+              stats={stats}
+              counts={counts}
+              recent={recent}
+              tab={detail}
+              onTab={setDetail}
+            />
           </>
         )}
       </div>
     </section>
+  )
+}
+
+type DetailTab = 'traffic' | 'economy' | 'channels' | 'audit'
+
+const DETAIL_TABS: { value: DetailTab; label: string; needsStats: boolean }[] = [
+  { value: 'traffic', label: 'Trafik ve oyunlar', needsStats: true },
+  { value: 'economy', label: 'Ekonomi ve üyeler', needsStats: true },
+  { value: 'channels', label: 'Kanallar', needsStats: true },
+  { value: 'audit', label: 'İşlem kaydı', needsStats: false },
+]
+
+function DetailTabs({
+  stats,
+  counts,
+  recent,
+  tab,
+  onTab,
+}: {
+  stats: DashStats | null
+  counts: Props['counts']
+  recent: AuditRow[] | null
+  tab: DetailTab
+  onTab: (t: DetailTab) => void
+}) {
+  const baseId = useId()
+  const tabs = DETAIL_TABS.filter((t) => stats || !t.needsStats)
+  const active = tabs.some((t) => t.value === tab) ? tab : tabs[0].value
+  return (
+    <div {...rise(240)} className="dash-rise flex flex-col gap-4">
+      <div role="tablist" aria-label="Ayrıntılar" className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-card p-1 ring-1 ring-border">
+        {tabs.map((t) => (
+          <button
+            key={t.value}
+            id={`${baseId}-${t.value}`}
+            type="button"
+            role="tab"
+            aria-selected={active === t.value}
+            aria-controls={`${baseId}-${t.value}-panel`}
+            onClick={() => onTab(t.value)}
+            className={cn(
+              'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:px-4',
+              active === t.value ? 'bg-secondary text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${baseId}-${active}-panel`} aria-labelledby={`${baseId}-${active}`} className="flex min-w-0 flex-col gap-6">
+        {stats && active === 'traffic' && (
+          <>
+            <CardGrid tiles={[sponsorsTile(stats), originsTile(stats), gamesTile(stats)]} />
+            <HeatmapCard stats={stats} />
+            <SignupsCard stats={stats} />
+          </>
+        )}
+        {stats && active === 'economy' && (
+          <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-12">
+            <div className="min-w-0 @5xl:col-span-7">
+              <EconomyCard stats={stats} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-6 @5xl:col-span-5">
+              <RetentionCard stats={stats} />
+              {counts && <MembersCard counts={counts} />}
+            </div>
+          </div>
+        )}
+        {stats && active === 'channels' && <CardGrid tiles={[telegramTile(stats.extras), shortLinksTile(stats.extras), studioTile(stats.extras)]} />}
+        {active === 'audit' && <AuditCard recent={recent} />}
+      </div>
+    </div>
   )
 }
 
