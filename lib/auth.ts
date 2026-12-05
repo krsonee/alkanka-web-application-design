@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { pool } from '@/lib/db'
 import { mailEnabled, sendResetMail, sendVerifyMail } from '@/lib/mail'
+import { getMailSettings } from '@/lib/mail-settings'
 import { SIGNUP_CLOSED_MESSAGE, isSignupClosed } from '@/lib/signup-gate'
 
 /** Accounts created from this moment on must confirm their e-mail; older members keep signing in as before. */
@@ -18,6 +19,7 @@ async function requireVerifiedIfNew(email: string) {
     .catch(() => ({ rows: [] as { verified: boolean; created: Date }[] }))
   const row = rows[0]
   if (!row || row.verified || new Date(row.created) < MAIL_VERIFY_SINCE) return
+  if (!(await getMailSettings()).verifyRequired) return
   const now = Date.now()
   if (now - (lastResend.get(email) ?? 0) > RESEND_GAP_MS) {
     lastResend.set(email, now)
@@ -48,7 +50,7 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      await sendResetMail(user.email, url)
+      await sendResetMail(user.email, url, user.name, 60)
     },
   },
   emailVerification: {
@@ -57,7 +59,9 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendVerifyMail(user.email, user.name, url)
+      if (!(await getMailSettings()).verifyRequired) return
+      lastResend.set(user.email.toLowerCase(), Date.now())
+      await sendVerifyMail(user.email, user.name, url, 60)
     },
   },
   hooks: {

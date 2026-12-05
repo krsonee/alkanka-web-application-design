@@ -237,6 +237,9 @@ import { ContentHistory } from '@/components/panel/content-history'
 import { levelMap, listRoles, roleMap } from '@/lib/kanka-puan'
 import { getSignupGate } from '@/lib/signup-gate'
 import { AccessManager } from '@/components/panel/access-manager'
+import { MailSettingsCard } from '@/components/panel/mail-settings-card'
+import { getMailSettings } from '@/lib/mail-settings'
+import { mailEnabled } from '@/lib/mail'
 import { AvatarManager } from '@/components/panel/avatar-manager'
 import { COVERS, avatarStats, listCatalog } from '@/lib/avatars'
 import { getHouseWinRate } from '@/app/actions/wallet'
@@ -246,7 +249,7 @@ import { TELEGRAM_PROMO_DEFAULTS } from '@/lib/telegram-promo-config'
 import { StudioRunsPill } from '@/components/panel/studio-runs'
 
 async function usersPanel() {
-  const [{ members, counts }, levels, cfg, roles, held, gate, canRoles, canMessage] = await Promise.all([
+  const [{ members, counts }, levels, cfg, roles, held, gate, canRoles, canMessage, mail] = await Promise.all([
     listMembers(),
     levelMap().catch(miss(({}) as Record<string, number>)),
     getKpConfig(),
@@ -255,12 +258,14 @@ async function usersPanel() {
     getSignupGate(),
     canPanel('roles'),
     canPanel('messages'),
+    getMailSettings(),
   ])
   const names = Object.fromEntries(Object.entries(levels).map(([id, n]) => [id, cfg.levels[n - 1]?.name ?? 'Çaylak']))
   for (const [id, role] of Object.entries(held)) names[id] = role.name
   return (
     <div className="flex flex-col gap-6">
       <AccessManager gate={gate} roles={roles} canRoles={canRoles} />
+      <MailSettingsCard initial={mail} mailOn={mailEnabled} />
       <MembersManager initial={members} counts={counts} levels={names} canMessage={canMessage} />
     </div>
   )

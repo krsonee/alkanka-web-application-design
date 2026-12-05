@@ -136,6 +136,13 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
         return
       }
       if (!res.data?.token) {
+        // When the panel turned verification off, the new account can sign in straight away.
+        const direct = await authClient.signIn.email({ email, password }).catch(() => null)
+        if (direct && !direct.error) {
+          await refresh()
+          close()
+          return
+        }
         setNotice(`Neredeyse tamam kanka. ${email} adresine onay bağlantısı gönderdik, tıklayınca hesabın açılacak.`)
         return
       }
