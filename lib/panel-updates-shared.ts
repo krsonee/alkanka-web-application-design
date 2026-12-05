@@ -39,6 +39,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-odul-ayarlari-sekmeleri',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Ödül ayarları',
+    title: 'Ödül ayarları dört sekmeye ayrıldı',
+    summary: 'Özet ve tahmin, Şans çarkı, Gizemli sandık ve Zar at artık ayrı sekmelerde. Kaydet düğmesi dört sekmedeki değişiklikleri birlikte kaydeder.',
+    body: [
+      'Ödül ayarları bölümünde ödül tahmini ve üç mini oyunun ayarları daha önce tek sayfada alt alta duruyordu. Artık dört sekme var: "Özet ve tahmin", "Şans çarkı", "Gizemli sandık" ve "Zar at".',
+      'Sekme değiştirmek girilen değerleri silmez. Alttaki "Kaydet" düğmesi dört sekmedeki bütün değişiklikleri tek seferde kaydeder. Bir sekmede değişiklik yapıp kaydetmeden başka sekmeye geçmek sorun değildir.',
+      'Siteden gizlenen mini oyunun sekme adının yanında "gizli" yazar. Ayarların kendisi, sınırlar ve "Varsayılana dön" düğmesi değişmedi.',
+    ],
+    steps: [
+      'Ödül ayarları bölümünü açın.',
+      'Düzenlemek istediğiniz oyunun sekmesine geçin (Şans çarkı, Gizemli sandık ya da Zar at).',
+      'Değerleri değiştirin ve alttaki "Kaydet" düğmesine basın.',
+      'Değişikliğin ödül tahminine etkisini "Özet ve tahmin" sekmesinden kontrol edin.',
+    ],
+  },
+  {
     id: '2026-12-05-sosyal-medya-sekmeleri',
     date: '2026-12-05',
     kind: 'gelistirme',
