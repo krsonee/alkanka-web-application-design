@@ -23,6 +23,7 @@ import {
   Inbox,
   MessageSquare,
   type LucideIcon,
+  Megaphone,
 } from 'lucide-react'
 import { askConfirm, PanelFeedbackHost } from '@/components/panel/confirm-dialog'
 import { useActionPulse } from '@/components/panel/flash'
@@ -30,7 +31,7 @@ import { panelSearchAction, type SearchHit } from '@/app/panel/search-actions'
 import { cn } from '@/lib/utils'
 import { MERGED_ROWS, PANEL_GROUPS, PANEL_VIEWS, TELEGRAM_MODULES, foldedInto, type PanelModule, type PanelView } from '@/lib/panel-modules'
 
-type PanelTab = PanelModule | PanelView | 'staff' | 'account' | 'audit' | 'dashboard' | 'moderation'
+type PanelTab = PanelModule | PanelView | 'staff' | 'account' | 'audit' | 'dashboard' | 'moderation' | 'updates'
 
 const HIT_LABEL: Record<SearchHit['kind'], string> = {
   setting: 'Ayar',
@@ -80,6 +81,7 @@ export function ContentEditor({
   limits,
   staff,
   account,
+  updates,
   users,
   audit,
   dashboard,
@@ -106,6 +108,7 @@ export function ContentEditor({
   limits: React.ReactNode
   staff: React.ReactNode
   account: React.ReactNode
+  updates?: React.ReactNode
   growth: React.ReactNode
   marketing: React.ReactNode
   social: React.ReactNode
@@ -136,6 +139,12 @@ export function ContentEditor({
   sponsors: React.ReactNode
 }) {
   const can = (m: PanelModule) => allowed.includes(m)
+  const [updatesUnread, setUpdatesUnread] = useState(pending.updates ?? 0)
+  useEffect(() => {
+    const onRead = (e: Event) => setUpdatesUnread((e as CustomEvent<number>).detail)
+    window.addEventListener('panel-updates-read', onRead)
+    return () => window.removeEventListener('panel-updates-read', onRead)
+  }, [])
   const groups: NavGroup[] = [
     ...PANEL_GROUPS.map((g) => ({
       id: g.id as string,
@@ -167,6 +176,7 @@ export function ContentEditor({
               { id: 'audit' as PanelTab, label: 'İşlem logları', hint: 'Kim, ne zaman, ne yaptı', pending: 0 },
             ]
           : []),
+        { id: 'updates' as PanelTab, label: 'Güncellemeler', hint: 'Yeni özellikler, geliştirmeler, düzeltmeler ve kaldırılanlar', pending: updatesUnread },
         { id: 'account' as PanelTab, label: 'Hesabım & 2FA', hint: 'Şifre ve iki adımlı doğrulama', pending: 0 },
       ],
     },
@@ -287,7 +297,7 @@ export function ContentEditor({
   const moderationItem = { id: 'moderation' as PanelTab, label: 'Moderasyon kuyruğu', hint: 'Onay bekleyen kanıt, yorum, şikayet, görev ve market talepleri tek yerde', pending: 0 }
   const currentGroup = groups.find((g) => g.items.some((i) => i.id === tab))
   const current = tab === 'moderation' ? moderationItem : currentGroup?.items.find((i) => i.id === tab)
-  const totalPending = pending.moderation ?? groups.reduce((n, g) => n + g.items.reduce((m, i) => m + i.pending, 0), 0)
+  const totalPending = pending.moderation ?? groups.reduce((n, g) => n + g.items.reduce((m, i) => m + (i.id === 'updates' ? 0 : i.pending), 0), 0)
   return (
     <div className="flex min-h-dvh bg-background lg:pl-72">
       <PanelFeedbackHost />
@@ -448,6 +458,20 @@ export function ContentEditor({
             '[&_h2.font-display]:text-lg [&_h3.font-display]:text-base [&_.text-2xl]:text-xl',
           )}
         >
+      {updatesUnread > 0 && tab !== 'updates' && (
+        <button
+          type="button"
+          onClick={() => pick('updates')}
+          className="mb-5 flex w-full items-center gap-3 rounded-lg border border-primary/50 bg-primary/10 px-4 py-3 text-left text-sm text-foreground transition-colors hover:bg-primary/15"
+        >
+          <Megaphone className="size-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="flex-1">
+            <span className="font-semibold">Okunmamış {updatesUnread} panel duyurusu var.</span>{' '}
+            <span className="text-muted-foreground">Yeni özellikleri ve değişiklikleri incelemek için tıklayın.</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">Oku</span>
+        </button>
+      )}
       {loading && tab !== 'account' ? (
         <div role="status" className="flex flex-col items-start gap-3 py-16 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
@@ -482,6 +506,8 @@ export function ContentEditor({
         audit
       ) : tab === 'users' ? (
         users
+      ) : tab === 'updates' ? (
+        updates
       ) : tab === 'account' ? (
         account
       ) : tab === 'branding' ? (
