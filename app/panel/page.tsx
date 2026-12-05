@@ -206,6 +206,7 @@ import { StaffManager, type StaffRow } from '@/components/panel/staff-manager'
 import { AccountSettings } from '@/components/panel/account-settings'
 import { PanelUpdates } from '@/components/panel/panel-updates'
 import { readUpdateIds } from '@/lib/panel-updates'
+import { myChecks, teamChecks } from '@/lib/panel-update-checks'
 import { PANEL_UPDATES, unreadIds } from '@/lib/panel-updates-shared'
 import { cleanPermissions, movedAddress, rowPermission, tabHome, telegramAccess, type PanelView, type TelegramAccess } from '@/lib/panel-modules'
 import { redirect } from 'next/navigation'
@@ -1121,8 +1122,18 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   ])
   // If the read list cannot be loaded, count everything as read rather than nagging staff with a wrong badge.
   const updateReads = await readUpdateIds(session.username).catch((error) => (console.error('[panel:updates]', error), PANEL_UPDATES.map((u) => u.id)))
+  const [updateChecks, updateTeam] = await Promise.all([
+    session.isOwner ? Promise.resolve([]) : myChecks(session.username).catch((error) => (console.error('[panel:update-checks]', error), null)),
+    session.isOwner ? teamChecks().catch((error) => (console.error('[panel:update-checks]', error), null)) : Promise.resolve(null),
+  ])
+  // Staff must answer every announcement; if their answers cannot be loaded, do not nag with a wrong count.
+  const updatesWaiting = session.isOwner
+    ? unreadIds(updateReads).length
+    : updateChecks
+      ? PANEL_UPDATES.filter((u) => !updateChecks.some((c) => c.updateId === u.id)).length
+      : 0
   const pending: Record<string, number> = {
-    updates: unreadIds(updateReads).length,
+    updates: updatesWaiting,
     community: detail.reviews + detail.complaints + (detail.proofs ?? 0),
     withdrawals: detail.withdrawals,
     tasks: detail.claims,
@@ -1193,7 +1204,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
           messages={messages}
           studio={studio}
           staff={staff}
-          updates={<PanelUpdates readIds={updateReads} />}
+          updates={<PanelUpdates readIds={updateReads} isOwner={session.isOwner} myChecks={updateChecks ?? []} team={updateTeam} />}
           account={<AccountSettings username={session.username} isOwner={session.isOwner} totpEnabled={session.totpEnabled} totpRequired={session.totpRequired} />}
         />
     </main>

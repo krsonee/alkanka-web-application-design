@@ -6,6 +6,8 @@ import { ArrowUpRight, CheckCheck, ChevronDown, CircleAlert, Hash, ListOrdered, 
 import { cn } from '@/lib/utils'
 import { PANEL_UPDATES, UPDATE_KINDS, type PanelUpdate, type UpdateKind } from '@/lib/panel-updates-shared'
 import { markUpdatesReadAction } from '@/app/panel/update-actions'
+import type { TeamChecks, UpdateCheck } from '@/lib/panel-update-checks-shared'
+import { OwnerReview, StaffCheck } from '@/components/panel/update-check'
 
 const KIND_STYLE: Record<UpdateKind, string> = {
   yeni: 'border-primary/40 bg-primary/15 text-primary',
@@ -17,19 +19,40 @@ const KIND_STYLE: Record<UpdateKind, string> = {
 const dayFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'Europe/Istanbul' })
 const showDay = (date: string) => dayFormat.format(new Date(`${date}T12:00:00+03:00`))
 
-type Filter = 'all' | 'unread' | UpdateKind
+type Filter = 'all' | 'unread' | 'issues' | UpdateKind
 
-export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: (unread: number) => void }) {
+type Props = {
+  readIds: string[]
+  onRead?: (unread: number) => void
+  isOwner?: boolean
+  myChecks?: UpdateCheck[]
+  team?: TeamChecks | null
+}
+
+export function PanelUpdates({ readIds, onRead, isOwner = false, myChecks = [], team = null }: Props) {
   const [read, setRead] = useState(() => new Set(readIds))
+  const [checks, setChecks] = useState(() => new Map(myChecks.map((c) => [c.updateId, c])))
   const [open, setOpen] = useState<string | null>(null)
-  const [filter, setFilter] = useState<Filter>(() => (PANEL_UPDATES.some((u) => !readIds.includes(u.id)) ? 'unread' : 'all'))
+  // Staff must answer every announcement, so their "waiting" list is the unanswered ones.
+  const waitingOf = (r: Set<string>, c: Map<string, UpdateCheck>) => PANEL_UPDATES.filter((u) => (isOwner ? !r.has(u.id) : !c.has(u.id)))
+  const [filter, setFilter] = useState<Filter>(() => (waitingOf(new Set(readIds), new Map(myChecks.map((c) => [c.updateId, c]))).length > 0 ? 'unread' : 'all'))
   const [, startSaving] = useTransition()
 
-  const unread = PANEL_UPDATES.filter((u) => !read.has(u.id))
+  const unread = waitingOf(read, checks)
+  const issuesFor = (id: string) => (team ? team.checks.filter((c) => c.updateId === id && c.status === 'issue').length : 0)
   const shown = useMemo(
-    () => PANEL_UPDATES.filter((u) => (filter === 'all' ? true : filter === 'unread' ? !read.has(u.id) : u.kind === filter)),
-    [filter, read],
+    () =>
+      PANEL_UPDATES.filter((u) =>
+        filter === 'all' ? true : filter === 'unread' ? (isOwner ? !read.has(u.id) : !checks.has(u.id)) : filter === 'issues' ? issuesFor(u.id) > 0 : u.kind === filter,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filter, read, checks, team],
   )
+
+  const announce = (left: number) => {
+    onRead?.(left)
+    window.dispatchEvent(new CustomEvent('panel-updates-read', { detail: left }))
+  }
 
   const markRead = (ids: string[]) => {
     const fresh = ids.filter((id) => !read.has(id))
@@ -37,12 +60,19 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
     const next = new Set(read)
     fresh.forEach((id) => next.add(id))
     setRead(next)
-    const left = PANEL_UPDATES.filter((u) => !next.has(u.id)).length
-    onRead?.(left)
-    window.dispatchEvent(new CustomEvent('panel-updates-read', { detail: left }))
+    announce(waitingOf(next, checks).length)
     startSaving(async () => {
       await markUpdatesReadAction(fresh)
     })
+  }
+
+  const saved = (c: UpdateCheck) => {
+    const next = new Map(checks)
+    next.set(c.updateId, c)
+    setChecks(next)
+    const r = new Set(read).add(c.updateId)
+    setRead(r)
+    announce(waitingOf(r, next).length)
   }
 
   // Opening marks it read, but an entry opened from the "unread" filter stays in the list until
@@ -58,10 +88,12 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
     setKeep(new Set())
     setOpen(null)
   }
-  const list = filter === 'unread' ? PANEL_UPDATES.filter((u) => !read.has(u.id) || keep.has(u.id)) : shown
+  const list = filter === 'unread' ? PANEL_UPDATES.filter((u) => unread.includes(u) || keep.has(u.id)) : shown
+  const issueTotal = team ? PANEL_UPDATES.filter((u) => issuesFor(u.id) > 0).length : 0
 
   const chips: { id: Filter; label: string; count: number }[] = [
-    { id: 'unread', label: 'Okunmamış', count: unread.length },
+    { id: 'unread', label: isOwner ? 'Okunmamış' : 'Kontrol bekleyen', count: unread.length },
+    ...(isOwner && team ? [{ id: 'issues' as Filter, label: 'Sorun bildirilen', count: issueTotal }] : []),
     { id: 'all', label: 'Tümü', count: PANEL_UPDATES.length },
     ...(Object.keys(UPDATE_KINDS) as UpdateKind[]).map((k) => ({ id: k as Filter, label: UPDATE_KINDS[k].plural, count: PANEL_UPDATES.filter((u) => u.kind === k).length })),
   ]
@@ -78,16 +110,25 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
               Panel güncellemeleri
             </h2>
             <p className="text-pretty text-xs leading-relaxed text-muted-foreground">
-              {unread.length > 0 ? (
+              {isOwner ? (
+                unread.length > 0 ? (
+                  <>
+                    <span className="font-semibold text-primary">{unread.length} okunmamış duyuru</span> var. Personelin kontrol sonuçları her duyurunun içinde, yalnızca size görünür.
+                  </>
+                ) : (
+                  'Tüm duyuruları okudunuz. Personelin kontrol sonuçları her duyurunun içinde, yalnızca size görünür.'
+                )
+              ) : unread.length > 0 ? (
                 <>
-                  <span className="font-semibold text-primary">{unread.length} okunmamış duyuru</span> var. Ayrıntıyı görmek için satıra tıklayın; açılan duyuru okunmuş sayılır.
+                  <span className="font-semibold text-primary">{unread.length} duyuru kontrolünüzü bekliyor.</span> Her duyuruyu açıp anlatılan değişikliği kontrol ediniz ve &quot;Sorun yok&quot; ya da &quot;Sorun bildir&quot; ile yanıtlayınız. Bu kontrol zorunludur.
                 </>
               ) : (
-                'Tüm duyuruları okudunuz. Ayrıntıyı görmek için satıra tıklayın.'
+                'Tüm duyuruları kontrol ettiniz. Teşekkür ederiz.'
               )}
             </p>
           </div>
         </div>
+        {isOwner && (
         <button
           type="button"
           onClick={() => markRead(unread.map((u) => u.id))}
@@ -97,6 +138,7 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
           <CheckCheck className="size-4" aria-hidden="true" />
           Tümünü okundu say
         </button>
+        )}
       </header>
 
       <div role="group" aria-label="Duyuru türü" className="flex flex-wrap gap-1.5">
@@ -119,13 +161,42 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
 
       {list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-          {filter === 'unread' ? 'Okunmamış duyurunuz bulunmamaktadır. Tüm duyuruları görmek için "Tümü" süzgecini seçin.' : 'Bu türde duyuru bulunmamaktadır.'}
+          {filter === 'unread'
+            ? isOwner
+              ? 'Okunmamış duyurunuz bulunmamaktadır. Tüm duyuruları görmek için "Tümü" süzgecini seçin.'
+              : 'Kontrol bekleyen duyurunuz bulunmamaktadır. Tüm duyuruları görmek için "Tümü" süzgecini seçin.'
+            : filter === 'issues'
+              ? 'Personelin sorun bildirdiği duyuru bulunmamaktadır.'
+              : 'Bu türde duyuru bulunmamaktadır.'}
         </p>
       ) : (
         <ol className="flex flex-col overflow-hidden rounded-xl border border-border bg-card">
           {list.map((u) => (
             <li key={u.id} className="border-b border-border last:border-b-0">
-              <UpdateRow update={u} isNew={!read.has(u.id)} open={open === u.id} onToggle={() => toggle(u.id)} />
+              <UpdateRow
+                update={u}
+                isNew={!read.has(u.id)}
+                open={open === u.id}
+                onToggle={() => toggle(u.id)}
+                badge={
+                  isOwner
+                    ? issuesFor(u.id) > 0
+                      ? { text: `${issuesFor(u.id)} sorun`, tone: 'warn' }
+                      : null
+                    : checks.has(u.id)
+                      ? checks.get(u.id)!.status === 'ok'
+                        ? { text: 'Kontrol edildi', tone: 'ok' }
+                        : { text: 'Sorun bildirildi', tone: 'warn' }
+                      : { text: 'Kontrol bekliyor', tone: 'wait' }
+                }
+                check={
+                  isOwner ? (
+                    team ? <OwnerReview updateId={u.id} team={team} /> : null
+                  ) : (
+                    <StaffCheck updateId={u.id} mine={checks.get(u.id)} onSaved={saved} />
+                  )
+                }
+              />
             </li>
           ))}
         </ol>
@@ -134,7 +205,28 @@ export function PanelUpdates({ readIds, onRead }: { readIds: string[]; onRead?: 
   )
 }
 
-function UpdateRow({ update: u, isNew, open, onToggle }: { update: PanelUpdate; isNew: boolean; open: boolean; onToggle: () => void }) {
+type Badge = { text: string; tone: 'ok' | 'warn' | 'wait' } | null
+const BADGE_STYLE = {
+  ok: 'border-success/40 bg-success/10 text-success',
+  warn: 'border-amber-400/40 bg-amber-400/10 text-amber-300',
+  wait: 'border-primary/50 bg-primary/10 text-primary',
+}
+
+function UpdateRow({
+  update: u,
+  isNew,
+  open,
+  onToggle,
+  badge,
+  check,
+}: {
+  update: PanelUpdate
+  isNew: boolean
+  open: boolean
+  onToggle: () => void
+  badge: Badge
+  check: React.ReactNode
+}) {
   const bodyId = `update-${u.id}`
   return (
     <article className={cn(open && 'bg-secondary/30')}>
@@ -155,6 +247,7 @@ function UpdateRow({ update: u, isNew, open, onToggle }: { update: PanelUpdate; 
                 Önemli
               </span>
             )}
+            {badge && <span className={cn('rounded-full border px-1.5 py-px font-semibold', BADGE_STYLE[badge.tone])}>{badge.text}</span>}
             {isNew && <span className="sr-only">Okunmamış</span>}
           </div>
           <h3 className={cn('min-w-0 flex-1 text-pretty text-sm leading-snug', isNew ? 'font-bold text-foreground' : 'font-medium text-foreground/80')}>{u.title}</h3>
@@ -237,6 +330,8 @@ function UpdateRow({ update: u, isNew, open, onToggle }: { update: PanelUpdate; 
               <ArrowUpRight className="size-4" aria-hidden="true" />
             </Link>
           )}
+
+          {check}
         </div>
       )}
     </article>
