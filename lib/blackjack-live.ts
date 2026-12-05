@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db'
 import { credit, creditClaimed, debit, getBalance, recordHistory, type Member } from '@/lib/member'
-import { BJ_BET_MS, BJ_INS_MS, BJ_JOIN_GRACE_MS, BJ_PLAY_MS, BJ_RESULT_MS, BJ_SEATS, BJ_SIDE_STAKES, bjOpeningMs, bjRevealMs, handValue, pairsHit, threeCardHit, type BlackjackPhase, type Card, type SideHit } from '@/lib/casino'
+import { BJ_BET_MS, BJ_INS_MS, BJ_JOIN_GRACE_MS, BJ_PLAY_MS, BJ_RESULT_MS, BJ_SEATS, BJ_SIDE_STAKES, bjOpeningMs, bjRevealMs, handLabel, handValue, pairsHit, threeCardHit, type BlackjackPhase, type Card, type SideHit } from '@/lib/casino'
 import { capPayout } from '@/lib/member-limits'
 import { houseLift, multLabel } from '@/lib/boosts'
 import { applyCoins } from '@/lib/wallet-ledger'
@@ -104,7 +104,23 @@ const tenValue = (c: Card) => Math.min(c.r, 10)
 const splitHand = (roundId: number, seat: number, which: 0 | 1, n: number): Card[] =>
   n <= 0 ? [] : [cardAt(roundId, `s${seat}`, which), ...Array.from({ length: n - 1 }, (_, k) => cardAt(roundId, `s${seat}h${which}`, k))]
 
-const SEAT_COLS = 'seat, bet, drawn, stood, doubled, split, drawn2, stood2, doubled2, insurance, ins_decided, surrendered, side_pairs, side_213'
+const SEAT_COLS = 'seat, bet, drawn, stood, doubled, split, drawn2, stood2, doubled2, insurance, ins_decided, surrendered, side_pairs, side_213, face_down, face_down2'
+
+let columnsReady: Promise<void> | null = null
+/** "Face down" doubles keep the third card hidden until the dealer reveals; older tables were created without these columns. */
+function ensureColumns() {
+  columnsReady ??= pool
+    .query(
+      `ALTER TABLE blackjack_live ADD COLUMN IF NOT EXISTS face_down boolean NOT NULL DEFAULT false,
+         ADD COLUMN IF NOT EXISTS face_down2 boolean NOT NULL DEFAULT false`,
+    )
+    .then(() => undefined)
+    .catch((e) => {
+      columnsReady = null
+      throw e
+    })
+  return columnsReady
+}
 
 type SeatRow = {
   seat: number | string
@@ -121,17 +137,28 @@ type SeatRow = {
   surrendered: boolean
   side_pairs: number | string
   side_213: number | string
+  face_down?: boolean
+  face_down2?: boolean
 }
 
-type Hand = { cards: Card[]; stood: boolean; doubled: boolean }
+type Hand = { cards: Card[]; stood: boolean; doubled: boolean; faceDown: boolean }
+
+/** A seat without a main bet sits the hand out: no cards, no turn. */
+const inHand = (r: SeatRow) => Number(r.bet) > 0
 
 function handsOf(roundId: number, r: SeatRow): Hand[] {
+  if (!inHand(r)) return []
   const seat = Number(r.seat)
-  if (!r.split) return [{ cards: seatCards(roundId, seat, Number(r.drawn)), stood: !!r.stood, doubled: !!r.doubled }]
+  if (!r.split) return [{ cards: seatCards(roundId, seat, Number(r.drawn)), stood: !!r.stood, doubled: !!r.doubled, faceDown: !!r.face_down }]
   return [
-    { cards: splitHand(roundId, seat, 0, Number(r.drawn)), stood: !!r.stood, doubled: !!r.doubled },
-    { cards: splitHand(roundId, seat, 1, Number(r.drawn2)), stood: !!r.stood2, doubled: !!r.doubled2 },
+    { cards: splitHand(roundId, seat, 0, Number(r.drawn)), stood: !!r.stood, doubled: !!r.doubled, faceDown: !!r.face_down },
+    { cards: splitHand(roundId, seat, 1, Number(r.drawn2)), stood: !!r.stood2, doubled: !!r.doubled2, faceDown: !!r.face_down2 },
   ]
+}
+
+/** Decisions go seat by seat, 1 to 6 (right to left on the felt): only the lowest seat with an open hand may act. */
+function turnRow<T extends SeatRow>(roundId: number, rows: T[]) {
+  return [...rows].sort((a, b) => Number(a.seat) - Number(b.seat)).find((r) => activeHand(r, handsOf(roundId, r)) !== -1) ?? null
 }
 
 const handDone = (h: Hand) => h.stood || handValue(h.cards) >= 21
@@ -187,6 +214,7 @@ const JOIN_LOCK = 4_200_117
 
 async function inTx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   await loadGameKey('blackjack', firstRotatedRound)
+  await ensureColumns()
   const c = await pool.connect()
   try {
     await c.query('BEGIN')
@@ -280,7 +308,7 @@ async function advance(c: PoolClient, tableNo: number): Promise<Round> {
   const cur = await c.query(`SELECT ${ROUND_COLS} FROM blackjack_round WHERE table_no = $1 ORDER BY id DESC LIMIT 1 FOR UPDATE`, [tableNo])
   let round = cur.rowCount ? toRound(cur.rows[0]) : await newRound(c, tableNo)
 
-  for (let guard = 0; guard < 4; guard++) {
+  for (let guard = 0; guard < 16; guard++) {
     const expired = round.endsAt !== null && Date.now() >= round.endsAt
     if (round.phase === 'waiting') break
 
@@ -296,27 +324,40 @@ async function advance(c: PoolClient, tableNo: number): Promise<Round> {
         round = await setPhase(c, round.id, 'waiting', null)
         break
       }
-      const allReady = seats.rows.every((s) => s.ready)
+      const betting = seats.rows.filter((s) => inHand(s))
+      const allReady = betting.length > 0 && betting.every((s) => s.ready)
       if (!expired && !allReady) break
+      if (!betting.length) {
+        // Nobody put chips on the felt: the seats stay, but the idle count moves so an abandoned seat frees up.
+        round = await carryOver(c, round.id, await newRound(c, tableNo))
+        if (round.phase === 'bet') break
+        continue
+      }
       // Dealer peek: an Ace up opens the insurance window first; a ten up with a hidden Ace ends the hand on the spot.
       const up = cardAt(round.id, 'd', 0)
       // Decision timers only start counting once the opening deal has landed on the felt.
-      const dealMs = bjOpeningMs(seats.rowCount ?? 0)
+      const dealMs = bjOpeningMs(betting.length)
       if (up.r === 1) round = await setPhase(c, round.id, 'insurance', BJ_INS_MS + dealMs)
       else if (tenValue(up) === 10 && dealerHasBj()) round = await finishAll(dealMs)
       else round = await setPhase(c, round.id, 'play', BJ_PLAY_MS + dealMs)
       continue
     }
     if (round.phase === 'insurance') {
-      const allDecided = seats.rows.every((s) => s.ins_decided)
+      const allDecided = seats.rows.every((s) => s.ins_decided || !inHand(s))
       if (!expired && !allDecided) break
       round = dealerHasBj() ? await finishAll() : await setPhase(c, round.id, 'play', BJ_PLAY_MS)
       continue
     }
     if (round.phase === 'play') {
-      const allDone = seats.rows.every((s) => activeHand(s, handsOf(round.id, s)) === -1)
-      if (!expired && !allDone) break
-      round = await finishAll()
+      const turn = turnRow(round.id, seats.rows as (SeatRow & { id: string })[])
+      if (!turn) {
+        round = await finishAll()
+        continue
+      }
+      if (!expired) break
+      // The player whose turn ran out stands on what they hold and the next seat gets a full timer.
+      await c.query(`UPDATE blackjack_live SET stood = true, stood2 = true WHERE id = $1`, [turn.id])
+      round = await setPhase(c, round.id, 'play', BJ_PLAY_MS)
       continue
     }
     if (round.phase === 'result') {
@@ -358,6 +399,10 @@ async function settleFinished() {
     return d
   }
   for (const row of r.rows) {
+    if (!inHand(row)) {
+      await pool.query(`UPDATE blackjack_live SET settled = true, returned = 0, side_returned = 0, staked = 0 WHERE id = $1 AND settled = false`, [row.id])
+      continue
+    }
     const s = settleSeat(Number(row.round_id), row, await dealerOf(Number(row.round_id)))
     // A running campaign that names these tables adds to the profit, up to the member's daily ceiling.
     const lift = await houseLift(String(row.user_id), s.ret - s.stake)
@@ -409,6 +454,16 @@ export type JoinResult = { balance: number; tableNo: number; seated: boolean }
  */
 export type SideBets = { pairs: number; t213: number }
 
+/**
+ * A seat can be taken with no chips (bet 0) and the player places chips afterwards.
+ * Side bets ride on the main bet, so they need one.
+ */
+function checkStakes(bet: number, allowedBets: number[], side: SideBets) {
+  if (bet !== 0 && !isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
+  if (!BJ_SIDE_STAKES.includes(side.pairs) || !BJ_SIDE_STAKES.includes(side.t213)) throw new Error('Geçersiz yan bahis.')
+  if (bet === 0 && (side.pairs > 0 || side.t213 > 0)) throw new Error('Yan bahis için önce ana bahis koy.')
+}
+
 /** Upper bound on tables with players, so "open my own table" can't be spammed into hundreds of empty rounds. */
 const MAX_OPEN_TABLES = 30
 
@@ -421,10 +476,9 @@ export async function joinBlackjack(
   preferSeat: number | null = null,
   fresh = false,
 ): Promise<JoinResult> {
-  if (!isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
-  if (!BJ_SIDE_STAKES.includes(side.pairs) || !BJ_SIDE_STAKES.includes(side.t213)) throw new Error('Geçersiz yan bahis.')
+  checkStakes(bet, allowedBets, side)
   const total = bet + side.pairs + side.t213
-  if (!(await debit(member.id, total, 'Blackjack bahsi'))) throw new Error('Yetersiz Kanka Coin.')
+  if (total > 0 && !(await debit(member.id, total, 'Blackjack bahsi'))) throw new Error('Yetersiz Kanka Coin.')
   let out: { tableNo: number; seated: boolean; charged: boolean }
   try {
     out = await inTx(async (c) => {
@@ -528,7 +582,8 @@ export async function readyAtTable(member: Member) {
     const no = await myTable(c, member)
     const round = await advance(c, no)
     if (round.phase !== 'bet') throw new Error('Kartlar zaten dağıtıldı.')
-    const r = await c.query(`UPDATE blackjack_live SET ready = true, acted = true WHERE round_id = $1 AND user_id = $2`, [round.id, member.id])
+    const r = await c.query(`UPDATE blackjack_live SET ready = true, acted = true WHERE round_id = $1 AND user_id = $2 AND bet > 0`, [round.id, member.id])
+    if (!r.rowCount) throw new Error('Önce çip seçip ana bahise koy.')
     if (!r.rowCount) throw new Error('Önce masaya otur.')
     await advance(c, no)
   })
@@ -563,7 +618,7 @@ export async function leaveTable(member: Member) {
  * Side bets are optional: pass 0 to take one off. The difference is charged or refunded right away.
  */
 export async function changeTableBet(member: Member, bet: number, allowedBets: number[], side?: SideBets) {
-  if (!isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
+  if (bet !== 0 && !isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
   if (side && (!BJ_SIDE_STAKES.includes(side.pairs) || !BJ_SIDE_STAKES.includes(side.t213))) throw new Error('Geçersiz yan bahis.')
   await inTx(async (c) => {
     const no = await myTable(c, member)
@@ -572,12 +627,16 @@ export async function changeTableBet(member: Member, bet: number, allowedBets: n
     const r = await c.query(`SELECT id, bet, side_pairs, side_213 FROM blackjack_live WHERE round_id = $1 AND user_id = $2 FOR UPDATE`, [round.id, member.id])
     const row = r.rows[0]
     if (!row) throw new Error('Önce masaya otur.')
-    const pairs = side ? side.pairs : Number(row.side_pairs) || 0
-    const t213 = side ? side.t213 : Number(row.side_213) || 0
+    // Taking the main bet off takes the side bets with it.
+    const pairs = bet === 0 ? 0 : side ? side.pairs : Number(row.side_pairs) || 0
+    const t213 = bet === 0 ? 0 : side ? side.t213 : Number(row.side_213) || 0
     const diff = bet + pairs + t213 - (Number(row.bet) + (Number(row.side_pairs) || 0) + (Number(row.side_213) || 0))
     if (diff > 0 && !(await debitIn(c, member.id, diff))) throw new Error('Yetersiz Kanka Coin.')
     if (diff < 0) await creditIn(c, member.id, -diff)
-    await c.query(`UPDATE blackjack_live SET bet = $2, side_pairs = $3, side_213 = $4, acted = true WHERE id = $1`, [row.id, bet, pairs, t213])
+    // Changing chips means the player is not ready yet; "Dağıt" has to be pressed again.
+    await c.query(`UPDATE blackjack_live SET bet = $2, side_pairs = $3, side_213 = $4, acted = true, ready = false WHERE id = $1`, [row.id, bet, pairs, t213])
+    // Someone placing chips late still gets a few seconds before the cards come out.
+    if (bet > 0 && round.endsAt !== null && round.endsAt - Date.now() < BJ_JOIN_GRACE_MS) await setPhase(c, round.id, 'bet', BJ_JOIN_GRACE_MS)
   })
   return { balance: await getBalance(member.id) }
 }
@@ -592,6 +651,7 @@ export async function insureAtTable(member: Member, take: boolean) {
     const row = r.rows[0]
     if (!row) throw new Error('Bu elde oynamıyorsun.')
     if (row.ins_decided) throw new Error('Sigorta kararını zaten verdin.')
+    if (Number(row.bet) <= 0) throw new Error('Bu elde oynamıyorsun.')
     const cost = take ? Math.floor(Number(row.bet) / 2) : 0
     if (cost > 0 && !(await debitIn(c, member.id, cost))) throw new Error('Sigorta için yeterli KC yok.')
     await c.query(`UPDATE blackjack_live SET insurance = $2, ins_decided = true, acted = true WHERE id = $1`, [row.id, cost])
@@ -600,12 +660,13 @@ export async function insureAtTable(member: Member, take: boolean) {
   return { balance: await getBalance(member.id) }
 }
 
-export type TableAction = 'hit' | 'stand' | 'double' | 'split' | 'surrender'
+export type TableAction = 'hit' | 'stand' | 'double' | 'facedown' | 'split' | 'surrender'
+export const TABLE_ACTIONS: TableAction[] = ['hit', 'stand', 'double', 'facedown', 'split', 'surrender']
 
 /** Column names for each hand at a seat. Fixed strings, never user input. */
 const HAND_COLS = [
-  { drawn: 'drawn', stood: 'stood', doubled: 'doubled' },
-  { drawn: 'drawn2', stood: 'stood2', doubled: 'doubled2' },
+  { drawn: 'drawn', stood: 'stood', doubled: 'doubled', faceDown: 'face_down' },
+  { drawn: 'drawn2', stood: 'stood2', doubled: 'doubled2', faceDown: 'face_down2' },
 ] as const
 
 export async function actAtTable(member: Member, action: TableAction) {
@@ -619,6 +680,9 @@ export async function actAtTable(member: Member, action: TableAction) {
     const hands = handsOf(round.id, row)
     const idx = activeHand(row, hands)
     if (idx < 0) throw new Error('Elin tamamlandı.')
+    const all = await c.query(`SELECT id, ${SEAT_COLS} FROM blackjack_live WHERE round_id = $1`, [round.id])
+    const turn = turnRow(round.id, all.rows as (SeatRow & { id: string })[])
+    if (turn && String(turn.id) !== String(row.id)) throw new Error(`Sıra Koltuk ${Number(turn.seat)}'te kanka, sıran gelince karar verirsin.`)
     const hand = hands[idx]
     const n = hand.cards.length
     const seat = Number(row.seat)
@@ -631,10 +695,14 @@ export async function actAtTable(member: Member, action: TableAction) {
       await c.query(`UPDATE blackjack_live SET ${col.stood} = true WHERE id = $1`, [row.id])
     } else if (action === 'hit') {
       await c.query(`UPDATE blackjack_live SET ${col.drawn} = $2, ${col.stood} = $3 WHERE id = $1`, [row.id, n + 1, handValue(cardsAfter(n + 1)) >= 21])
-    } else if (action === 'double') {
+    } else if (action === 'double' || action === 'facedown') {
       if (n !== 2) throw new Error('Sadece ilk iki kartta ikiye katlayabilirsin.')
       if (!(await debitIn(c, member.id, bet))) throw new Error('İkiye katlamak için yeterli KC yok.')
-      await c.query(`UPDATE blackjack_live SET ${col.drawn} = 3, ${col.doubled} = true, ${col.stood} = true WHERE id = $1`, [row.id])
+      // Face down: the third card stays hidden until the dealer reveals. Payout is the same as a normal double.
+      await c.query(`UPDATE blackjack_live SET ${col.drawn} = 3, ${col.doubled} = true, ${col.stood} = true, ${col.faceDown} = $2 WHERE id = $1`, [
+        row.id,
+        action === 'facedown',
+      ])
     } else if (action === 'split') {
       if (row.split) throw new Error('Bir el sadece bir kez ikiye ayrılır.')
       if (n !== 2 || tenValue(hand.cards[0]) !== tenValue(hand.cards[1])) throw new Error('Sadece aynı değerde iki kartı ikiye ayırabilirsin.')
@@ -646,7 +714,8 @@ export async function actAtTable(member: Member, action: TableAction) {
       if (row.split || n !== 2) throw new Error('Sadece ilk iki kartta teslim olabilirsin.')
       await c.query(`UPDATE blackjack_live SET surrendered = true, stood = true WHERE id = $1`, [row.id])
     }
-    // If that was the last open hand, the dealer reveals right away.
+    // Every decision restarts the clock for whoever acts next; the last open hand makes the dealer reveal right away.
+    await setPhase(c, round.id, 'play', BJ_PLAY_MS)
     await advance(c, no)
   })
   return { balance: await getBalance(member.id) }
@@ -710,6 +779,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
   )
   const dealing = phase === 'insurance' || phase === 'play' || phase === 'result'
   const dealerFull = tableDealer(roundId, rows.rows as SeatRow[])
+  const turn = phase === 'play' ? turnRow(roundId, rows.rows as SeatRow[]) : null
   const reveal = phase === 'result'
   const dealer = !dealing ? [] : reveal ? dealerFull : [dealerFull[0]]
 
@@ -720,7 +790,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
     const handList = dealing ? handsOf(roundId, row) : []
     const active = phase === 'play' ? activeHand(row, handList) : -1
     const settled = reveal ? settleSeat(roundId, row, dealerFull) : null
-    const hits = dealing ? sideHits(roundId, i + 1) : null
+    const hits = dealing && inHand(row) ? sideHits(roundId, i + 1) : null
     const sp = Number(row.side_pairs) || 0
     const s3 = Number(row.side_213) || 0
     const ins = Number(row.insurance) || 0
@@ -731,15 +801,24 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
       t213Hit: s3 > 0 ? (hits?.t213 ?? null) : null,
       settled: dealing,
     }
-    const hands = handList.map((h, k) => ({
-      cards: h.cards,
-      value: handValue(h.cards),
+    const hands = handList.map((h, k) => {
+      // The face-down card is only sent once the dealer reveals, so nobody can read it from the network.
+      const hidden = h.faceDown && !reveal && h.cards.length > 2
+      const cards = hidden ? [...h.cards.slice(0, 2), { r: 0, s: 0 }] : h.cards
+      const open = hidden ? h.cards.slice(0, 2) : h.cards
+      return {
+      cards,
+      value: handValue(open),
+      label: handLabel(open),
+      faceDown: h.faceDown,
+      hidden,
       doubled: h.doubled,
       stake: bet * (h.doubled ? 2 : 1),
       active: k === active,
       result: settled?.hands[k].result ?? null,
       delta: settled ? settled.hands[k].ret - settled.hands[k].stake : null,
-    }))
+      }
+    })
     const cur = hands[active]
     const opening = !!cur && cur.cards.length === 2 && !row.split
     const line = (l: { stake: number; ret: number }) => (l.stake > 0 ? l.ret - l.stake : null)
@@ -759,6 +838,8 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
       leaving: !!row.leaving,
       idle: Number(row.idle) || 0,
       done: phase === 'play' ? active === -1 : phase === 'result',
+      turn: !!turn && Number(turn.seat) === i + 1,
+      sittingOut: !inHand(row),
       can: {
         double: !!cur && cur.cards.length === 2,
         split: opening && tenValue(cur.cards[0]) === tenValue(cur.cards[1]),
@@ -806,6 +887,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
     phaseTotal: reveal ? BJ_RESULT_MS + bjRevealMs(dealerFull.length) : PHASE_TOTAL[phase],
     serverNow: Date.now(),
     seats,
+    turnSeat: turn ? Number(turn.seat) : null,
     watchers,
     dealer,
     dealerHidden: phase === 'play' || phase === 'insurance',
