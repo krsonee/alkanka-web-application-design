@@ -3230,6 +3230,9 @@ button.okt-tile { border: 0; padding: 0; font-family: inherit; }
 .bj-chip-6 { --chip: oklch(0.8 0.135 86); --chip-ink: oklch(0.2 0.02 60); }
 .bj-chip-picked { transform: translateY(-6px) scale(1.06); box-shadow: inset 0 0 0 4px var(--chip), 0 0 0 3px var(--primary), 0 10px 18px -4px oklch(0 0 0 / 0.7); }
 .bj-chip-sm { width: 1.5rem; height: 1.5rem; font-size: 0; @media (width >= 40rem) { width: 1.75rem; height: 1.75rem; } }
+/* A chip sitting in a betting circle: carries the total on that circle, coloured by chipTone(). */
+.bj-chip-pot { width: 3rem; height: 3rem; font-size: 0.7rem; @media (width >= 40rem) { width: 3.5rem; height: 3.5rem; font-size: 0.8rem; } }
+.bj-chip-pot-sm { width: 2.25rem; height: 2.25rem; font-size: 0.6rem; @media (width >= 40rem) { width: 2.5rem; height: 2.5rem; font-size: 0.65rem; } }
 
 /* Betting circles printed on the felt. */
 .bj-spot {

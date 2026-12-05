@@ -108,10 +108,22 @@ export function PlayingCard({
               {RANKS[card.r]}
               <span className={medium ? 'text-xs sm:text-sm' : 'text-[0.65rem] sm:text-xs'}>{SUITS[card.s]}</span>
             </span>
+            {/* Mirrored corner, as on a real card: still readable when the next card or a sideways double covers the top-left. */}
             <span
               aria-hidden="true"
               className={cn(
-                'translate-x-1 translate-y-1 leading-none',
+                'absolute bottom-0.5 right-1 flex rotate-180 flex-col items-center font-display font-bold leading-none',
+                medium ? 'text-sm sm:text-base' : 'text-xs sm:text-sm',
+                red ? 'text-[oklch(0.55_0.2_25)]' : 'text-[oklch(0.18_0.01_260)]',
+              )}
+            >
+              {RANKS[card.r]}
+              <span className={medium ? 'text-xs sm:text-sm' : 'text-[0.65rem] sm:text-xs'}>{SUITS[card.s]}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'leading-none',
                 medium ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl',
                 red ? 'text-[oklch(0.55_0.2_25)]' : 'text-[oklch(0.18_0.01_260)]',
               )}
