@@ -2,6 +2,14 @@
 
 import { logged } from '@/lib/panel-log'
 import { cleanStarts } from '@/lib/tg-start-shared'
+import { cleanButtons, cleanEmojiId, cleanStyle } from '@/lib/tg-buttons'
+import {
+  SPONSOR_CAPTION_MAX,
+  SPONSOR_REPLY_MAX,
+  SPONSOR_REPLY_MODES,
+  type SponsorReplyItem,
+  type SponsorReplyMode,
+} from '@/lib/tg-hub-shared'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { after } from 'next/server'
@@ -125,6 +133,14 @@ function sanitizeAutoReply(r: HubConfig['autoReply']): HubConfig['autoReply'] {
     siteText: String(r.siteText ?? '').slice(0, 400) || DEFAULT_HUB.autoReply.siteText,
     sponsorText: String(r.sponsorText ?? '').slice(0, 400) || DEFAULT_HUB.autoReply.sponsorText,
     sponsorLimit: clampInt(r.sponsorLimit, 1, 20, 8),
+    siteButtons: cleanButtons(r.siteButtons),
+    sponsorMode: SPONSOR_REPLY_MODES.includes(r.sponsorMode as SponsorReplyMode) ? (r.sponsorMode as SponsorReplyMode) : 'list',
+    sponsorItems: sponsorItems(r.sponsorItems),
+    sponsorAll: {
+      enabled: r.sponsorAll ? Boolean(r.sponsorAll.enabled) : true,
+      text: String(r.sponsorAll?.text ?? '').trim().slice(0, 40) || 'Tüm sponsorlar',
+    },
+    sponsorExtra: cleanButtons(r.sponsorExtra),
     rules: replyRules(r.rules),
     welcome: {
       enabled: Boolean(w.enabled),
@@ -133,6 +149,40 @@ function sanitizeAutoReply(r: HubConfig['autoReply']): HubConfig['autoReply'] {
       deleteMinutes: clampInt(w.deleteMinutes, 0, 1440, 5),
     },
   }
+}
+
+/** Only http(s) addresses reach Telegram; anything else is dropped and the sponsor's own link is used. */
+function webAddress(value: unknown) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
+function sponsorItems(raw: unknown): SponsorReplyItem[] {
+  const seen = new Set<string>()
+  const out: SponsorReplyItem[] = []
+  for (const item of (Array.isArray(raw) ? raw : []) as Partial<SponsorReplyItem>[]) {
+    const id = String(item?.id ?? '').trim().slice(0, 80)
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push({
+      id,
+      enabled: Boolean(item.enabled),
+      label: String(item.label ?? '').trim().slice(0, 40),
+      url: webAddress(item.url),
+      photo: webAddress(item.photo),
+      caption: String(item.caption ?? '').trim().slice(0, SPONSOR_CAPTION_MAX),
+      style: cleanStyle(item.style),
+      emoji: cleanEmojiId(item.emoji),
+    })
+    if (out.length >= SPONSOR_REPLY_MAX) break
+  }
+  return out
 }
 
 const RULE_ID = /^[a-z0-9]{4,16}$/i
