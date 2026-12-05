@@ -237,9 +237,30 @@ export async function memberCounts(f: MemberFilters = {}): Promise<MemberCounts>
   return counts
 }
 
+/**
+ * Before a Telegram search, asks Telegram for the current public username of the accounts it could
+ * match, so a member who renamed on Telegram is found by the new @name. A numeric ID is asked directly;
+ * for a name, the closest linked accounts (old name or display name) are refreshed, at most 10 calls.
+ */
+async function freshTelegramNames(raw: string | undefined) {
+  const tg = (raw ?? '').trim().replace(/^@+/, '').replace(/^(https?:\/\/)?t\.me\//i, '').slice(0, 64)
+  if (!tg) return
+  const { refreshTgIdentity } = await import('@/lib/telegram-chat')
+  if (/^\d{3,20}$/.test(tg)) {
+    await refreshTgIdentity(Number(tg)).catch(() => {})
+    return
+  }
+  const like = `%${tg.toLowerCase().replace(/[%_\\]/g, '\\$&')}%`
+  const near = await rows<{ tg_id: string }>(
+    sql`SELECT tg_id FROM tg_links WHERE lower(coalesce(tg_username, '')) LIKE ${like} OR lower(tg_name) LIKE ${like} ORDER BY linked_at DESC LIMIT 10`,
+  ).catch(() => [])
+  await Promise.all(near.map((r) => refreshTgIdentity(Number(r.tg_id)).catch(() => {})))
+}
+
 export async function listMembers(
   opts: MemberFilters & { page?: number } = {},
 ): Promise<{ members: MemberRow[]; counts: MemberCounts; total: number; page: number; pageSize: number }> {
+  await freshTelegramNames(opts.tgUser)
   const counts = await memberCounts(opts)
   const status = opts.status ?? 'tumu'
   const total = counts[status] ?? 0

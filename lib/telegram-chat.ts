@@ -292,6 +292,33 @@ async function handleEdit(m: TgMessage, config: ChatConfig) {
     WHERE chat_id = ${config.chatId} AND tg_message_id = ${m.message_id} AND origin = 'telegram'`)
 }
 
+/** Last identity written per Telegram id on this server, so a chatty member costs one write, not one per message. */
+const knownIdentity = new Map<number, string>()
+
+/**
+ * Keeps a linked account's @username and name current. Telegram lets people change their username
+ * at any time and the link only stored it once, so panel searches by @username went stale.
+ */
+export async function noteTgIdentity(u: { id: number; first_name?: string; last_name?: string; username?: string }) {
+  const username = u.username?.trim() || null
+  const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim()
+  const key = `${username ?? ''}|${name}`
+  if (knownIdentity.get(u.id) === key) return
+  await rows(sql`UPDATE tg_links SET tg_username = ${username}, tg_name = CASE WHEN ${name} = '' THEN tg_name ELSE ${name} END
+    WHERE tg_id = ${u.id} AND (tg_username IS DISTINCT FROM ${username} OR (${name} <> '' AND tg_name IS DISTINCT FROM ${name}))`)
+  if (knownIdentity.size > 5000) knownIdentity.clear()
+  knownIdentity.set(u.id, key)
+}
+
+/** Asks Telegram for the account's current public username and stores it. Works once the person has talked to the bot. */
+export async function refreshTgIdentity(tgId: number) {
+  const config = await getChatConfig()
+  if (!config) return
+  const token = await botToken(config.botId)
+  const info = await callBot<{ id: number; first_name?: string; last_name?: string; username?: string }>(token, 'getChat', { chat_id: tgId }).catch(() => null)
+  if (info?.id === tgId) await noteTgIdentity(info)
+}
+
 export async function handleUpdate(update: TgUpdate) {
   if (update.edited_message) {
     const chat = await getChatConfig()
@@ -315,6 +342,7 @@ export async function handleUpdate(update: TgUpdate) {
     if (await handleShareMessage(m, config.botId)) return
   }
   if (!m.from || m.from.is_bot) return
+  await noteTgIdentity(m.from).catch(() => {})
 
   if (m.chat.type === 'private') {
     const code = m.text?.match(/^\/start\s+([A-Za-z0-9_-]{8,64})$/)?.[1]
