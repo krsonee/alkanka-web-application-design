@@ -238,11 +238,13 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
       const stake = Number(row.stake)
       let final: 'win' | 'loss' | 'draw' = result === 'win' || result === 'draw' ? result : 'loss'
       let note: string | undefined
-      if (final === 'win' && Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30)) {
-        final = 'loss'
-        note = 'Oyun çok kısa sürdüğü için galibiyet sayılmadı.'
+      // A win sooner than a real match can be is not paid, but it is not a loss either: the stake goes back.
+      const voided = final === 'win' && Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30)
+      if (voided) {
+        final = 'draw'
+        note = 'Oyun çok kısa sürdüğü için galibiyet sayılmadı, bahsin iade edildi.'
       }
-      if (final !== 'loss' && SCORE_GAMES.includes(game) && !scoreMatches(final, score)) {
+      if (!voided && final !== 'loss' && SCORE_GAMES.includes(game) && !scoreMatches(final, score)) {
         final = 'loss'
         note = 'Skor doğrulanamadığı için sonuç kabul edilmedi.'
       }
@@ -260,7 +262,7 @@ async function settleBotSession(m: Awaited<ReturnType<typeof member>>, sessionId
       const payout = await capPayout(m.id, stake, gross)
       if (payout) await credit(m.id, payout, 'Bota karşı oyun ödemesi')
       // A match the player got up from, or one over sooner than a real match can be, is booked but is not a game played.
-      const quit = final !== 'win' && (left === true || Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30) / 2)
+      const quit = voided || (final !== 'win' && (left === true || Number(row.secs) < (MIN_WIN_SECONDS[game] ?? 30) / 2))
       await recordHistory({
         userId: m.id,
         userName: m.name,
