@@ -4,6 +4,33 @@ import { pool } from '@/lib/db'
 import { mailEnabled, sendResetMail, sendVerifyMail } from '@/lib/mail'
 import { SIGNUP_CLOSED_MESSAGE, isSignupClosed } from '@/lib/signup-gate'
 
+/** Accounts created from this moment on must confirm their e-mail; older members keep signing in as before. */
+export const MAIL_VERIFY_SINCE = new Date('2026-12-05T00:39:00Z')
+const RESEND_GAP_MS = 60_000
+const lastResend = new Map<string, number>()
+
+async function requireVerifiedIfNew(email: string) {
+  const { rows } = await pool
+    .query<{ verified: boolean; created: Date }>(
+      `SELECT "emailVerified" AS verified, "createdAt" AS created FROM "user" WHERE lower(email) = $1 LIMIT 1`,
+      [email],
+    )
+    .catch(() => ({ rows: [] as { verified: boolean; created: Date }[] }))
+  const row = rows[0]
+  if (!row || row.verified || new Date(row.created) < MAIL_VERIFY_SINCE) return
+  const now = Date.now()
+  if (now - (lastResend.get(email) ?? 0) > RESEND_GAP_MS) {
+    lastResend.set(email, now)
+    await auth.api
+      .sendVerificationEmail({ body: { email, callbackURL: '/hesap-onaylandi' } })
+      .catch((e) => console.error('[auth] onay maili gönderilemedi', e))
+  }
+  throw new APIError('FORBIDDEN', {
+    code: 'EMAIL_NOT_VERIFIED',
+    message: 'E-postan henüz onaylanmamış. Onay bağlantısını gönderdik, gelen kutunu kontrol et.',
+  })
+}
+
 export const auth = betterAuth({
   database: pool,
   baseURL:
@@ -16,7 +43,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: !mailEnabled,
-    requireEmailVerification: mailEnabled,
+    // Enforced per account in the sign-in hook: members who joined before mail existed have no verified address.
+    requireEmailVerification: false,
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
@@ -25,7 +53,7 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: mailEnabled,
-    sendOnSignIn: mailEnabled,
+    sendOnSignIn: false,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60,
     sendVerificationEmail: async ({ user, url }) => {
@@ -53,6 +81,7 @@ export const auth = betterAuth({
             : ''
           throw new APIError('FORBIDDEN', { message: `${label}${until}` })
         }
+        if (mailEnabled) await requireVerifiedIfNew(email)
         return
       }
       if (ctx.path !== '/sign-up/email') return

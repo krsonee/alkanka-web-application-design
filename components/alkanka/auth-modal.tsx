@@ -8,6 +8,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { cn } from '@/lib/utils'
 import { authClient } from '@/lib/auth-client'
 import { passwordHelp } from '@/app/actions/password-help'
+import { resetByName } from '@/app/actions/reset-by-name'
 import { ForgotByTelegram } from './forgot-by-telegram'
 import { useTelegramUrl } from './telegram-address'
 import { Modal } from './modal'
@@ -92,8 +93,12 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
     setPending(true)
     try {
       if (mode === 'sifremi-unuttum') {
-        await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/sifre-sifirla` })
-        setNotice('Bu e-posta kayıtlıysa şifre sıfırlama bağlantısı gönderdik. Gelen kutunu ve spam klasörünü kontrol et.')
+        const sent = await resetByName(email)
+        if (!sent.ok) {
+          setError(sent.message)
+          return
+        }
+        setNotice('Bu kullanıcı adıyla bir hesap varsa, hesaba kayıtlı e-posta adresine şifre yenileme bağlantısı gönderdik. Gelen kutunu ve spam klasörünü kontrol et.')
         return
       }
       if (mode === 'giris') {
@@ -116,7 +121,7 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
         close()
         return
       }
-      const res = await authClient.signUp.email({ email, password, name, ...(phone ? { phone } : {}) })
+      const res = await authClient.signUp.email({ email, password, name, callbackURL: '/hesap-onaylandi', ...(phone ? { phone } : {}) })
       if (res.error) {
         if (res.error.status === 429) {
           setError('Çok fazla deneme yaptın. 1 dakika bekleyip tekrar dene.')
@@ -220,11 +225,24 @@ export function AuthModal({ signupClosed = false }: { signupClosed?: boolean }) 
               </h2>
               {isForgot && (
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Kayıtlı e-posta adresini yaz, sana yeni şifre belirleme bağlantısı gönderelim.
+                  Kullanıcı adını yaz, hesabına kayıtlı e-posta adresine yeni şifre belirleme bağlantısı gönderelim.
                 </p>
               )}
               {isRegister && <Field label="Kullanıcı adı" name="username" required minLength={3} autoComplete="username" placeholder="kanka123" />}
-              {mode === 'giris' ? (
+              {isForgot ? (
+                <Field
+                  label="Kullanıcı adı"
+                  name="email"
+                  type="text"
+                  required
+                  minLength={3}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="kanka123"
+                />
+              ) : mode === 'giris' ? (
                 <Field
                   label="Kullanıcı adı veya e-posta"
                   name="email"
