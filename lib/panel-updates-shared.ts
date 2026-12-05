@@ -50,8 +50,8 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Tablet ve masaüstünde masa değişmedi; 16:9 oranında kalır.',
     ],
     facts: [
-      { label: 'Telefonda masa oranı', value: '4:5', where: 'Kodda sabit' },
-      { label: 'Telefon sayılan genişlik', value: '640 px altı', where: 'Kodda sabit' },
+      { label: 'Telefonda masa oranı', value: '4:5 (kodda sabit, panelden değişmez)' },
+      { label: 'Telefon sayılan genişlik', value: '640 px altı (kodda sabit, panelden değişmez)' },
     ],
     notes: ['Canlı sitede sahte masa verisiyle 390 px genişlikte denendi; gerçek masada ve gerçek telefonda denenmedi.'],
   },
