@@ -1,3 +1,4 @@
+import { TG_TAB_HINTS } from '@/lib/tg-panel-map'
 import type { Metadata } from 'next'
 import { cache, type ReactNode } from 'react'
 import { adminConfigured, canPanel } from '@/lib/admin-auth'
@@ -294,8 +295,9 @@ async function section({ session, active }: SectionCtx, id: PanelModule | PanelV
 type TgTab = { id: string; group?: string; label: string; status?: 'on' | 'off' | 'idle' | null; issue?: string | null; content: ReactNode }
 
 const CHANNELS_GROUP = 'Kanallar & kaynaklar'
-/** Telegram's groups in the order of the work: write, run the bots, look after the channels, protect, check. */
-const TG_GROUPS = ['Postlar', 'Botlar', CHANNELS_GROUP, 'Koruma', 'Durum']
+const GUARD_GROUP = 'Koruma & destek'
+/** Telegram's groups in the order of the work: write, run the bots, look after the channels, protect and support, check. */
+const TG_GROUPS = ['Postlar', 'Botlar', CHANNELS_GROUP, GUARD_GROUP, 'Durum']
 /** Bots in the order they are set up: the page that connects them first. */
 const BOT_TABS = ['mirror', 'odds', 'share', 'chat', 'approvals', 'kankatv', 'tvbets']
 
@@ -373,7 +375,7 @@ async function telegramSetupTabs(
       { chatId: oddsConfig.channelId, title: oddsConfig.channelTitle },
     ],
     tabs: [
-      { id: 'mirror', group: 'Botlar', label: 'Bağlantı & Cron', ...tabState([bots.length === 0, 'Hiç bot eklenmemiş', 'idle'], [sources.length === 0, 'Kaynak kanal eklenmemiş, aktarılacak bir şey yok', 'idle']), content: <TelegramMirror bots={bots} targets={targets} sources={sources} log={log} cronUrl={cronUrl} sharedRules={tgRules} links={linkOptions} /> },
+      { id: 'mirror', group: 'Botlar', label: 'Bot ekle & aktarım', ...tabState([bots.length === 0, 'Hiç bot eklenmemiş', 'idle'], [sources.length === 0, 'Kaynak kanal eklenmemiş, aktarılacak bir şey yok', 'idle']), content: <TelegramMirror bots={bots} targets={targets} sources={sources} log={log} cronUrl={cronUrl} sharedRules={tgRules} links={linkOptions} /> },
       { id: 'chat', group: 'Botlar', label: 'Canlı Sohbet', ...tabState([!chat?.webhook?.url, 'Webhook kurulmamış', 'idle'], [Boolean(chat?.webhook?.lastError), lastErr(chat?.webhook?.lastError), 'off']), content: <TelegramChatSetup bots={bots} status={chat} /> },
       {
         id: 'odds',
@@ -411,7 +413,7 @@ async function telegramSetupTabs(
       { id: 'sysbuttons', group: 'Botlar', label: 'Bot butonları', content: <TgSystemButtons initial={systemLooks} /> },
       {
         id: 'supportmenu',
-        group: 'Botlar',
+        group: GUARD_GROUP,
         label: 'Destek menüsü',
         content: (
           <TgSupportMenu
@@ -508,7 +510,7 @@ async function telegramPanel(access: TelegramAccess) {
     const h = hubData.hub
     tabs.push({
       id: 'hub',
-      group: 'Koruma',
+      group: GUARD_GROUP,
       label: 'Telegram Merkezi',
       ...tabState(
         [!(h.guard.enabled || h.support.enabled), 'Koruma ve destek botu ikisi de kapalı', 'idle'],
@@ -544,7 +546,12 @@ async function telegramPanel(access: TelegramAccess) {
       <div className="flex flex-col gap-4">
         <TgGuide access={access} />
         {/* Without the post screens the status screen is the one to land on, wherever its group stands. */}
-        <TelegramTabs issues={access.mod ? 'none' : 'box'} tabs={orderTgTabs(tabs)} initial={access.posts ? undefined : STATUS_TAB} />
+        <TelegramTabs
+          finder
+          issues={access.mod ? 'none' : 'box'}
+          tabs={orderTgTabs(tabs).map((t) => ({ ...t, ...TG_TAB_HINTS[t.id] }))}
+          initial={access.posts ? undefined : STATUS_TAB}
+        />
       </div>
     </TgPanelProvider>
   )

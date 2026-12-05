@@ -105,7 +105,7 @@ function SetupCard({ config, bots, status }: { config: OddsBotConfig; bots: Mirr
                 <option key={b.id} value={b.id}>@{b.username}</option>
               ))}
             </select>
-            <span className={hint}>Canlı sohbet botundan farklı bir bot olmalı. Bot yoksa “Bağlantı & Cron” sekmesinden ekle.</span>
+            <span className={hint}>Canlı sohbet botundan farklı bir bot olmalı. Bot yoksa “Bot ekle & aktarım” sekmesinden ekle.</span>
           </label>
           <label className={label}>
             Bizim özel oran kanalımız

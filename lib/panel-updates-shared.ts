@@ -39,6 +39,34 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-telegram-bolum-duzeni',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Telegram',
+    title: 'Telegram bölümünde arama, bölüm haritası ve sekme açıklamaları',
+    summary: 'Telegram bölümünün en üstüne arama kutusu ve "Tüm bölümler" haritası eklendi. Her sekmenin altında ne işe yaradığı tek satırla yazıyor. Bazı sekmelerin adı ve yeri değişti.',
+    facts: [
+      { label: 'Aramada gösterilen en fazla sonuç', value: '8 bölüm (kodda sabit)' },
+      { label: 'Telegram bölümündeki grup sayısı', value: '5: Postlar, Botlar, Kanallar & kaynaklar, Koruma & destek, Durum (kodda sabit)' },
+    ],
+    body: [
+      'Arama kutusu sekme adının yanında sekmenin içindeki işleri de tanır. Örneğin "sponsor grubu", "oran kaynağı", "bot ekle", "ban", "DM" ya da "zamanla" yazınca ilgili sekme çıkar. Enter ilk sonucu açar.',
+      '"Tüm bölümler" düğmesi bütün grupları ve sekmeleri tek ekranda, açıklamaları ve çalışma ışıklarıyla gösterir. Hata veren sekmenin altında hatanın sebebi yazar. Sekmeye basınca doğrudan o sekme açılır.',
+      '"Bağlantı & Cron" sekmesinin adı "Bot ekle & aktarım" oldu. İçi aynı: bot tokenı ekleme, kanal aktarımı ve cron adresi.',
+      '"Koruma" grubunun adı "Koruma & destek" oldu. Destek botuyla birlikte kullanıldığı için "Destek menüsü" sekmesi Botlar grubundan bu gruba taşındı.',
+    ],
+    steps: [
+      'Panel → Telegram bölümünü aç.',
+      'Üstteki kutuya yapmak istediğin işi yaz ya da "Tüm bölümler" düğmesine bas.',
+      'Listeden sekmeye bas, sekme açılır.',
+    ],
+    notes: [
+      'Ayarlar, botlar ve izinler değişmedi. Sadece sekmelerin adı, yeri ve açıklaması değişti.',
+      'Eski adresler (s=mirror, s=supportmenu ve diğerleri) aynı sekmeyi açmaya devam eder.',
+    ],
+    where: { label: 'Telegram', href: '/panel?b=telegram' },
+  },
+  {
     id: '2026-12-05-blackjack-bahsi-tekrarla',
     date: '2026-12-05',
     kind: 'duzeltme',
