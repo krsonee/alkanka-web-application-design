@@ -39,6 +39,27 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-blackjack-kart-kosesi',
+    date: '2026-12-06',
+    kind: 'duzeltme',
+    area: 'Oyunlar → Blackjack',
+    title: 'Blackjack kartlarında değer sol üst köşede',
+    summary:
+      'Kartlar üst üste dizildiğinde alttaki kartların değeri görünmüyordu. Değer ve sembol artık her kartın sol üst köşesinde yazıyor, el toplamı etiketi de kartların üstünde duruyor.',
+    body: [
+      'Gece yapılan blackjack yenilemesinde kartlar gerçek masadaki gibi üst üste dizilmeye başladı. Ancak kartın değeri sadece ortada yazdığı için üstteki kart alttakinin değerini kapatıyordu.',
+      'Her kartın sol üst köşesine değer (A, 2-10, J, Q, K) ve sembol eklendi, ortada büyük sembol kaldı. Böylece dizilen kartların hepsinin değeri okunuyor.',
+      'El toplamını gösteren yuvarlak etiket (örneğin "6/16") bazı ellerde kartın arkasında kalıp kesiliyordu. Etiket artık her zaman kartların üstünde görünüyor.',
+    ],
+    steps: [
+      'Blackjack masasına oturup bir el oynayın.',
+      'Üç ya da daha fazla kart çekildiğinde alttaki kartların sol üst köşesinde değerin göründüğünü kontrol edin.',
+      'As içeren bir elde toplamın iki değerli yazıldığını (örneğin 6/16) ve etiketin kesilmediğini kontrol edin.',
+    ],
+    notes: ['Oyun kuralları, ödemeler ve dağıtım sırası değişmedi; değişiklik sadece kartın görünüşünde.'],
+    where: { label: 'Blackjack masası', href: '/oyunlar/blackjack' },
+  },
+  {
     id: '2026-12-06-blackjack-masa-yenileme',
     date: '2026-12-06',
     kind: 'gelistirme',

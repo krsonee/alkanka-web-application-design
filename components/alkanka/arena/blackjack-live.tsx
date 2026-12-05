@@ -186,7 +186,7 @@ function HandTotal({
     <span
       aria-live="polite"
       className={cn(
-        "absolute -right-2 -top-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums shadow",
+        "absolute -right-2 -top-2 z-30 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums shadow",
         settled && value > 21 ? "bg-destructive text-primary-foreground" : "bg-foreground text-background",
       )}
     >

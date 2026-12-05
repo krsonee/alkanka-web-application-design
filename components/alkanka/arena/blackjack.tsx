@@ -97,10 +97,28 @@ export function PlayingCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img src="/images/logos/fist.png" alt="" className="size-7 rounded-full object-cover" />
         ) : (
-          <span className={cn('font-display text-sm font-bold leading-none', red ? 'text-[oklch(0.55_0.2_25)]' : 'text-[oklch(0.18_0.01_260)]')}>
-            {RANKS[card.r]}
-            <span className="block text-center text-base">{SUITS[card.s]}</span>
-          </span>
+          <>
+            <span
+              className={cn(
+                'absolute left-1 top-0.5 flex flex-col items-center font-display font-bold leading-none',
+                medium ? 'text-sm sm:text-base' : 'text-xs sm:text-sm',
+                red ? 'text-[oklch(0.55_0.2_25)]' : 'text-[oklch(0.18_0.01_260)]',
+              )}
+            >
+              {RANKS[card.r]}
+              <span className={medium ? 'text-xs sm:text-sm' : 'text-[0.65rem] sm:text-xs'}>{SUITS[card.s]}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'translate-x-1 translate-y-1 leading-none',
+                medium ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl',
+                red ? 'text-[oklch(0.55_0.2_25)]' : 'text-[oklch(0.18_0.01_260)]',
+              )}
+            >
+              {SUITS[card.s]}
+            </span>
+          </>
         )}
       </div>
     )
