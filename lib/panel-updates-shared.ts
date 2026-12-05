@@ -55,6 +55,7 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       '"Bağlantı & Cron" sekmesinin adı "Bot ekle & aktarım" oldu. İçi aynı: bot tokenı ekleme, kanal aktarımı ve cron adresi.',
       '"Koruma" grubunun adı "Koruma & destek" oldu. Destek botuyla birlikte kullanıldığı için "Destek menüsü" sekmesi Botlar grubundan bu gruba taşındı.',
       'Telegram Merkezi içindeki 10 sekme iki gruba ayrıldı. "Günlük iş" grubunda Özet, Destek, Kayıtlar ve Temizlik var. "Grup ayarları" grubunda Kurulum, Bekçi, Koruma, Oto Cevap, Sayaç ve Ayar geçmişi var. Telegram Merkezi artık "Özet" sekmesiyle açılır. Burada da arama kutusu ve "Tüm bölümler" düğmesi var, her sekmenin altında ne işe yaradığı yazar. Eski linkler aynı sekmeyi açar.',
+      'Telegram kartlarındaki uzun açıklamalar kısaltıldı: kartta sadece ilk cümle görünür, devamı "Ayrıntı" düğmesiyle açılır, "Kısalt" ile kapanır. Kart başlığı formdan çizgiyle ayrıldı. Ayarların yeri ve işleyişi değişmedi.',
     ],
     steps: [
       'Panel → Telegram bölümünü aç.',
