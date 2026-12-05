@@ -169,8 +169,8 @@ export function gameCovers(settings: ArenaSettings): GameCovers {
   return out
 }
 
-/** Bot matches whose final score is reported by the player's browser, so the server cannot replay them. */
-export const SCORE_BOT_GAMES: readonly ArenaGame[] = ['kafa-topu', 'kafa-basketbolu']
+/** Bot matches whose result is reported by the player's browser, so the server cannot replay them. */
+export const SCORE_BOT_GAMES: readonly ArenaGame[] = ['kafa-topu', 'kafa-basketbolu', 'bilardo']
 export const DEFAULT_SCORE_BOT_DAILY_PROFIT = 3000
 
 const base = { enabled: true, pvpEnabled: true, bets: [10, 25, 50, 100, 250, 500, 1000, 2500], commission: 10 }

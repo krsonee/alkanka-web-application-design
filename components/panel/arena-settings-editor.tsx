@@ -115,7 +115,11 @@ function GameCard({ game, settings }: { game: ArenaGame; settings: ArenaGameSett
               defaultValue={settings.botDailyProfit ?? DEFAULT_SCORE_BOT_DAILY_PROFIT}
               className={field}
             />
-            <span className="font-normal">Bu oyunda skoru üyenin tarayıcısı bildiriyor. Bir üye bota karşı bu iki oyunda günde en fazla bu kadar kâr eder; sınır dolunca galibiyette sadece bahsini geri alır.</span>
+            <span className="font-normal">
+              {game === 'bilardo'
+                ? 'Bu oyunda sonucu üyenin tarayıcısı bildiriyor. Bir üye bota karşı Bilardo’da günde en fazla bu kadar kâr eder; sınır dolunca galibiyette sadece bahsini geri alır.'
+                : 'Bu oyunda skoru üyenin tarayıcısı bildiriyor. Bir üye bota karşı Kafa Topu ve Kafa Basketbolu’nda toplam günde en fazla bu kadar kâr eder; sınır dolunca galibiyette sadece bahsini geri alır.'}
+            </span>
           </label>
         ) : null}
         {rule === 'multiplier' ? (
