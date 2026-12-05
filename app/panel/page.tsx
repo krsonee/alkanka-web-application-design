@@ -943,7 +943,20 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
     section(ctx, 'badges', 'Rozet sistemi', kpPanel),
     section(ctx, 'tasks', 'Görevler', async () => {
       const [list, claims, sites] = await Promise.all([listTasks(), listPendingClaims(), siteOptions().catch(miss([]))])
-      return <TasksManager tasks={list} claims={claims} sites={sites.map((x) => ({ id: x.id, name: x.name }))} />
+      const taskSites = sites.map((x) => ({ id: x.id, name: x.name }))
+      return (
+        <TelegramTabs
+          label="Görev bölümleri"
+          tabs={[
+            { id: 'list', label: 'Görev listesi', content: <TasksManager view="tasks" tasks={list} claims={claims} sites={taskSites} /> },
+            {
+              id: 'claims',
+              label: claims.length ? `Onay bekleyenler (${claims.length})` : 'Onay bekleyenler',
+              content: <TasksManager view="claims" tasks={list} claims={claims} sites={taskSites} />,
+            },
+          ]}
+        />
+      )
     }),
     section(ctx, 'market', 'Market', () => marketPanel(tabHome('themes', can) === 'market')),
     section(ctx, 'social', 'Sosyal medya', async () => (

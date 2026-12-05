@@ -57,7 +57,17 @@ const TASK_TEMPLATES: Partial<TaskInput>[] = [
 
 export const TASK_REJECT_REASONS = ['Görev tamamlanmamış görünüyor', 'Kanıt eksik ya da okunmuyor', 'Aynı görev için daha önce puan verildi']
 
-export function TasksManager({ tasks, claims, sites = [] }: { tasks: TaskRecord[]; claims: PendingClaim[]; sites?: { id: string; name: string }[] }) {
+export function TasksManager({
+  tasks,
+  claims,
+  sites = [],
+  view,
+}: {
+  tasks: TaskRecord[]
+  claims: PendingClaim[]
+  sites?: { id: string; name: string }[]
+  view?: 'tasks' | 'claims'
+}) {
   const [editing, setEditingRaw] = useState<TaskInput | null>(null)
   const [formKey, setFormKey] = useState(0)
   const setEditing = (next: TaskInput | null) => {
@@ -127,8 +137,9 @@ export function TasksManager({ tasks, claims, sites = [] }: { tasks: TaskRecord[
   const totalPoints = tasks.filter((t) => t.active).reduce((sum, t) => sum + t.points, 0)
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-    <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
+    <div className={view ? 'flex flex-col gap-4' : 'grid gap-4 lg:grid-cols-12 lg:items-start'}>
+    {view !== 'claims' && (
+    <div className={cn('flex min-w-0 flex-col gap-4', !view && 'lg:col-span-8')}>
       <TasksGuide />
       <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
         Görev adı, kısa açıklama ve puan burada durur. Kayıt silinmez: kısa süreliğine yayından çıkarmak için göz düğmesini, işi biten görevi listeden kaldırmak için arşiv düğmesini kullan.
@@ -267,7 +278,9 @@ export function TasksManager({ tasks, claims, sites = [] }: { tasks: TaskRecord[
         </details>
       )}
     </div>
-    <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:col-span-4">
+    )}
+    {view !== 'tasks' && (
+    <aside className={cn('flex min-w-0 flex-col gap-4', !view && 'lg:sticky lg:top-4 lg:col-span-4')}>
       <section aria-label="Görev özeti" className="grid grid-cols-3 gap-2 rounded-xl border border-border bg-card p-3">
         <div className="flex flex-col gap-0.5">
           <span className="text-xs font-semibold text-muted-foreground">Yayında</span>
@@ -309,6 +322,7 @@ export function TasksManager({ tasks, claims, sites = [] }: { tasks: TaskRecord[
         )}
       </section>
     </aside>
+    )}
     </div>
   )
 }

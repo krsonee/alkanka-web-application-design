@@ -39,6 +39,24 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-gorevler-sekmeleri',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Görevler',
+    title: 'Görevler bölümü iki sekmeye ayrıldı',
+    summary: 'Görev listesi ile onay bekleyen talepler artık ayrı sekmelerde. Bekleyen talep sayısı sekme adında görünür.',
+    body: [
+      'Görevler bölümünde görev listesi ile üyelerin onay bekleyen talepleri daha önce aynı ekranda yan yana duruyordu. Artık "Görev listesi" ve "Onay bekleyenler" adında iki ayrı sekme var.',
+      'Onay bekleyen talep varsa sayısı sekme adında parantez içinde yazar, örneğin "Onay bekleyenler (3)". Yayındaki görev, otomatik görev ve toplam puan özeti de bu sekmede görünür.',
+      'Görevlerin kendisi, ödülleri ve onaylama/reddetme işlemleri değişmedi.',
+    ],
+    steps: [
+      'Görevler bölümünü açın.',
+      'Görev eklemek ya da düzenlemek için "Görev listesi" sekmesini kullanın.',
+      'Üye taleplerini onaylamak ya da reddetmek için "Onay bekleyenler" sekmesine geçin.',
+    ],
+  },
+  {
     id: '2026-12-06-oyunlar-sekmeler',
     date: '2026-12-06',
     kind: 'gelistirme',
