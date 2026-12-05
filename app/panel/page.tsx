@@ -236,8 +236,7 @@ import { listContentHistory } from '@/lib/content-history'
 import { ContentHistory } from '@/components/panel/content-history'
 import { levelMap, listRoles, roleMap } from '@/lib/kanka-puan'
 import { getSignupGate } from '@/lib/signup-gate'
-import { AccessManager } from '@/components/panel/access-manager'
-import { MailSettingsCard } from '@/components/panel/mail-settings-card'
+import { MembersSettingsBar } from '@/components/panel/members-settings-bar'
 import { getMailSettings } from '@/lib/mail-settings'
 import { mailEnabled } from '@/lib/mail'
 import { AvatarManager } from '@/components/panel/avatar-manager'
@@ -264,8 +263,7 @@ async function usersPanel() {
   for (const [id, role] of Object.entries(held)) names[id] = role.name
   return (
     <div className="flex flex-col gap-6">
-      <AccessManager gate={gate} roles={roles} canRoles={canRoles} />
-      <MailSettingsCard initial={mail} mailOn={mailEnabled} />
+      <MembersSettingsBar gate={gate} roles={roles} canRoles={canRoles} mail={mail} mailOn={mailEnabled} />
       <MembersManager initial={members} counts={counts} levels={names} canMessage={canMessage} />
     </div>
   )

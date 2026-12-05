@@ -49,7 +49,7 @@ function Note({ msg }: { msg: Msg }) {
   )
 }
 
-function SignupCard({ gate }: { gate: SignupGate }) {
+export function SignupCard({ gate }: { gate: SignupGate }) {
   const [busy, start] = useTransition()
   const open = !gate.closed
   const [hours, setHours] = useState(open && !gate.openUntil ? '0' : '3')
@@ -141,7 +141,7 @@ function RoleBox({ checked, onChange, label, hint }: { checked: boolean; onChang
 
 const EMPTY = { id: '', name: '', style: 'moderator', icon: 'shield', staff: false, limits: NO_ROLE_LIMITS }
 
-function RolesCard({ roles, canRoles }: { roles: RoleDef[]; canRoles: boolean }) {
+export function RolesCard({ roles, canRoles }: { roles: RoleDef[]; canRoles: boolean }) {
   const [busy, start] = useTransition()
   const [form, setForm] = useState(EMPTY)
   const [msg, setMsg] = useState<Msg>(null)
