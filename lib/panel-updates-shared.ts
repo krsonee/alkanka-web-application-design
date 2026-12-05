@@ -328,6 +328,221 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Sonucu tarayıcıdan bildirilen Kafa Topu, Kafa Basketbolu ve Bilardo oyunlarına 5 Aralık itibarıyla ayrı bir günlük bot kârı sınırı getirilmiştir. Ayrıntılar ilgili duyurularda yer almaktadır.',
     ],
   },
+  {
+    id: '2026-12-02-sponsor-turnuvalari',
+    date: '2026-12-02',
+    kind: 'yeni',
+    area: 'Oyunlar · Turnuvalar',
+    title: 'Ödülünü sponsorun nakit olarak ödediği sponsor turnuvaları açılabilmektedir',
+    summary:
+      'Turnuva oluşturulurken tür olarak "Alkanka (KC)" veya "Sponsor (₺ nakit)" seçilebilir. Sponsor turnuvalarında ödül coin olarak yüklenmez, sponsor tarafından ödenir.',
+    body: [
+      'Turnuva formuna tür seçimi eklenmiştir. "Alkanka" türünde ödüller eskisi gibi KC olarak üye hesabına yüklenir. "Sponsor" türünde ödüller Türk lirası cinsinden belirlenir ve ödemeyi ilgili sponsor yapar.',
+      'Sponsor turnuvasında sponsor seçilir. İsteğe bağlı olarak katılım için o sponsora bağlı ve onaylanmış bir sponsor hesabı şartı konulabilir. Bu turnuvalara kayıt olan üyeden 18 yaş onayı alınır ve hesap şartı varsa kayıt sırasında kontrol edilir.',
+      'Lig ve puan ligi turnuvalarında ödüller sıra aralığı olarak tanımlanabilir (örneğin 1., 2., 3., 4. ve 5.-8. sıra için kişi başı ödül).',
+      'Sitede sponsor turnuvaları ayrı bir işaretle ve ₺ birimiyle gösterilir; Alkanka turnuvaları ile sponsor turnuvaları ayrı listelenir.',
+    ],
+    steps: [
+      'Panelde Oyunlar bölümünden turnuva oluşturma formunu açın.',
+      'Tür olarak "Sponsor" seçin ve listeden ödülü ödeyecek sponsoru belirleyin.',
+      'Katılım için onaylı sponsor hesabı gerekiyorsa ilgili kutuyu işaretleyin.',
+      'Ödül sıralarını ve tutarlarını ₺ cinsinden girin, turnuvayı kaydedin.',
+      'Turnuva bittiğinde paneldeki nakit ödül listesinden kazananları kontrol edin; sponsor ödemeyi yaptıktan sonra her satırı "Ödendi" olarak işaretleyin.',
+    ],
+    notes: [
+      'Sponsor turnuvalarında sistem hiçbir üyeye coin yüklemez. Ödemenin yapıldığını sponsorla teyit etmeden "Ödendi" işareti koymayınız.',
+    ],
+    important: true,
+  },
+  {
+    id: '2026-12-02-turnuva-linkleri',
+    date: '2026-12-02',
+    kind: 'gelistirme',
+    area: 'Oyunlar · Turnuvalar',
+    title: 'Her turnuvanın ve her turnuva turunun kendi bağlantısı bulunmaktadır',
+    summary:
+      'Turnuvalar /turnuvalar/<numara> adresinden doğrudan açılabilmekte, şemadaki her tur ayrı bağlantıyla paylaşılabilmektedir.',
+    body: [
+      'Turnuva listesindeki kartın başlığına tıklandığında turnuvanın kendi sayfası açılır. Kartta bulunan "Linki kopyala" düğmesiyle bağlantı kopyalanabilir; telefonda bu düğme cihazın paylaşma menüsünü açar.',
+      'Turnuva şemasında seçilen tur adres satırına yazılır. Bu bağlantıyı açan kişi şemayı doğrudan aynı turda görür.',
+    ],
+    notes: [
+      'Telegram ve sosyal medya duyurularında turnuvanın genel liste adresi yerine kendi bağlantısının kullanılması önerilir.',
+    ],
+  },
+  {
+    id: '2026-12-02-turnuva-kayit-yogunluk',
+    date: '2026-12-02',
+    kind: 'gelistirme',
+    area: 'Oyunlar · Turnuvalar',
+    title: 'Kalabalık turnuva kayıtlarında sitenin yavaşlaması önlenmiştir',
+    summary:
+      'Aynı anda çok sayıda üyenin kayıt olduğu durumlarda kayıtlar sıraya alınmakta, site diğer işlemler için açık kalmaktadır.',
+    body: [
+      'Turnuvaya kayıt isteği önce ön kontrolden geçirilir; ardından sınırlı sayıda istek aynı anda işlenir. Bu sayede yoğun kayıt anlarında veritabanı bağlantıları tükenmez.',
+      'Çok yoğun anlarda bazı üyeler "Şu anda yoğunluk var, birkaç saniye sonra tekrar deneyin" uyarısı görebilir. Bu bir hata değildir; üyenin kısa süre sonra tekrar denemesi yeterlidir.',
+    ],
+  },
+  {
+    id: '2026-12-02-seo-oyun-rehberleri',
+    date: '2026-12-02',
+    kind: 'gelistirme',
+    area: 'Site · SEO',
+    title: 'Oyun sayfalarına "Nasıl oynanır?" bölümü eklenmiş, arama motoru ayarları iyileştirilmiştir',
+    summary:
+      'Her oyun sayfasında kurallar, ipuçları ve sık sorulan sorular yer almakta; site haritası ve sayfa bilgileri arama motorlarına uygun hale getirilmiştir.',
+    body: [
+      'Oyun sayfalarının altına kuralları, kazanma ipuçlarını ve sık sorulan soruları anlatan "Nasıl oynanır?" bölümü eklenmiştir. Bu bölüm arama motorlarına soru-cevap biçiminde bildirilmektedir.',
+      'Eski /oyna/... adresleri oyunun asıl sayfasına bağlanmış, site haritası güncellenmiştir.',
+      'SEO bölümündeki "Hazır yazılar" listesine yeni rehber yazısı taslakları eklenmiştir. Taslaklar düğmeye basılmadan sitede yayınlanmaz.',
+    ],
+    notes: [
+      'Ana sayfa başlığı ve paylaşım başlığı panelde kayıtlı değerden okunur. Bu başlıkları değiştirmek için Panel → SEO bölümü kullanılmalıdır.',
+    ],
+  },
+  {
+    id: '2026-12-01-studyo-arka-plan',
+    date: '2026-12-01',
+    kind: 'gelistirme',
+    area: 'Stüdyo',
+    title: 'Stüdyo üretimleri sayfadan ayrılsanız da arka planda devam etmektedir',
+    summary:
+      'Görsel, sticker, hareketlendirme ve hareketli banner üretimleri artık sunucuda sürmekte; panelde başka bir bölüme geçmek üretimi iptal etmemektedir.',
+    body: [
+      'Daha önce üretim sırasında sayfa değiştirildiğinde iş yarıda kalıyordu. Artık üretim başlatıldıktan sonra sunucuda tamamlanır.',
+      'Stüdyo ekranının üstünde süren işler şerit olarak gösterilir. Panelin diğer bölümlerinde ise küçük bir gösterge üretimin sürdüğünü bildirir; iş bitince sonuç Stüdyo listesinde görünür.',
+      '15 dakikadan uzun süre sonuçlanmayan iş yarıda kalmış kabul edilir.',
+    ],
+  },
+  {
+    id: '2026-12-01-sticker-kalitesi',
+    date: '2026-12-01',
+    kind: 'duzeltme',
+    area: 'Stüdyo · Sticker',
+    title: 'Sticker üretiminde kalite artırılmış, model seçimi sticker için de açılmıştır',
+    summary:
+      'Stickerlar istenen konuya daha sadık, temiz ve saydam zeminli üretilmekte; sticker formunda da model seçilebilmektedir.',
+    body: [
+      'İstekte maskottan söz edilmediği halde stickerlara rastgele bir karakter eklenmesi sorunu giderilmiştir. İstekte "maskot" geçtiğinde seçili marka kitindeki maskot görseli otomatik kullanılır; kitte maskot görseli yoksa karakter uydurulmaz.',
+      'Arka planı tam temizlenmemiş sonuçlar bir kez yeniden çizilir; yine temiz çıkmazsa kaydedilmez.',
+      'Sticker formuna, diğer akışlarda bulunan model seçici eklenmiştir.',
+      'GPT Image 2 modeliyle sticker üretiminde alınan "üretim başarısız" hatası giderilmiştir.',
+    ],
+    notes: [
+      'Üretilen stickerlarda sürekli aynı karakter çıkıyorsa öncelikle seçili marka kitindeki maskot görselini kontrol ediniz.',
+    ],
+  },
+  {
+    id: '2026-12-01-gif-yilbasi',
+    date: '2026-12-01',
+    kind: 'yeni',
+    area: 'Stüdyo · Hareketli banner',
+    title: 'Hareketli bannerlara yılbaşı efektleri ve hazır yılbaşı temaları eklenmiştir',
+    summary:
+      'Kar, ışıklar, konfeti ve havai fişek efektleri ile tek tıkla uygulanan yılbaşı temaları kullanılabilmektedir.',
+    body: [
+      'Kar ve ışık efektleri filmin tamamında kesintisiz oynar. Konfeti ve havai fişek efektleri seçilen mesajda gösterilir.',
+      'Formdaki "Yılbaşı temaları" alanından hazır bir tema seçildiğinde renkler ve efektler birlikte uygulanır.',
+    ],
+    steps: [
+      'Stüdyo bölümünde "Hareketli banner" sekmesini açın.',
+      '"Yılbaşı temaları" alanından bir tema seçin veya efektleri tek tek işaretleyin.',
+      'Önizlemeyi kontrol edip üretimi başlatın.',
+    ],
+  },
+  {
+    id: '2026-12-01-sohbet-link-buton',
+    date: '2026-12-01',
+    kind: 'gelistirme',
+    area: 'Site · Sohbet',
+    title: 'Telegram gönderilerindeki bağlantılar ve butonlar site sohbetinde de görünmektedir',
+    summary:
+      'Gruptan gelen gönderilerdeki gizli bağlantılar ve link butonları site sohbetinde tıklanabilir şekilde gösterilmektedir.',
+    body: [
+      'Telegram grubunda paylaşılan bir gönderide yazıya gömülü bağlantı veya link butonu varsa, aynı gönderi site sohbetinde de bağlantı ve buton olarak gösterilir.',
+      'Güvenlik için yalnızca http(s) ve tg:// bağlantıları tıklanabilir hale getirilir.',
+      'Bu değişiklikten önce gelen eski mesajlar değişmez.',
+    ],
+  },
+  {
+    id: '2026-12-01-kanal-yorum-kaldirildi',
+    date: '2026-12-01',
+    kind: 'kaldirildi',
+    area: 'Site · Sohbet',
+    title: 'Site sohbetindeki duyuru ve kanal gönderilerinden "Yorum yap" bölümü kaldırılmıştır',
+    summary:
+      'Duyuru kanalı gönderilerinin altında artık yorum bölümü bulunmamakta, bunun yerine gönderinin kendi link butonları gösterilmektedir.',
+    body: [
+      'Kanal gönderilerinin altındaki yorum alanı kaldırılmıştır. Gönderide Telegram üzerinde bulunan link butonları sitede de aynı şekilde gösterilir.',
+    ],
+  },
+  {
+    id: '2026-12-01-uyelik-karti',
+    date: '2026-12-01',
+    kind: 'duzeltme',
+    area: 'Üyeler · Yeni üyelik',
+    title: 'Yeni üyelik kartı kayıtlı ayarı doğru göstermektedir',
+    summary:
+      'Süresiz açık üyelikte panel yenilendiğinde süre kutusunun ayar değişmiş gibi görünmesi sorunu giderilmiştir.',
+    body: [
+      'Üyelik süresiz açıkken panel yenilendiğinde kutuda "3 saat / 2 kayıt" görünüyor ve ayar geri dönmüş gibi algılanıyordu. Ayarın kendisi değişmiyordu; yalnızca görünüm hatalıydı.',
+      'Kart artık kayıtlı ayarla açılmakta, düğme yazısı da basıldığında yapılacak işlemi açıkça belirtmektedir.',
+    ],
+  },
+  {
+    id: '2026-11-30-studyo-model-secimi',
+    date: '2026-11-30',
+    kind: 'yeni',
+    area: 'Stüdyo',
+    title: 'Stüdyoda görsel ve video üretimi için model seçilebilmektedir',
+    summary:
+      '8 görsel ve 8 video modeli arasından seçim yapılabilmekte, her modelin kendi ayarları ve tahmini maliyeti formda gösterilmektedir.',
+    body: [
+      'Görsel modelleri: Gemini 3.1 Flash Image, Gemini 3 Pro Image, GPT Image 2, FLUX 3, FLUX Kontext Max, Seedream 5.5, Recraft V4.1 Pro ve Grok Imagine.',
+      'Video modelleri: Veo 3.1 Lite, Veo 3.1 Fast, Veo 3.1, Kling 3.0, Kling 2.6, MiniMax H3, Wan 3.0 ve Grok Imagine Video.',
+      'Seçilen modele göre oran, boyut, kalite, stil, süre gibi ayarlar formda açılır. Modelin desteklemediği ayarlar gösterilmez.',
+      'Model seçilmezse önceki varsayılan modeller kullanılmaya devam eder.',
+    ],
+    steps: [
+      'Stüdyo bölümünde üretim formunu açın.',
+      'Model seçiciden kullanmak istediğiniz modeli belirleyin.',
+      'Açılan ayarları düzenleyin ve formda gösterilen tahmini maliyeti kontrol edin.',
+      'Üretimi başlatın.',
+    ],
+    notes: [
+      'Pahalı modeller aylık Stüdyo tavanını daha hızlı doldurur. Deneme amaçlı üretimlerde varsayılan modelin kullanılması önerilir.',
+      'Sağlayıcı API anahtarı ekleme alanı yalnızca ana yöneticiye açıktır.',
+    ],
+  },
+  {
+    id: '2026-11-30-market-sponsor-logosu',
+    date: '2026-11-30',
+    kind: 'gelistirme',
+    area: 'Market',
+    title: 'Görseli olmayan sponsor ürünlerinde sponsor logosu gösterilmektedir',
+    summary:
+      'Ürün görseli boş bırakılan sponsor ürünlerinin detay penceresinde maskot yerine sponsorun kendi logosu yer almaktadır.',
+    body: [
+      'Panelden görsel eklenmiş ürünlerde değişiklik yoktur. Görsel alanı boş bırakılan sponsor ürünlerinde detay penceresi sponsor listesindeki logoyu kullanır.',
+    ],
+  },
+  {
+    id: '2026-11-30-site-tasarimi',
+    date: '2026-11-30',
+    kind: 'gelistirme',
+    area: 'Site · Tasarım',
+    title: 'Sitenin genel tasarımı yenilenmiştir',
+    summary:
+      'Menü, üst çubuk, sayfa başlıkları, kartlar ve ana sayfa slaytları sadeleştirilmiş; oyun masalarının içi ve işleyişi değişmemiştir.',
+    body: [
+      'Yan menü, üst çubuk, Telegram şeridi, sayfa başlıkları, alt menü ve üye duvarı yeni ortak tasarımla güncellenmiştir.',
+      'Ana sayfadaki altı slaytın görselleri Jako\'lu yeni sahnelerle değiştirilmiştir. Dosya adları aynı kaldığı için panelde kayıtlı slaytlar etkilenmemiştir.',
+      'Telefonda rozetler ve sıralamadaki "Ayın ödülleri" bölümleri yana kaymak yerine alt alta gösterilmektedir.',
+    ],
+    notes: [
+      'Tarayıcı eski slayt görselini önbellekten gösterebilir. Eski görsel görünüyorsa sayfayı tam yenileyiniz.',
+    ],
+  },
 ]
 
 /** Ids that are not in `read`, newest first. */
