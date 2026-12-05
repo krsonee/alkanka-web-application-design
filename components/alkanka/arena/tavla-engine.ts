@@ -208,8 +208,8 @@ export function botPlan(b: Board, dice: number[]): Move[] {
     const legal = left.length ? legalMoves(board, 'b', left) : []
     if (!legal.length) {
       explored++
-      // A hair of noise only breaks exact ties; it never trades a better position for a worse one.
-      const s = evaluate(board) + Math.random() * 0.01
+      // No randomness: the server replays the bot's turns to check a bot match, so the same position must give the same plan.
+      const s = evaluate(board)
       if (s > bestScore) {
         bestScore = s
         bestSeq = seq

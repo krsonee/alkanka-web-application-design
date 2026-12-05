@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cancelBotGame, finishBotGame, markBotGameStarted, matchNow, noteBotEnd, playBotsNow, settleNotedBotGames, startBotGame } from '@/app/actions/arena'
+import { cancelBotGame, finishBotGame, markBotGameStarted, matchNow, noteBotEnd, playBotsNow, settleNotedBotGames, startBotGame, tavlaRoll } from '@/app/actions/arena'
 import { Bot, Coins, HelpCircle, Loader2, LogOut, Play, RotateCcw, Swords, Undo2, UserPlus, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ARENA_META, botFillSeconds, botWinMultiplier, isFullPotGame, posterCover, quickSeats, tablePot, type ArenaGame, type ArenaGameSettings } from '@/lib/arena'
@@ -41,7 +41,10 @@ export type GameApi = {
   bet: number
   /** What a plain win pays back, commission already taken off. */
   win?: number
-  finish: (result: GameResult, note?: string, score?: { for: number; against: number }) => void
+  /** `proof` is the move log of a game the server replays before it pays a win (tavla). */
+  finish: (result: GameResult, note?: string, score?: { for: number; against: number }, proof?: unknown) => void
+  /** Dice from the server for a tavla bot match, roll by roll. Missing in a practice hand. */
+  serverRoll?: (index: number) => Promise<number[] | null>
   /** Gives up the hand: it counts as a loss and lands on the result card. */
   leave?: () => void
   /** Leaves before the match kicked off: the stake is refunded. A match that already started counts as a loss instead. */
@@ -263,7 +266,7 @@ export function StakeGate({
     setPhase({ kind: 'playing', bet: trial ? 0 : amount, round: next })
   }
 
-  async function finish(result: GameResult, note?: string, score?: { for: number; against: number }, left = false) {
+  async function finish(result: GameResult, note?: string, score?: { for: number; against: number }, left = false, proof?: unknown) {
     const id = session.current
     if (!id || phase.kind !== 'playing') return
     session.current = null
@@ -279,7 +282,7 @@ export function StakeGate({
     }
     // A dropped connection or a busy moment must not swallow a result: the session stays open on the server until
     // it is booked, so the same result is sent again a few times before giving up.
-    const send = () => finishBotGame(id, result === 'lose' ? 'loss' : result, score, left)
+    const send = () => finishBotGame(id, result === 'lose' ? 'loss' : result, score, left, proof)
     let res: Awaited<ReturnType<typeof finishBotGame>> = { ok: false, error: 'Sonuç gönderilemedi, bağlantını kontrol et.' }
     for (let attempt = 0; attempt < 5; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, 800 * attempt))
@@ -344,10 +347,19 @@ export function StakeGate({
       const id = session.current
       if (id && id !== PRACTICE_SESSION) void noteBotEnd(id, score)
     }
+    const rollId = session.current
+    const serverRoll =
+      game === 'tavla' && rollId && rollId !== PRACTICE_SESSION
+        ? async (index: number) => {
+            const res = await tavlaRoll(rollId, index)
+            return res.ok ? res.dice : null
+          }
+        : undefined
     const api: GameApi = {
       bet: phase.bet,
       win: Math.floor(phase.bet * botWinMultiplier(game, settings)),
-      finish,
+      finish: (result, note, score, proof) => void finish(result, note, score, false, proof),
+      serverRoll,
       leave,
       again,
       cancel,

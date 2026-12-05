@@ -934,7 +934,7 @@ function moveTrail(moves: Move[]) {
   return new Set(moves.map((m) => (typeof m.from === 'number' ? m.from : -1)))
 }
 
-type Phase = 'roll' | 'move' | 'confirm' | 'bot' | 'over'
+type Phase = 'wait' | 'roll' | 'move' | 'confirm' | 'bot' | 'over'
 
 const BOT_TURN_SECONDS = TURN_SECONDS.tavla ?? 40
 
@@ -952,17 +952,46 @@ function useTurnClock(running: boolean) {
   return left
 }
 
-type TavlaSave = { board: Board; dice: number[]; rolled: number[]; phase: Phase; snapshot: { board: Board; dice: number[] } | null; message: string }
+type TavlaSave = {
+  board: Board
+  dice: number[]
+  rolled: number[]
+  phase: Phase
+  snapshot: { board: Board; dice: number[] } | null
+  message: string
+  /** The player's moves, turn by turn; the server replays them before a win is paid. */
+  log?: Move[][]
+  turn?: Move[]
+  /** Index of the next roll asked from the server. */
+  next?: number
+  /** Opening dice the bot still has to play. */
+  open?: number[] | null
+}
 
 type Opening = { mine: number; theirs: number }
 
-export function Tavla({ finish, saveKey }: GameApi) {
+async function askRoll(serverRoll: (index: number) => Promise<number[] | null>, index: number) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, Math.min(4000, 600 * attempt)))
+    try {
+      const d = await serverRoll(index)
+      if (d) return d
+    } catch {}
+  }
+  return null
+}
+
+export function Tavla({ finish, saveKey, serverRoll }: GameApi) {
   const [saved] = useState(() => loadSaved<TavlaSave>(saveKey))
   const [opening] = useState<Opening | null>(() => {
-    if (saved) return null
+    if (saved || serverRoll) return null
     const [mine, theirs] = openingRoll()
     return { mine, theirs }
   })
+  const log = useRef<Move[][]>(saved?.log ?? [])
+  const turnMoves = useRef<Move[]>(saved?.turn ?? [])
+  const nextRoll = useRef(saved?.next ?? 1)
+  const rolling = useRef(false)
   const playerOpens = !!opening && opening.mine > opening.theirs
   const openDice = opening ? [Math.max(opening.mine, opening.theirs), Math.min(opening.mine, opening.theirs)] : []
 
@@ -970,7 +999,7 @@ export function Tavla({ finish, saveKey }: GameApi) {
   const [dice, setDice] = useState<number[]>(saved?.dice ?? (playerOpens ? openDice : []))
   const [rolled, setRolled] = useState<number[]>(saved?.rolled ?? (opening ? [opening.mine, opening.theirs] : []))
   const [rollKey, setRollKey] = useState(0)
-  const [phase, setPhase] = useState<Phase>(saved?.phase ?? (opening ? (playerOpens ? 'move' : 'bot') : 'roll'))
+  const [phase, setPhase] = useState<Phase>(saved?.phase ?? (opening ? (playerOpens ? 'move' : 'bot') : serverRoll ? 'wait' : 'roll'))
   const [selected, setSelected] = useState<From | null>(null)
   const [snapshot, setSnapshot] = useState<{ board: Board; dice: number[] } | null>(
     saved?.snapshot ?? (playerOpens ? { board: initialBoard(), dice: openDice } : null),
@@ -979,24 +1008,81 @@ export function Tavla({ finish, saveKey }: GameApi) {
     saved?.message ??
       (opening
         ? `Başlangıç zarı: sen ${opening.mine}, rakip ${opening.theirs}. ${playerOpens ? 'Sen başlıyorsun, bu iki zarı oyna.' : 'Rakip başlıyor.'}`
-        : 'Sıra sende. Zarı at kanka.'),
+        : serverRoll
+          ? 'Başlangıç zarı atılıyor...'
+          : 'Sıra sende. Zarı at kanka.'),
   )
   const [lastBot, setLastBot] = useState<Move[]>([])
   const [fly, setFly] = useState<Fly | null>(null)
   const [auto, setAuto] = useAutoPlay()
-  const botOpening = useRef<number[] | null>(opening && !playerOpens ? openDice : null)
-  const botStart = useRef<Board | null>(null)
-  if (phase === 'bot' && !botStart.current) botStart.current = board
+  const botOpening = useRef<number[] | null>(saved ? (saved.open ?? null) : opening && !playerOpens ? openDice : null)
+  const botStart = useRef<{ board: Board; next: number; open: number[] | null } | null>(null)
+  if (phase === 'bot' && !botStart.current) botStart.current = { board, next: nextRoll.current, open: botOpening.current }
   if (phase !== 'bot') botStart.current = null
 
+  const progress = { log: log.current, turn: turnMoves.current, next: nextRoll.current }
   useSaveGame(
     saveKey,
-    phase === 'over'
+    phase === 'over' || phase === 'wait'
       ? null
       : phase === 'bot'
-        ? { board: botStart.current ?? board, dice: [], rolled, phase, snapshot: null, message: 'Rakip oynuyor...' }
-        : { board, dice, rolled, phase, snapshot, message },
+        ? {
+            board: botStart.current?.board ?? board,
+            dice: [],
+            rolled,
+            phase,
+            snapshot: null,
+            message: 'Rakip oynuyor...',
+            ...progress,
+            next: botStart.current?.next ?? nextRoll.current,
+            open: botStart.current?.open ?? null,
+          }
+        : { board, dice, rolled, phase, snapshot, message, ...progress },
   )
+
+  async function nextDice() {
+    if (!serverRoll) return rollDice()
+    const index = nextRoll.current
+    const d = await askRoll(serverRoll, index)
+    if (!d) {
+      setMessage('Zar alınamadı, bağlantını kontrol edip sayfayı yenile. Oyunun kaldığı yerden devam eder.')
+      return null
+    }
+    nextRoll.current = index + 1
+    return d
+  }
+
+  // The opening roll comes from the server too, so a bot match starts once it arrives.
+  useEffect(() => {
+    if (phase !== 'wait' || !serverRoll) return
+    let live = true
+    void askRoll(serverRoll, 0).then((d) => {
+      if (!live) return
+      if (!d) {
+        setMessage('Başlangıç zarı alınamadı, bağlantını kontrol edip sayfayı yenile.')
+        return
+      }
+      const [mine, theirs] = d
+      const open = [Math.max(mine, theirs), Math.min(mine, theirs)]
+      const mineFirst = mine > theirs
+      playSound('dice')
+      setRolled([mine, theirs])
+      setRollKey((k) => k + 1)
+      setMessage(`Başlangıç zarı: sen ${mine}, rakip ${theirs}. ${mineFirst ? 'Sen başlıyorsun, bu iki zarı oyna.' : 'Rakip başlıyor.'}`)
+      if (mineFirst) {
+        setDice(open)
+        setSnapshot({ board: initialBoard(), dice: open })
+        setPhase('move')
+      } else {
+        botOpening.current = open
+        setPhase('bot')
+      }
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase])
 
   const legal = useMemo(() => (phase === 'move' ? legalMoves(board, 'p', dice) : []), [board, dice, phase])
   const clock = useTurnClock(phase === 'roll' || phase === 'move' || phase === 'confirm')
@@ -1013,12 +1099,17 @@ export function Tavla({ finish, saveKey }: GameApi) {
             ? 'MARS! Rakip tek pul bile toplayamadı.'
             : 'Tüm pulları topladın!'
       setMessage(text)
+      log.current = [...log.current, turnMoves.current]
+      turnMoves.current = []
+      const proof = { log: log.current }
       setTimeout(
         () =>
-          finish('win', kind === 'normal' ? 'Tüm pulları rakibinden önce topladın.' : `${WIN_LABEL[kind]}! Rakip tek pul bile toplayamadan bitirdin.`, {
-            for: 15,
-            against: b.off.b,
-          }),
+          finish(
+            'win',
+            kind === 'normal' ? 'Tüm pulları rakibinden önce topladın.' : `${WIN_LABEL[kind]}! Rakip tek pul bile toplayamadan bitirdin.`,
+            { for: 15, against: b.off.b },
+            proof,
+          ),
         900,
       )
       return true
@@ -1040,12 +1131,19 @@ export function Tavla({ finish, saveKey }: GameApi) {
     setRollKey((k) => k + 1)
   }
 
-  function roll() {
-    const d = rollDice()
+  async function roll() {
+    if (rolling.current || phase !== 'roll') return
+    rolling.current = true
+    const d = await nextDice().finally(() => {
+      rolling.current = false
+    })
+    if (!d) return
     showRoll(d)
     setSnapshot({ board, dice: d })
     setLastBot([])
+    turnMoves.current = []
     if (!legalMoves(board, 'p', d).length) {
+      log.current = [...log.current, []]
       setMessage(`${d.slice(0, 2).join(' - ')} geldi, oynanacak hamle yok. Sıra rakipte.`)
       setPhase('bot')
       return
@@ -1062,6 +1160,7 @@ export function Tavla({ finish, saveKey }: GameApi) {
       left = spendDie(left, m.die)
     }
     const hit = seq.some((m) => m.hit)
+    turnMoves.current = [...turnMoves.current, ...seq.map((m) => ({ from: m.from, to: m.to, die: m.die }) as Move)]
     playSound(hit ? 'hit' : seq.some((m) => m.to === 'off') ? 'bearoff' : 'move')
     setBoard(next)
     setDice(left)
@@ -1075,12 +1174,15 @@ export function Tavla({ finish, saveKey }: GameApi) {
   }
 
   function confirm() {
+    log.current = [...log.current, turnMoves.current]
+    turnMoves.current = []
     setMessage('Sıra rakipte.')
     setPhase('bot')
   }
 
   function undo() {
     if (!snapshot) return
+    turnMoves.current = []
     setBoard(snapshot.board)
     setDice(snapshot.dice)
     setSelected(null)
@@ -1129,11 +1231,13 @@ export function Tavla({ finish, saveKey }: GameApi) {
   useEffect(() => {
     if (phase !== 'bot') return
     const timers: ReturnType<typeof setTimeout>[] = []
+    let live = true
     timers.push(
-      setTimeout(() => {
+      setTimeout(async () => {
         const preset = botOpening.current
+        const d = preset ?? (await nextDice())
+        if (!live || !d) return
         botOpening.current = null
-        const d = preset ?? rollDice()
         if (preset) setDice(d)
         else showRoll(d)
         const plan = botPlan(board, d)
@@ -1169,7 +1273,10 @@ export function Tavla({ finish, saveKey }: GameApi) {
         })
       }, 700),
     )
-    return () => timers.forEach(clearTimeout)
+    return () => {
+      live = false
+      timers.forEach(clearTimeout)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
 
@@ -1189,7 +1296,7 @@ export function Tavla({ finish, saveKey }: GameApi) {
         trail={moveTrail(lastBot)}
         fly={fly}
         names={{ me: 'Sen', opp: 'Rakip' }}
-        turn={phase === 'over' ? null : phase === 'bot' ? 'opp' : 'me'}
+        turn={phase === 'over' || phase === 'wait' ? null : phase === 'bot' ? 'opp' : 'me'}
         onRoll={phase === 'roll' ? roll : undefined}
         onConfirm={phase === 'confirm' ? confirm : undefined}
       />
