@@ -64,6 +64,17 @@ export const EVENT_KINDS: EventItem['kind'][] = ['Günlük', 'Haftalık', 'Aylı
 /** The usual bonus kinds, offered as suggestions; the panel also takes any other name. */
 export const BONUS_TYPES: string[] = ['Hoş geldin', 'Yatırım', 'Kayıp', 'Freespin', 'Deneme']
 export const TYPE_NAME_MAX = 20
+/** A bonus can carry several types ("Yatırım, Freespin"); the stored string holds them comma-separated. */
+export const TYPE_LIST_MAX = 80
+
+export function typeList(value: string): string[] {
+  return Array.from(new Set(String(value ?? '').split(',').map((t) => t.trim().slice(0, TYPE_NAME_MAX)).filter(Boolean)))
+}
+
+export function toggleType(value: string, type: string): string {
+  const list = typeList(value)
+  return (list.includes(type) ? list.filter((t) => t !== type) : [...list, type]).join(', ')
+}
 
 const MAX_ITEMS = 40
 
@@ -209,7 +220,7 @@ export function cleanBonuses(raw: unknown): Bonus[] {
     list(raw).map((b: Record<string, unknown>, i) => ({
       id: slug(b.id, i, 'bonus'),
       sponsorId: str(b.sponsorId, 40),
-      type: str(b.type, TYPE_NAME_MAX) || 'Hoş geldin',
+      type: typeList(str(b.type, TYPE_LIST_MAX)).join(', ') || 'Hoş geldin',
       title: str(b.title, 80) || 'Yeni bonus',
       amount: str(b.amount, 60),
       wager: str(b.wager, 40),

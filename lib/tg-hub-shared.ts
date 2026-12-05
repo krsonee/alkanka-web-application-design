@@ -57,6 +57,30 @@ export type ReplyRule = { id: string; enabled: boolean; words: string[]; text: s
 export type WelcomeConfig = { enabled: boolean; text: string; buttons: ReplyButton[]; deleteMinutes: number }
 export type CannedReply = { title: string; text: string }
 
+/**
+ * How one sponsor is shown when a member asks for sponsors. Empty fields fall back to the
+ * sponsor's own record: name, logo and the tracked `/git/<id>` link.
+ */
+export type SponsorReplyItem = {
+  id: string
+  enabled: boolean
+  /** Button label; empty uses the sponsor's name. */
+  label: string
+  /** Button address; empty uses the tracked site link so clicks are counted. */
+  url: string
+  /** Picture for the card view; empty uses the sponsor logo. */
+  photo: string
+  /** Text under the picture in the card view. */
+  caption: string
+  style?: import('@/lib/tg-buttons').ButtonStyle
+  emoji?: string
+}
+
+export const SPONSOR_REPLY_MODES = ['list', 'cards'] as const
+export type SponsorReplyMode = (typeof SPONSOR_REPLY_MODES)[number]
+export const SPONSOR_REPLY_MAX = 20
+export const SPONSOR_CAPTION_MAX = 900
+
 export const REPLY_RULE_MAX = 30
 export const REPLY_WORD_MAX = 10
 export const REPLY_BUTTON_MAX = 4
@@ -201,6 +225,15 @@ export type HubConfig = {
     siteText: string
     sponsorText: string
     sponsorLimit: number
+    /** Buttons under the 'site' answer; empty sends one "Alkanka’ya git" button to the site address. */
+    siteButtons?: import('@/lib/tg-buttons').PostButton[]
+    /** `list`: one message with a button per sponsor. `cards`: one picture message per sponsor, then the summary. */
+    sponsorMode?: SponsorReplyMode
+    /** The sponsors and their order. Empty lists every active sponsor automatically. */
+    sponsorItems?: SponsorReplyItem[]
+    sponsorAll?: { enabled: boolean; text: string }
+    /** Extra buttons under the sponsor answer (a support link, a Telegram channel...). */
+    sponsorExtra?: import('@/lib/tg-buttons').PostButton[]
     rules: ReplyRule[]
     welcome: WelcomeConfig
   }
@@ -328,6 +361,11 @@ export const DEFAULT_HUB: HubConfig = {
     siteText: 'Güncel Alkanka adresimiz aşağıda. Butona basman yeterli, eski linkleri kullanma.',
     sponsorText: 'Güvenilir sponsorlarımız aşağıda. Alkanka üzerinden girersen bonusların ve görevlerin hesabına işlenir.',
     sponsorLimit: 8,
+    siteButtons: [],
+    sponsorMode: 'list',
+    sponsorItems: [],
+    sponsorAll: { enabled: true, text: 'Tüm sponsorlar' },
+    sponsorExtra: [],
     rules: [],
     welcome: { enabled: false, text: 'Hoş geldin {isim}! Kuralları görmek için /kurallar yazabilirsin.', buttons: [], deleteMinutes: 5 },
   },

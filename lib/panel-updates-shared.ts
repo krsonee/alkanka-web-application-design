@@ -39,6 +39,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-alti-tespit',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Telegram · Turnuvalar · Üyeler · Blackjack · Bonuslar',
+    title: 'Kontrol sonrası altı düzenleme: sponsor/site butonları, turnuva DM, Telegram araması, Blackjack, çoklu bonus türü',
+    summary: 'Botun "sponsor" ve "site" cevabındaki butonlar panelden düzenlenir; turnuva DM\'i Telegram\'ı bağlı tüm üyelere gidebilir; Blackjack kartları ve çipleri düzeldi; bir bonusa birden fazla tür verilebilir.',
+    body: [
+      'Sponsor ve site cevabı: Üye kanalda "sponsor" ya da "site" yazınca botun gönderdiği butonlar artık Telegram Merkezi\'ndeki Otomatik cevap kartından düzenlenir. Butonlar eklenebilir, çıkarılabilir, sırası değiştirilebilir. Sponsor cevabı iki şekilde gönderilebilir: tek mesajda buton listesi ya da her sponsor için ayrı, görselli kart. Her sponsor için açık/kapalı, buton yazısı, link, görsel ve açıklama ayrı ayrı girilir. Linkler http(s) ile başlamalıdır.',
+      'Turnuva DM: Turnuva kartındaki Telegram\'da duyur kutusunda "Tüm üyelere DM" seçeneği eklendi. İşaretlenirse duyuru, turnuvaya katılmamış olsa bile Telegram hesabını bağlamış her üyeye gider. Katılımcılara giden gönderimle birleştirilir, kimseye iki kez gitmez. Seçenek varsayılan olarak kapalıdır.',
+      'Telegram ile üye arama: Üyenin Telegram kullanıcı adı, attığı her mesajda güncellenir. Panelde numarayla arama yapıldığında hesabın güncel herkese açık adı Telegram\'a sorulur. @ad ile aramada bulunan ilk 10 hesabın adı da Telegram\'dan yenilenir.',
+      'Blackjack: Kartın değeri ve sembolü artık sol üst ve sağ alt köşede görünür, böylece ikiye katlandığında alttaki kartların değeri kapanmaz. Çiplerin üstünde değeri yazar. Pottaki çipin rengi, konulan toplam tutara uyar (örneğin 10\'luk çip 5 kez konursa pot 50\'lik çip renginde görünür). Koltukta ana bahis "Ana" etiketiyle, yan bahisler kendi etiketleriyle ayrı gösterilir. Kapalı kartla ikiye katlamada üçüncü kart kapalı dağıtılır; değeri krupiye elini bitirip kartı açana kadar gösterilmez.',
+      'Bonus türleri: Bonus düzenlerken hazır türlerden birden fazlası işaretlenebilir (örneğin Yatırım ve Freespin). Elle yazarken türler virgülle ayrılır. Sitede bonus, seçilen her türün kategorisinde görünür.',
+    ],
+    notes: [
+      'Gerçek Telegram\'da, canlı masada ve canlı panelde denenmedi; sadece tür denetiminden geçti.',
+      'Masada her koltuktaki yan bahisler daha önce de ayrı etiketlerle gösteriliyordu. Bu güncellemede ana bahis de koltukta ayrı etiket aldı.',
+    ],
+  },
+  {
     id: '2026-12-05-genel-bakis-sekmeleri',
     date: '2026-12-05',
     kind: 'gelistirme',

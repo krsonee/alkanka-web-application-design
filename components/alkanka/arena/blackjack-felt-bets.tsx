@@ -9,6 +9,19 @@ import { formatAC } from "../points-context";
 /** Chip colours from the smallest to the largest value, like a real casino rack. */
 const CHIP_TONES = ["bj-chip-1", "bj-chip-2", "bj-chip-3", "bj-chip-4", "bj-chip-5", "bj-chip-6"];
 
+/**
+ * The chip colour a pile of `amount` coins is shown in: the tone of the largest rack chip it reaches,
+ * so five 10 KC chips (50 KC) sit in the circle as the 50 KC chip's colour, not the 10's.
+ */
+export function chipTone(amount: number, rack: number[]) {
+  const sorted = [...rack].sort((a, b) => a - b);
+  let idx = 0;
+  sorted.forEach((v, i) => {
+    if (amount >= v) idx = i;
+  });
+  return CHIP_TONES[Math.min(idx, CHIP_TONES.length - 1)];
+}
+
 /** Side bets only come in fixed sizes, so a chip lands on the next allowed size above the current one. */
 function nextSide(current: number, chip: number) {
   const target = current + chip;
@@ -59,9 +72,9 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
   return (
     <div className="flex w-full flex-col items-center gap-3">
       <div className="flex w-full max-w-md items-center justify-center gap-3 sm:gap-6">
-        <SpotButton label="Perfect Pairs" short="Çift" amount={pairs} disabled={disabled} onClick={() => toSide("pairs")} />
-        <SpotButton label="Ana bahis" short="Ana bahis" amount={main} main disabled={disabled} onClick={toMain} />
-        <SpotButton label="21+3" short="21+3" amount={t213} disabled={disabled} onClick={() => toSide("t213")} />
+        <SpotButton label="Perfect Pairs" short="Çift" amount={pairs} rack={chips} disabled={disabled} onClick={() => toSide("pairs")} />
+        <SpotButton label="Ana bahis" short="Ana bahis" amount={main} rack={chips} main disabled={disabled} onClick={toMain} />
+        <SpotButton label="21+3" short="21+3" amount={t213} rack={chips} disabled={disabled} onClick={() => toSide("t213")} />
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="radiogroup" aria-label="Çip seç">
@@ -115,6 +128,7 @@ function SpotButton({
   label,
   short,
   amount,
+  rack,
   main = false,
   disabled,
   onClick,
@@ -122,6 +136,7 @@ function SpotButton({
   label: string;
   short: string;
   amount: number;
+  rack: number[];
   main?: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -138,13 +153,19 @@ function SpotButton({
         amount > 0 && "bj-spot-filled",
       )}
     >
-      {amount > 0 && <span className={cn("bj-chip pointer-events-none", main ? "bj-chip-3" : "bj-chip-1", "bj-chip-sm")} aria-hidden="true" />}
       <span className={cn("font-bold uppercase leading-tight tracking-wide text-primary", main ? "text-[11px] sm:text-xs" : "text-[9px] sm:text-[10px]")}>
         {short}
       </span>
-      <span className={cn("font-black tabular-nums text-foreground", main ? "text-base sm:text-xl" : "text-xs sm:text-sm")}>
-        {formatAC(amount)}
-      </span>
+      {amount > 0 ? (
+        <span
+          className={cn("bj-chip pointer-events-none", chipTone(amount, rack), main ? "bj-chip-pot" : "bj-chip-pot-sm")}
+          aria-hidden="true"
+        >
+          {formatAC(amount)}
+        </span>
+      ) : (
+        <span className={cn("font-black tabular-nums text-foreground/50", main ? "text-base sm:text-xl" : "text-xs sm:text-sm")}>0</span>
+      )}
     </button>
   );
 }

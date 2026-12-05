@@ -14,6 +14,7 @@ const PLACES = [
   { name: 'main', label: 'Ana kanal', hint: 'Duyuru kanalı' },
   { name: 'chat', label: 'Sohbet grubu', hint: 'Grup + site sohbeti' },
   { name: 'dm', label: 'Katılanlara DM', hint: 'Telegram hesabı bağlı olanlar' },
+  { name: 'dmAll', label: 'Tüm üyelere DM', hint: 'Katılmayan, Telegram hesabı bağlı herkes' },
 ] as const
 
 /** Sends a tournament announcement to Telegram whenever the team wants: before the start, at the start, or as a last call. */
@@ -73,10 +74,15 @@ export function TournamentAnnounce({ t }: { t: Tournament }) {
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-xs font-bold text-foreground">Nereye gitsin?</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {PLACES.map((p) => (
             <label key={p.name} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-              <input type="checkbox" name={p.name} defaultChecked={p.name !== 'dm' || t.status === 'basladi'} className="size-4 accent-primary" />
+              <input
+                type="checkbox"
+                name={p.name}
+                defaultChecked={p.name === 'dmAll' ? false : p.name !== 'dm' || t.status === 'basladi'}
+                className="size-4 accent-primary"
+              />
               <span className="flex min-w-0 flex-col">
                 <span className="text-xs font-bold text-foreground">{p.label}</span>
                 <span className="text-xs text-muted-foreground">{p.hint}</span>

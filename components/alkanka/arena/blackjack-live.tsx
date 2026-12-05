@@ -621,7 +621,7 @@ function SeatPod({
             {seat.mine ? "Sen" : seat.name}
           </span>
           <span className="text-[10px] font-bold tabular-nums text-primary">
-            {formatAC(seat.bet)}
+            Ana {formatAC(seat.bet)}
           </span>
         </span>
       </div>

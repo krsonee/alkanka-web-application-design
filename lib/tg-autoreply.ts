@@ -5,9 +5,11 @@ import { listPublicSponsors } from '@/lib/sites'
 import { callBot } from '@/lib/telegram-mirror'
 import type { TgMessage } from '@/lib/telegram-chat'
 import type { HubConfig, ReplyRule } from '@/lib/tg-hub-shared'
+import { MAX_PER_ROW, type ButtonStyle, type PostButton } from '@/lib/tg-buttons'
 
 type Kind = 'site' | 'sponsor'
 type Button = { text: string; url: string }
+type TgButton = Button & { style?: ButtonStyle; icon_custom_emoji_id?: string }
 
 const REPLY_LIFE_MINUTES = 10
 /** A wave of joins gets one greeting, not one per person. */
@@ -66,11 +68,6 @@ function pairs(buttons: Button[]) {
   return out
 }
 
-async function sponsorButtons(limit: number): Promise<Button[]> {
-  const list = await listPublicSponsors().catch(() => [])
-  return list.slice(0, limit).map((s) => ({ text: s.name, url: `${SITE_URL}/git/${encodeURIComponent(s.id)}` }))
-}
-
 // Serverless functions freeze after responding, so cleanup is queued for the background tick.
 const deleteLater = (chatId: string, messageId: number, minutes: number) =>
   rows(sql`INSERT INTO tg_autodel (chat_id, message_id, due_at) VALUES (${chatId}, ${messageId}, now() + make_interval(mins => ${minutes}))`).catch(() => null)
@@ -86,28 +83,121 @@ export async function autoReply(hub: HubConfig, token: string, m: TgMessage, tex
   if (!(await claimSlot(String(m.chat.id), rule ? `r:${rule.id}` : kind!, cfg.cooldownSeconds))) return
 
   const siteUrl = cfg.siteUrl || SITE_URL
+  const chatId = String(m.chat.id)
+  const reply = { message_id: m.message_id, allow_sending_without_reply: true }
   let body: string
-  let keyboard: Button[][]
+  let keyboard: TgButton[][]
   if (rule) {
     body = rule.text
     keyboard = pairs(rule.buttons)
   } else if (kind === 'site') {
     body = cfg.siteText
-    keyboard = [[{ text: 'Alkanka’ya git', url: siteUrl }]]
+    const own = cfg.siteButtons ?? []
+    keyboard = own.length ? postRows(own) : [[{ text: 'Alkanka’ya git', url: siteUrl }]]
   } else {
-    const buttons = await sponsorButtons(cfg.sponsorLimit)
+    const entries = await sponsorEntries(cfg)
+    const tail = sponsorTail(cfg, siteUrl)
+    if (cfg.sponsorMode === 'cards' && entries.length) {
+      // Telegram allows no buttons on an album, so each sponsor is its own message with its own button.
+      let first = true
+      for (const e of entries) {
+        const sent = await sendCard(token, chatId, e, first ? reply : undefined)
+        if (sent) await deleteLater(chatId, sent.message_id, REPLY_LIFE_MINUTES)
+        first = false
+      }
+      body = cfg.sponsorText
+      keyboard = tail
+      const summary = await callBot<{ message_id: number }>(token, 'sendMessage', {
+        chat_id: m.chat.id,
+        text: body,
+        reply_markup: keyboard.length ? { inline_keyboard: keyboard } : undefined,
+        link_preview_options: { is_disabled: true },
+        disable_notification: true,
+      }).catch(() => null)
+      if (summary) await deleteLater(chatId, summary.message_id, REPLY_LIFE_MINUTES)
+      return
+    }
     body = cfg.sponsorText
-    keyboard = [...pairs(buttons), [{ text: 'Tüm sponsorlar', url: `${siteUrl.replace(/\/$/, '')}/sponsorlar` }]]
+    keyboard = [...postRows(entries.map((e, i) => ({ text: e.label, url: e.url, style: e.style, emoji: e.emoji, beside: i % 2 === 1 }))), ...tail]
   }
 
   const sent = await callBot<{ message_id: number }>(token, 'sendMessage', {
     chat_id: m.chat.id,
     text: body,
-    reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true },
+    reply_parameters: reply,
     reply_markup: keyboard.length ? { inline_keyboard: keyboard } : undefined,
     link_preview_options: { is_disabled: true },
   }).catch(() => null)
-  if (sent) await deleteLater(String(m.chat.id), sent.message_id, REPLY_LIFE_MINUTES)
+  if (sent) await deleteLater(chatId, sent.message_id, REPLY_LIFE_MINUTES)
+}
+
+type SponsorEntry = { label: string; url: string; photo: string; caption: string; style?: ButtonStyle; emoji?: string }
+
+const absolute = (path: string | undefined) => {
+  const p = (path ?? '').trim()
+  if (!p) return ''
+  if (/^https?:\/\//i.test(p)) return p
+  return p.startsWith('/') ? `${SITE_URL.replace(/\/$/, '')}${p}` : ''
+}
+
+/**
+ * The panel's list sets the order and the overrides; a sponsor switched off there is left out.
+ * A sponsor added to the site after the list was saved is shown at the end, so a new one is never missing.
+ */
+async function sponsorEntries(cfg: HubConfig['autoReply']): Promise<SponsorEntry[]> {
+  const all = await listPublicSponsors().catch(() => [])
+  const items = cfg.sponsorItems ?? []
+  const byId = new Map(items.map((i) => [i.id, i]))
+  const known = new Map(all.map((s) => [String(s.id), s]))
+  const order = [...items.map((i) => i.id).filter((id) => known.has(id)), ...all.map((s) => String(s.id)).filter((id) => !byId.has(id))]
+  const out: SponsorEntry[] = []
+  for (const id of order) {
+    const item = byId.get(id)
+    if (item && !item.enabled) continue
+    const s = known.get(id)!
+    out.push({
+      label: item?.label || s.name,
+      url: item?.url || `${SITE_URL}/git/${encodeURIComponent(id)}`,
+      photo: item?.photo || absolute(s.logoUrl),
+      caption: item?.caption || s.name,
+      style: item?.style,
+      emoji: item?.emoji,
+    })
+    if (out.length >= cfg.sponsorLimit) break
+  }
+  return out
+}
+
+function sponsorTail(cfg: HubConfig['autoReply'], siteUrl: string): TgButton[][] {
+  const all = cfg.sponsorAll ?? { enabled: true, text: 'Tüm sponsorlar' }
+  const rows: TgButton[][] = all.enabled ? [[{ text: all.text || 'Tüm sponsorlar', url: `${siteUrl.replace(/\/$/, '')}/sponsorlar` }]] : []
+  return [...rows, ...postRows(cfg.sponsorExtra ?? [])]
+}
+
+async function sendCard(token: string, chatId: string, e: SponsorEntry, reply?: Record<string, unknown>) {
+  const markup = { inline_keyboard: postRows([{ text: e.label, url: e.url, style: e.style, emoji: e.emoji }]) }
+  const common = { chat_id: chatId, reply_parameters: reply, reply_markup: markup, disable_notification: true }
+  if (e.photo) {
+    const sent = await callBot<{ message_id: number }>(token, 'sendPhoto', { ...common, photo: e.photo, caption: e.caption.slice(0, 1024) }).catch(() => null)
+    if (sent) return sent
+  }
+  // A picture Telegram cannot fetch must not swallow the sponsor: the card goes out as text.
+  return callBot<{ message_id: number }>(token, 'sendMessage', { ...common, text: e.caption || e.label, link_preview_options: { is_disabled: true } }).catch(() => null)
+}
+
+/** Panel buttons keep their colour, premium emoji and "next to the previous one" placement, at most three a row. */
+function postRows(buttons: PostButton[]): TgButton[][] {
+  const out: TgButton[][] = []
+  for (const b of buttons) {
+    if (!b.text?.trim() || !b.url?.trim()) continue
+    const btn: TgButton = { text: b.text, url: b.url }
+    if (b.style) btn.style = b.style
+    if (b.emoji) btn.icon_custom_emoji_id = b.emoji
+    const last = out[out.length - 1]
+    if (b.beside && last && last.length < MAX_PER_ROW) last.push(btn)
+    else out.push([btn])
+  }
+  return out
 }
 
 /** The greeting for a member who has just been let in (after verification, when that is switched on). */

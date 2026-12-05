@@ -128,6 +128,12 @@ async function linkedIds(userIds: string[]): Promise<Map<string, number>> {
   return new Map(r.map((x) => [String(x.user_id), Number(x.tg_id)]))
 }
 
+/** Every site member with a linked Telegram account, newest link first. */
+async function everyLinkedMember(): Promise<string[]> {
+  const r = await rows<{ user_id: string }>(sql`SELECT DISTINCT user_id FROM tg_links WHERE user_id IS NOT NULL AND user_id NOT LIKE 'misafir:%'`)
+  return r.map((x) => String(x.user_id))
+}
+
 /** The table each entrant is sitting at right now, by member id. */
 async function openTables(tournamentId: number): Promise<Map<string, string>> {
   const r = await rows<{ id: string; game: string; players: { id: string }[] | null }>(
@@ -177,9 +183,11 @@ export async function announceTournament(t: Tournament, kind: AnnounceKind, targ
   const result: AnnounceResult = {}
   if (targets.main) result.main = (await toMainChannel(tgNotice(notice), [[button]]).catch((e) => String((e as Error).message))) || 'ok'
   if (targets.chat) result.chat = (await toChatGroup(notice, button).catch((e) => String((e as Error).message))) || 'ok'
-  if (targets.dm) {
+  if (targets.dm || targets.dmAll) {
     const tables = t.status === 'basladi' ? await openTables(t.id) : new Map<string, string>()
-    const members = t.entries.map((e) => e.userId).filter((id): id is string => !!id && !id.startsWith('misafir:'))
+    const entrants = targets.dm ? t.entries.map((e) => e.userId).filter((id): id is string => !!id && !id.startsWith('misafir:')) : []
+    // One message per person: an entrant who is also linked is not sent the announcement twice.
+    const members = [...new Set([...entrants, ...(targets.dmAll ? await everyLinkedMember() : [])])]
     const out = await dmTournament(
       t.id,
       members.map((userId) => ({ userId, notice, tableUrl: tables.get(userId) ?? null })),
@@ -235,4 +243,4 @@ export async function lastAnnounces(id: number) {
   return r.map((x) => ({ kind: x.kind as AnnounceKind, targets: x.targets, result: x.result ?? {}, by: x.sent_by ?? '', at: new Date(x.created_at).toISOString() }))
 }
 
-const targetKey = (t: AnnounceTargets) => [t.main && 'main', t.chat && 'chat', t.dm && 'dm'].filter(Boolean).join(',')
+const targetKey = (t: AnnounceTargets) => [t.main && 'main', t.chat && 'chat', t.dm && 'dm', t.dmAll && 'dmAll'].filter(Boolean).join(',')

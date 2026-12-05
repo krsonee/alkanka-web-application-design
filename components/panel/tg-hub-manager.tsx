@@ -14,6 +14,8 @@ import { HistorySection } from '@/components/panel/tg-history-panel'
 import { LogSection } from '@/components/panel/tg-log-panel'
 import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/tg-member-card'
 import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
+import { ButtonRows } from '@/components/panel/tg-button-rows'
+import { SponsorReplyList } from '@/components/panel/tg-sponsor-reply'
 import { StartMessagesCard } from '@/components/panel/tg-start-panel'
 import { ShieldSection } from '@/components/panel/tg-shield-panel'
 import { TicketDesk } from '@/components/panel/tg-support-desk'
@@ -54,6 +56,8 @@ export type TgHubData = {
   shareBotId: number | null
   shareHook: HookInfo
   linkedMembers: number
+  /** Active sponsors, for the auto reply's sponsor list. */
+  sponsors?: { id: string; name: string; logo: string }[]
   /** Changes when the settings were rewritten from outside their own form; the forms are rebuilt on it. */
   rev: number
 }
@@ -519,13 +523,52 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           {"'site' yazılınca gidecek mesaj"}
           <textarea className={area} value={r.siteText} onChange={(e) => set({ siteText: e.target.value })} />
         </label>
+        <ButtonRows
+          name="siteButtons"
+          legend="Mesajın altındaki butonlar (boşsa tek 'Alkanka’ya git' butonu gider)"
+          initial={r.siteButtons ?? []}
+          onChange={(rows) => set({ siteButtons: rows })}
+        />
       </Card>
-      <Card title="Sponsor listesi" hint="Butonlar Sponsorlar sayfasındaki aktif sponsorlardan otomatik gelir ve tıklamalar sitede sayılır. Altında 'Tüm sponsorlar' butonu da olur.">
+      <Card title="Sponsor listesi" hint="Biri 'sponsor' yazınca giden cevap. Sıra, buton yazısı, linki ve görseli buradan değişir. Kapattığın sponsor cevapta çıkmaz. Sitede yeni açılan sponsor listenin sonuna açık olarak eklenir. Link boşsa sitedeki takipli link gider ve tıklamalar sayılır.">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {"'sponsor' yazılınca gidecek mesaj"}
           <textarea className={area} value={r.sponsorText} onChange={(e) => set({ sponsorText: e.target.value })} />
         </label>
-        <NumberField label="Kaç sponsor butonu gösterilsin" value={r.sponsorLimit} onChange={(v) => set({ sponsorLimit: v })} suffix="buton" />
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+          Görünüm
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['list', 'Tek mesaj, sponsor butonları'],
+                ['cards', 'Her sponsor ayrı görsel + buton'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={(r.sponsorMode ?? 'list') === value ? btn : btnGhost}
+                aria-pressed={(r.sponsorMode ?? 'list') === value}
+                onClick={() => set({ sponsorMode: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {r.sponsorMode === 'cards' && <span>Her sponsor kendi görseli ve butonuyla ayrı mesaj olarak gider, en sonda yukarıdaki mesaj ve alt butonlar gelir. Hepsi 10 dakika sonra silinir.</span>}
+        </div>
+        <NumberField label="En fazla kaç sponsor gösterilsin" value={r.sponsorLimit} onChange={(v) => set({ sponsorLimit: v })} suffix="sponsor" />
+        <SponsorReplyList items={r.sponsorItems ?? []} sponsors={d.sponsors ?? []} mode={r.sponsorMode ?? 'list'} limit={r.sponsorLimit} onChange={(items) => set({ sponsorItems: items })} />
+        <div className="flex flex-wrap items-end gap-3">
+          <Toggle label="'Tüm sponsorlar' butonu" checked={r.sponsorAll?.enabled ?? true} onChange={(v) => set({ sponsorAll: { text: r.sponsorAll?.text ?? 'Tüm sponsorlar', enabled: v } })} />
+          {(r.sponsorAll?.enabled ?? true) && (
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Buton yazısı
+              <input className={input} maxLength={40} value={r.sponsorAll?.text ?? 'Tüm sponsorlar'} onChange={(e) => set({ sponsorAll: { enabled: true, text: e.target.value } })} />
+            </label>
+          )}
+        </div>
+        <ButtonRows name="sponsorExtra" legend="En alta eklenecek butonlar (destek, kanal...)" initial={r.sponsorExtra ?? []} onChange={(rows) => set({ sponsorExtra: rows })} />
       </Card>
       <Card
         title={`Kendi kuralların (${r.rules.length}/${REPLY_RULE_MAX})`}

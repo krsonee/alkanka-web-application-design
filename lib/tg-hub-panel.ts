@@ -32,5 +32,9 @@ export async function loadTgHub(bots: MirrorBot[], shareBotId: number | null, li
     hookStatus(shareBotId),
   ])
   const rev = await import('@/lib/tg-history').then((m) => m.outsideChangeRev()).catch(() => 0)
-  return { hub, bots, stats, log, locks, quiet, tickets, sponsorStats, leaders, bans, trustLow, guardHook, supportHook, shareBotId, shareHook, linkedMembers, rev }
+  const sponsors = await import('@/lib/sites')
+    .then((m) => m.listPublicSponsors())
+    .then((list) => list.map((s) => ({ id: String(s.id), name: s.name, logo: s.logoUrl ?? '' })))
+    .catch(() => [])
+  return { hub, bots, stats, log, locks, quiet, tickets, sponsorStats, leaders, bans, trustLow, guardHook, supportHook, shareBotId, shareHook, linkedMembers, rev, sponsors }
 }
