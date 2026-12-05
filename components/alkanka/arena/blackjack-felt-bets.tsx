@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { Repeat, RotateCcw, X } from "lucide-react";
 import { BJ_SIDE_STAKES } from "@/lib/casino";
 import { cn } from "@/lib/utils";
 import { formatAC } from "../points-context";
@@ -40,17 +40,22 @@ type Props = {
   spare: number;
   onChange: (main: number, side: { pairs: number; t213: number }) => void;
   onError: (msg: string) => void;
+  /** Stake of the last hand; offered back while the spot is empty. */
+  last?: { main: number; pairs: number; t213: number };
+  onRepeat?: () => void;
 };
 
 /**
  * The player's betting spot: a rack of chips, then the main bet circle in the middle with
  * Perfect Pairs on its left and 21+3 on its right. Pick a chip, then tap a circle to put it there.
  */
-export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onChange, onError }: Props) {
+export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onChange, onError, last, onRepeat }: Props) {
   const chips = [...bets].sort((a, b) => a - b);
   const [picked, setPicked] = useState<number>(chips[0] ?? 0);
   const max = Math.max(...chips);
   const min = Math.min(...chips);
+  const repeatable = !!onRepeat && !!last && last.main > 0 && main === 0 && pairs === 0 && t213 === 0;
+  const lastTotal = last ? last.main + last.pairs + last.t213 : 0;
 
   function toMain() {
     if (!picked) return onError("Önce bir çip seç.");
@@ -96,6 +101,18 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
           </button>
         ))}
       </div>
+
+      {repeatable && last ? (
+        <button
+          type="button"
+          disabled={disabled || last.main > spare}
+          onClick={onRepeat}
+          className="flex items-center gap-2 rounded-xl border border-primary bg-primary/15 px-5 py-2.5 text-sm font-bold text-primary transition-colors hover:bg-primary/25 disabled:opacity-50"
+        >
+          <Repeat className="size-4" aria-hidden="true" />
+          Bahsi tekrarla · {formatAC(lastTotal > spare ? last.main : lastTotal)} KC
+        </button>
+      ) : null}
 
       <div className="flex items-center gap-2">
         <button
