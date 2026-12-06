@@ -276,7 +276,33 @@ function SetupSection({ d }: { d: TgHubData }) {
 
 // --- Guard settings ------------------------------------------------------------
 
+function SubTabs<T extends string>({ label, views, view, onChange }: { label: string; views: { id: T; label: string; hint: string; badge?: string }[]; view: T; onChange: (id: T) => void }) {
+  return (
+    <>
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
+        {views.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => onChange(v.id)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+          >
+            {v.label}
+            {v.badge ? <span className="ml-1.5 opacity-80">{v.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
+    </>
+  )
+}
+
+type GuardView = 'join' | 'words' | 'links' | 'rules'
+
 function GuardSection({ d }: { d: TgHubData }) {
+  const [view, setView] = useState<GuardView>('join')
   const [cfg, setCfg] = useState(d.hub)
   const [words, setWords] = useState(d.hub.guard.words.join(', '))
   const [domains, setDomains] = useState(d.hub.guard.allowDomains.join(', '))
@@ -292,9 +318,18 @@ function GuardSection({ d }: { d: TgHubData }) {
         guard: { ...g, words: split(words), allowDomains: split(domains), muteMinutes: split(mutes).map(Number) },
       }),
     )
+  const on = (x: boolean) => (x ? 'açık' : '')
+  const guardViews: { id: GuardView; label: string; hint: string; badge?: string }[] = [
+    { id: 'join', label: 'Yeni gelenler', hint: 'Gruba girenleri süzer: doğrulama, spam hesap listesi, sahte yönetici, baskın koruması.', badge: on(g.captcha) },
+    { id: 'words', label: 'Küfür ve flood', hint: 'Yasaklı kelimeler, uyarı sayısı, susturma süreleri, peş peşe mesaj ve tekrar sınırı.', badge: words.trim() ? `${split(words).length}` : '' },
+    { id: 'links', label: 'Link ve reklam', hint: 'İzinli linkler dışında atılan linkler, başka kanaldan iletilen mesajlar ve yapay zekâ moderasyonu.', badge: on(g.aiModeration) },
+    { id: 'rules', label: 'Grup kuralları', hint: 'Grupta /kurallar yazınca gösterilen metin.' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <Toggle label="Bekçi açık" hint="Kapalıyken bot hiçbir şeye dokunmaz." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
+      <Toggle label="Bekçi açık" hint="Kapalıyken bot hiçbir şeye dokunmaz. Alt sekmeler tek ayar dosyasıdır, en alttaki Kaydet hepsini birlikte kaydeder." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
+      <SubTabs label="Bekçi bölümleri" views={guardViews} view={view} onChange={setView} />
+      {view === 'join' && (
       <Card title="Güvenlik (saldırı koruması)">
         <div className="grid gap-2 md:grid-cols-2">
           <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${CAPTCHA_MINUTES} dakika içinde butona basmazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
@@ -320,7 +355,9 @@ function GuardSection({ d }: { d: TgHubData }) {
             : 'Grubun kilitlenmesi, toplu üye ekleme, yorum kalkanı ve diğer korumalar Koruma sekmesinde; hepsi kapalı başlar.'}
         </p>
       </Card>
-      <Card title="Kontrolcü (küfür, spam, reklam)">
+      )}
+      {view === 'words' && (
+      <Card title="Küfür ve flood">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Yasaklı kelimeler (virgülle ayır). Harf oyunlarını (a.m.k, 4mk) bot kendisi çözer.
           <textarea className="min-h-20 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={words} onChange={(e) => setWords(e.target.value)} />
@@ -336,6 +373,10 @@ function GuardSection({ d }: { d: TgHubData }) {
           <NumberField label="Flood yapan kaç dakika sussun" value={g.floodMuteMinutes} onChange={(v) => set({ floodMuteMinutes: v })} suffix="dk" />
           <NumberField label="Aynı mesajı kaç kez tekrarlarsa sussun" value={g.repeatLimit} onChange={(v) => set({ repeatLimit: v })} />
         </div>
+      </Card>
+      )}
+      {view === 'links' && (
+      <Card title="Link ve reklam">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           İzinli linkler (bunlar dışındaki her link reklam sayılır)
           <input className={input} value={domains} onChange={(e) => setDomains(e.target.value)} />
@@ -351,12 +392,17 @@ function GuardSection({ d }: { d: TgHubData }) {
           <Toggle label="Başka kanaldan iletilen mesajları sil" hint="Reklamcılar genelde iletme ile reklam yapar." checked={g.blockForwards} onChange={(v) => set({ blockForwards: v })} />
           <Toggle label="Yapay zekâ moderasyonu" hint="Listeye takılmayan hakaret ve dolandırıcılık mesajlarını anlar. Şüpheli mesajı siler, log grubuna yazar." checked={g.aiModeration} onChange={(v) => set({ aiModeration: v })} />
         </div>
+      </Card>
+      )}
+      {view === 'rules' && (
+      <Card title="Grup kuralları">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Grup kuralları (/kurallar yazınca gösterilir)
-          <textarea className="min-h-24 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={g.rules} onChange={(e) => set({ rules: e.target.value })} />
+          Grupta /kurallar yazınca gösterilecek metin
+          <textarea className="min-h-40 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={g.rules} onChange={(e) => set({ rules: e.target.value })} />
         </label>
       </Card>
-      <div className="flex flex-wrap items-center gap-3">
+      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button type="button" className={btn} disabled={a.pending} onClick={save}>
           {a.pending ? 'Kaydediliyor…' : 'Bekçi ayarlarını kaydet'}
         </button>
@@ -587,14 +633,26 @@ function AutoReplySection({ d }: { d: TgHubData }) {
   const setRule = (id: string, patch: Partial<ReplyRule>) => set({ rules: r.rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)) })
   const setWelcome = (patch: Partial<HubConfig['autoReply']['welcome']>) => set({ welcome: { ...r.welcome, ...patch } })
   const area = replyArea
+  const [view, setView] = useState<'site' | 'sponsor' | 'rules' | 'welcome'>('site')
+  const replyViews: { id: 'site' | 'sponsor' | 'rules' | 'welcome'; label: string; hint: string; badge?: string }[] = [
+    { id: 'site', label: "'site' cevabı", hint: "Biri 'site' yazınca giden mesaj, güncel adres ve butonlar." },
+    { id: 'sponsor', label: "'sponsor' cevabı", hint: "Biri 'sponsor' yazınca giden liste: sıra, görsel, buton yazısı ve linkler.", badge: `${(r.sponsorItems ?? []).filter((x) => x.enabled !== false).length}` },
+    { id: 'rules', label: 'Kendi kuralların', hint: 'Belirlediğin kelimelere giden cevaplar. Bunlara site ve sponsor cevaplarından önce bakılır.', badge: `${r.rules.length}/${REPLY_RULE_MAX}` },
+    { id: 'welcome', label: 'Karşılama', hint: 'Gruba yeni giren üyeye atılan mesaj. Oto cevap kapalı olsa da çalışır.', badge: r.welcome.enabled ? 'açık' : '' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <Toggle
-        label="Oto cevap açık"
-        hint="Bekçi botu, sohbet grubunda biri 'site' ya da 'sponsor' yazınca (sitesi, siteye, sponsorlar gibi kelimenin içinde geçse de) kısa bir mesaj ve butonlarla cevap verir. Cevap 10 dakika sonra kendiliğinden silinir."
-        checked={r.enabled}
-        onChange={(v) => set({ enabled: v })}
-      />
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-end">
+        <Toggle
+          label="Oto cevap açık"
+          hint="Bekçi botu, sohbet grubunda biri 'site', 'sponsor' ya da senin kural kelimelerinden birini yazınca (kelimenin içinde geçse de) kısa bir mesaj ve butonlarla cevap verir. Cevap 10 dakika sonra kendiliğinden silinir."
+          checked={r.enabled}
+          onChange={(v) => set({ enabled: v })}
+        />
+        <NumberField label="Aynı cevap aynı grupta en erken kaç saniyede bir atılsın" value={r.cooldownSeconds} onChange={(v) => set({ cooldownSeconds: v })} suffix="sn" />
+      </div>
+      <SubTabs label="Oto cevap bölümleri" views={replyViews} view={view} onChange={setView} />
+      {view === 'site' && (
       <Card title="Site linki" hint="Boş bırakırsan sitenin şu anki ana adresi kullanılır. Adres değişirse buraya yeni adresi yaz, bot hemen onu atmaya başlar.">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Güncel site adresi
@@ -611,6 +669,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           onChange={(rows) => set({ siteButtons: rows })}
         />
       </Card>
+      )}
+      {view === 'sponsor' && (
       <Card title="Sponsor listesi" hint="Biri 'sponsor' yazınca giden cevap. Sıra, buton yazısı, linki ve görseli buradan değişir. Kapattığın sponsor cevapta çıkmaz. Sitede yeni açılan sponsor listenin sonuna açık olarak eklenir. Link boşsa sitedeki takipli link gider ve tıklamalar sayılır.">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {"'sponsor' yazılınca gidecek mesaj"}
@@ -651,6 +711,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
         </div>
         <ButtonRows name="sponsorExtra" legend="En alta eklenecek butonlar (destek, kanal...)" initial={r.sponsorExtra ?? []} onChange={(rows) => set({ sponsorExtra: rows })} />
       </Card>
+      )}
+      {view === 'rules' && (
       <Card
         title={`Kendi kuralların (${r.rules.length}/${REPLY_RULE_MAX})`}
         hint="Kelime, mesajdaki bir kelimenin başında geçerse cevap gider: 'bonus' yazarsan 'bonuslar' da tetikler, 'abonus' tetiklemez. Büyük-küçük harf ve Türkçe karakter fark etmez. Birden çok kural uyarsa listede üstteki kazanır. Kendi kuralların, yukarıdaki 'site' ve 'sponsor' cevaplarından önce bakılır. Bu cevaplar da 10 dakika sonra silinir."
@@ -673,6 +735,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           </button>
         )}
       </Card>
+      )}
+      {view === 'welcome' && (
       <Card
         title="Karşılama mesajı"
         hint="Gruba yeni giren üyeye atılır; doğrulama açıksa doğrulamayı geçtikten sonra. Oto cevap kapalı olsa da çalışır, Bekçi açık olmalıdır. Aynı anda çok kişi girerse 20 saniyede en fazla bir karşılama atılır."
@@ -685,10 +749,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
         <ReplyButtonsEditor value={r.welcome.buttons} onChange={(buttons) => setWelcome({ buttons })} max={REPLY_BUTTON_MAX} />
         <NumberField label="Karşılama mesajı kaç dakika sonra silinsin (0 = silinmez)" value={r.welcome.deleteMinutes} onChange={(v) => setWelcome({ deleteMinutes: v })} suffix="dk" />
       </Card>
-      <Card title="Spam koruması">
-        <NumberField label="Aynı cevap aynı grupta en erken kaç saniyede bir atılsın" value={r.cooldownSeconds} onChange={(v) => set({ cooldownSeconds: v })} suffix="sn" />
-      </Card>
-      <div className="flex flex-wrap items-center gap-3">
+      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings(cfg))}>
           {a.pending ? 'Kaydediliyor…' : 'Oto cevabı kaydet'}
         </button>
