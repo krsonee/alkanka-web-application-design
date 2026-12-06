@@ -53,6 +53,21 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     notes: ['Gönderim, zamanlama, taslak ve şablonların çalışma şekli değişmedi; sadece ekran düzeni değişti.'],
   },
   {
+    id: '2026-12-06-gonderilenler-suzgec',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Postlar → Gönderilenler',
+    title: 'Gönderilenler listesinde arama ve süzgeç',
+    summary: 'Gönderilenler listesinin üstüne arama kutusu, Kaynak ve Bot süzgeçleri eklendi. Her postun gittiği sohbetler tek satırlık özette toplanıyor.',
+    body: [
+      'Ara kutusu postun yazısında ve gönderildiği sohbetin adında arar. Kaynak süzgeci panelden, otomasyondan ya da panel dışından gelen postları ayırır. Bot süzgeci tek bir botun postlarını gösterir.',
+      'Süzgeç sadece ekrana yüklenmiş postlarda çalışır. Aradığınız post görünmüyorsa listenin altındaki "Daha eski postları göster" ile daha eskileri yükleyin.',
+      'Her postun altında "N sohbete gönderildi" satırı yer alır; "Göster" ile sohbet listesi açılır. Gönderimi sorunlu olan postlarda liste açık gelir ve sorunlu gönderim sayısı kırmızı yazılır.',
+      'Listenin açıklama metni "Bu listede neler var?" başlığının altına taşındı. "Başka hedefe ya da tekrar gönder" düğmesinin adı "Tekrar gönder" oldu; düğmenin yaptığı iş aynı.',
+    ],
+    notes: ['Düzenleme, tekrar gönderme, taslağa kopyalama, silme ve sabitleme işlemleri değişmedi.'],
+  },
+  {
     id: '2026-12-05-telegram-bolum-duzeni',
     date: '2026-12-05',
     kind: 'gelistirme',
