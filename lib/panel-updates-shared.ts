@@ -39,6 +39,20 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-uye-karti-alt-sekmeler',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → üye kartı (bir kişinin adına basınca açılan pencere)',
+    title: 'Üye kartı alt sekmelere ayrıldı',
+    summary: 'Üye kartında etiketler ve dört rakam (güven puanı, uyarı, mesaj, ilk görülme) üstte kaldı. Altında üç sekme var: İşlemler, Hesap ve gruplar, Son kayıtlar.',
+    body: [
+      'Kart açılınca İşlemler sekmesi gelir. Güvenilir yap, 24 saat sustur, susturmayı kaldır ve uyarıları sıfırla "Günlük işlemler" satırında; mesajlarını sil, tüm gruplardan banla ve yasağı kaldır kırmızı çerçeveli "Geri alınması zor işlemler" kutusunda durur.',
+      'Hesap ve gruplar: site üyeliği (bağlantıyı kaldırma düğmesiyle), yazdığı gruplar ve gruplara giriş kayıtları. Hiçbir grupta görülmediyse bunu yazar.',
+      'Son kayıtlar: bekçinin ve yöneticilerin bu kişi için yaptıkları; sekmenin yanında kayıt sayısı yazar.',
+      'Düğmelerin yaptığı iş, onay soruları ve izinler değişmedi. Genel yasağı yine sadece ana yönetici kaldırır.',
+    ],
+  },
+  {
     id: '2026-12-06-dayaniklilik-istatistik-alt-sekmeler',
     date: '2026-12-06',
     kind: 'gelistirme',

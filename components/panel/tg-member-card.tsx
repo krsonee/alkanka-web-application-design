@@ -7,7 +7,7 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { MemberAction, MemberCard } from '@/lib/tg-hub-shared'
 import { askConfirm } from '@/components/panel/confirm-dialog'
-import { OWNER_ONLY, btnDanger, btnGhost, fmt, useAction, useTgAccess } from '@/components/panel/tg-hub-ui'
+import { OWNER_ONLY, SubTabs, btnDanger, btnGhost, fmt, useAction, useTgAccess } from '@/components/panel/tg-hub-ui'
 import { loadMemberCardAction, markTrusted, memberAction, unbanEverywhere, unlinkSiteAccount } from '@/app/panel/tg-hub-actions'
 
 let openCard: ((tgId: number) => void) | null = null
@@ -58,6 +58,7 @@ function Tag({ tone, children }: { tone: 'good' | 'bad' | 'plain'; children: Rea
 function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void }) {
   const access = useTgAccess()
   const a = useAction()
+  const [view, setView] = useState<'actions' | 'account' | 'log'>('actions')
   const act = (action: MemberAction, confirm?: string) => {
     const go = () =>
       a.run(async () => {
@@ -105,6 +106,19 @@ function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void
         </p>
       )}
 
+      <SubTabs
+        label="Üye kartı bölümleri"
+        views={[
+          { id: 'actions', label: 'İşlemler', hint: 'Sustur, güvenilir yap, banla' },
+          { id: 'account', label: 'Hesap ve gruplar', hint: 'Site üyeliği, yazdığı ve girdiği gruplar' },
+          { id: 'log', label: 'Son kayıtlar', hint: 'Bu kişi için bekçinin ve yöneticilerin yaptıkları', badge: card.log.length ? String(card.log.length) : undefined },
+        ]}
+        view={view}
+        onChange={setView}
+      />
+
+      {view === 'account' && (
+      <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Site hesabı</h3>
         {card.site ? (
@@ -149,9 +163,16 @@ function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void
           ))}
         </section>
       )}
+      {card.messages.chats.length === 0 && card.joins.length === 0 && (
+        <p className="text-sm text-muted-foreground">Korunan gruplarda mesajı ya da girişi görülmedi.</p>
+      )}
+      </div>
+      )}
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">İşlemler</h3>
+      {view === 'actions' && (
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Günlük işlemler</h3>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btnGhost} disabled={a.pending} onClick={() => simple(() => markTrusted(card.tgId, !card.trust.trusted))}>
             {card.trust.trusted ? 'Güvenilir işaretini kaldır' : 'Güvenilir yap'}
@@ -167,6 +188,12 @@ function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void
               Uyarıları sıfırla
             </button>
           )}
+        </div>
+        </div>
+        <div className="flex flex-col gap-1.5 rounded-lg border border-destructive/30 p-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-destructive">Geri alınması zor işlemler</h3>
+        <p className="text-xs leading-relaxed text-muted-foreground">Basınca önce onay sorulur. Silinen mesajlar geri gelmez.</p>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             className={btnDanger}
@@ -197,11 +224,14 @@ function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void
           )}
         </div>
         {card.ban && !access.owner && <p className="text-xs text-muted-foreground">Genel yasağı sadece ana yönetici kaldırabilir.</p>}
+        </div>
         {a.note}
       </section>
+      )}
 
+      {view === 'log' && (
       <section className="flex flex-col gap-1.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Son kayıtlar</h3>
+        <h3 className="sr-only">Son kayıtlar</h3>
         {card.log.length ? (
           <ul className="flex flex-col divide-y divide-border">
             {card.log.map((l) => (
@@ -218,6 +248,7 @@ function CardBody({ card, onChanged }: { card: MemberCard; onChanged: () => void
           <p className="text-sm text-muted-foreground">Bu kişi için kayıt yok.</p>
         )}
       </section>
+      )}
     </div>
   )
 }
@@ -286,6 +317,7 @@ export function MemberCardHost() {
           {!isLoading && !error && data === null && <p className="text-sm text-destructive">Bu kartı görmek için Telegram moderasyon izni gerekli.</p>}
           {data && (
             <CardBody
+              key={data.tgId}
               card={data}
               onChanged={() => {
                 void mutate()
