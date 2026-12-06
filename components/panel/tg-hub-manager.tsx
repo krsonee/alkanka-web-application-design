@@ -13,7 +13,7 @@ import { TG_TAB_HINTS } from '@/lib/tg-panel-map'
 const HUB_DAILY = 'Günlük iş'
 const HUB_SETTINGS = 'Grup ayarları'
 import { ChatField } from '@/components/panel/tg-chat-field'
-import { Card, NumberField, Toggle, btn, btnGhost, input, useAction, useKnownChats, useTgAccess } from '@/components/panel/tg-hub-ui'
+import { Card, NumberField, SubTabs, Toggle, btn, btnGhost, input, useAction, useKnownChats, useTgAccess } from '@/components/panel/tg-hub-ui'
 import { HistorySection } from '@/components/panel/tg-history-panel'
 import { LogSection } from '@/components/panel/tg-log-panel'
 import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/tg-member-card'
@@ -276,28 +276,6 @@ function SetupSection({ d }: { d: TgHubData }) {
 
 // --- Guard settings ------------------------------------------------------------
 
-function SubTabs<T extends string>({ label, views, view, onChange }: { label: string; views: { id: T; label: string; hint: string; badge?: string }[]; view: T; onChange: (id: T) => void }) {
-  return (
-    <>
-      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
-        {views.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            role="tab"
-            aria-selected={view === v.id}
-            onClick={() => onChange(v.id)}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
-          >
-            {v.label}
-            {v.badge ? <span className="ml-1.5 opacity-80">{v.badge}</span> : null}
-          </button>
-        ))}
-      </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
-    </>
-  )
-}
 
 type GuardView = 'join' | 'words' | 'links' | 'rules'
 
@@ -765,19 +743,34 @@ function CounterSection({ d }: { d: TgHubData }) {
   const [rewards, setRewards] = useState(d.hub.counter.rewards.join(', '))
   const a = useAction()
   const c = cfg.counter
+  const prizes = rewards
+    .split(',')
+    .map((x) => Number(x.trim().replace(/\./g, '')))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  const dirty = c.enabled !== d.hub.counter.enabled || c.minLength !== d.hub.counter.minLength || prizes.join(',') !== d.hub.counter.rewards.join(',')
   return (
     <div className="flex flex-col gap-4">
-      <Toggle label="Mesaj sayacı açık" hint="Telegram gruplarında ve sitedeki canlı sohbette yazılanları sayar. Grupta /liste haftanın sıralamasını, /ben kişinin kendi sırasını gösterir." checked={c.enabled} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, enabled: v } }))} />
-      <Card title="Ayarlar" hint="Pazartesi 00:00'da geçen haftanın listesi gruba atılır, ödüller hesabını siteye bağlamış üyelere otomatik yüklenir.">
-        <NumberField label="En az kaç harf olan mesaj sayılsın (tek harf spamı sayılmaz)" value={c.minLength} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, minLength: v } }))} />
+      <Card title="Sayaç ayarları" hint="Pazartesi 00:00'da geçen haftanın listesi gruba atılır, ödüller hesabını siteye bağlamış üyelere otomatik yüklenir.">
+        <Toggle label="Mesaj sayacı açık" hint="Telegram gruplarında ve sitedeki canlı sohbette yazılanları sayar. Grupta /liste haftanın sıralamasını, /ben kişinin kendi sırasını gösterir." checked={c.enabled} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, enabled: v } }))} />
+        <NumberField label="En az kaç harf olan mesaj sayılsın (tek harf spamı sayılmaz)" value={c.minLength} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, minLength: v } }))} suffix="harf" />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Haftalık ödüller (1., 2., 3. … sırayla KC)
-          <input className={input} value={rewards} onChange={(e) => setRewards(e.target.value)} />
+          Haftalık ödüller (virgülle, 1. sıradan başlayarak KC)
+          <input className={input} value={rewards} onChange={(e) => setRewards(e.target.value)} placeholder="1000, 500, 250" />
         </label>
+        {prizes.length > 0 && (
+          <ol className="flex flex-wrap gap-1.5 text-xs">
+            {prizes.map((p, i) => (
+              <li key={i} className="rounded-md border border-border px-2 py-1 tabular-nums text-foreground">
+                {i + 1}. sıra · {p.toLocaleString('tr-TR')} KC
+              </li>
+            ))}
+          </ol>
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, counter: { ...c, rewards: rewards.split(',').map(Number) } }))}>
-            Kaydet
+          <button type="button" className={btn} disabled={a.pending || !dirty} onClick={() => a.run(() => saveHubSettings({ ...cfg, counter: { ...c, rewards: prizes } }))}>
+            {a.pending ? 'Kaydediliyor…' : 'Sayaç ayarlarını kaydet'}
           </button>
+          {dirty && !a.pending && <span className="text-xs text-muted-foreground">Kaydedilmemiş değişiklik var.</span>}
           {a.note}
         </div>
       </Card>

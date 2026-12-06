@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { askConfirm } from '@/components/panel/confirm-dialog'
-import { Card, NumberField, Toggle, btn, btnDanger, btnGhost, fmt, input, useAction } from '@/components/panel/tg-hub-ui'
+import { Card, NumberField, SubTabs, Toggle, btn, btnDanger, btnGhost, fmt, input, useAction } from '@/components/panel/tg-hub-ui'
 import {
   CAPTCHA_MINUTES,
   CAPTCHA_MODES,
@@ -638,6 +638,8 @@ function SuspectsCard({ initial }: { initial?: SuspectRow[] }) {
   )
 }
 
+type ShieldView = 'now' | 'general' | 'group'
+
 export function ShieldSection({
   hub,
   locks,
@@ -652,6 +654,18 @@ export function ShieldSection({
   /** False for a moderator: locks and suspect lists stay, the rule settings are left out. */
   canSetup?: boolean
 }) {
+  const [view, setView] = useState<ShieldView>('now')
+  const open = locks.length + quiet.length
+  const customGroups = hub.groups.filter((g) => g.type !== 'channel' && g.rules).length
+  const views: { id: ShieldView; label: string; hint: string; badge?: string }[] = [
+    { id: 'now', label: 'Şu an', hint: 'Açık kilitler, son dakikalarda girenleri toplu çıkarma ve şüpheli hesaplar. Ayar değil, anlık müdahale.', badge: open ? String(open) : undefined },
+    ...(canSetup
+      ? [
+          { id: 'general' as const, label: 'Genel ayarlar', hint: 'Baskın modu, toplu ekleme, yorum kalkanı, yeni üye kuralları, sessiz saatler, alarmlar. Hepsi tek "Koruma ayarlarını kaydet" düğmesiyle kaydedilir.' },
+          { id: 'group' as const, label: 'Gruba özel', hint: 'Bir grubu genel ayarlardan farklı sertlikte tutmak için.', badge: customGroups ? String(customGroups) : undefined },
+        ]
+      : []),
+  ]
   return (
     <div className="flex flex-col gap-4">
       {!hub.guard.enabled && (
@@ -659,11 +673,22 @@ export function ShieldSection({
           {canSetup ? 'Bekçi kapalı. Buradaki ayarlar kaydedilir ama Bekçi açılana kadar hiçbiri çalışmaz.' : 'Bekçi kapalı; koruma kuralları şu an çalışmıyor.'}
         </p>
       )}
-      <LocksCard locks={locks} quiet={quiet} />
-      {canSetup && <GeneralForm hub={hub} />}
-      {canSetup && <GroupRulesCard hub={hub} />}
-      <WaveCard hub={hub} />
-      <SuspectsCard initial={initialSuspects} />
+      {views.length > 1 && <SubTabs label="Koruma bölümleri" views={views} view={view} onChange={setView} />}
+      <div className={view === 'now' ? 'flex flex-col gap-4' : 'hidden'}>
+        <LocksCard locks={locks} quiet={quiet} />
+        <WaveCard hub={hub} />
+        <SuspectsCard initial={initialSuspects} />
+      </div>
+      {canSetup && (
+        <div className={view === 'general' ? 'flex flex-col gap-4' : 'hidden'}>
+          <GeneralForm hub={hub} />
+        </div>
+      )}
+      {canSetup && (
+        <div className={view === 'group' ? 'flex flex-col gap-4' : 'hidden'}>
+          <GroupRulesCard hub={hub} />
+        </div>
+      )}
     </div>
   )
 }

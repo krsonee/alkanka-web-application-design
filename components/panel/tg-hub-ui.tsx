@@ -142,3 +142,26 @@ export function NumberField({ label, value, onChange, suffix }: { label: string;
     </label>
   )
 }
+
+export function SubTabs<T extends string>({ label, views, view, onChange }: { label: string; views: { id: T; label: string; hint: string; badge?: string }[]; view: T; onChange: (id: T) => void }) {
+  return (
+    <>
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
+        {views.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => onChange(v.id)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+          >
+            {v.label}
+            {v.badge ? <span className="ml-1.5 opacity-80">{v.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
+    </>
+  )
+}
