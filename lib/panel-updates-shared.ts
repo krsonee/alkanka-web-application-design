@@ -39,6 +39,22 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-cember-ust-kisim-sade',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Oyunlar → Jako Çemberi',
+    title: 'Jako Çemberi ekranının üst kısmı sadeleşti',
+    summary: 'Etkinlik listesinin ve seçili etkinliğin üstündeki uzun açıklamalar tek bir katlanır "Jako Çemberi nasıl çalışır?" kutusuna alındı. Etkinlik sayısı başlığın yanında yazar. Ayarlar ve sekmeler değişmedi.',
+    body: [
+      'Etkinlikler başlığının yanında kaç etkinlik kurulduğu ve en fazla kaç tane kurulabileceği yazar (örnek: 3/30).',
+      'Seçili etkinliğin adı, "Sil" ve "Etkinlik açık" kutusu tek satırda; altında aynı beş sekme durur: Genel, Katılım şartları, Ödüller, Zamanlama, Deneme ve geçmiş.',
+      'Nasıl çalıştığını okumak için etkinlik listesinin altındaki "Jako Çemberi nasıl çalışır?" satırına basılır.',
+    ],
+    facts: [
+      { label: 'En fazla etkinlik sayısı', value: '30 (kodda sabit, panelden değişmez; başlığın yanında yazar)' },
+    ],
+  },
+  {
     id: '2026-12-06-blackjack-acil-duzeltme',
     date: '2026-12-06',
     kind: 'duzeltme',
