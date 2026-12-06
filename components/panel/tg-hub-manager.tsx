@@ -23,6 +23,7 @@ import { SponsorReplyList } from '@/components/panel/tg-sponsor-reply'
 import { StartMessagesCard } from '@/components/panel/tg-start-panel'
 import { ShieldSection } from '@/components/panel/tg-shield-panel'
 import { TicketDesk } from '@/components/panel/tg-support-desk'
+import { AffTransfers } from '@/components/panel/aff-transfers'
 import {
   addHubChat,
   findMemberAction,
@@ -399,7 +400,7 @@ function SupportSection({ d }: { d: TgHubData }) {
   const s = cfg.support
   const set = (patch: Partial<HubConfig['support']>) => setCfg((c) => ({ ...c, support: { ...c.support, ...patch } }))
   const setCanned = (index: number, patch: Partial<HubConfig['support']['canned'][number]>) => set({ canned: s.canned.map((c, i) => (i === index ? { ...c, ...patch } : c)) })
-  const { setup } = useTgAccess()
+  const { setup, owner } = useTgAccess()
   const [view, setView] = useState<SupportView>('tickets')
   const views = SUPPORT_VIEWS.filter((v) => setup || !v.setup)
   const openCount = d.tickets.filter((t) => t.status === 'open' || t.status === 'claimed').length
@@ -515,6 +516,7 @@ function SupportSection({ d }: { d: TgHubData }) {
       {saveBar}
         </>
       )}
+      {view === 'transfers' && <AffTransfers owner={owner} />}
       {view === 'tickets' && <TicketDesk tickets={d.tickets} canned={d.hub.support.canned} alertMinutes={d.hub.support.alertMinutes} />}
       {view === 'stats' && (
       <Card title="Sponsor destek karnesi (son 7 gün)" hint="Bu veriler Güven Merkezi'ndeki sponsor karnesine de otomatik yansır.">
@@ -554,10 +556,11 @@ function SupportSection({ d }: { d: TgHubData }) {
   )
 }
 
-type SupportView = 'tickets' | 'groups' | 'bot' | 'stats'
+type SupportView = 'tickets' | 'transfers' | 'groups' | 'bot' | 'stats'
 
 const SUPPORT_VIEWS: { id: SupportView; label: string; hint: string; setup?: boolean }[] = [
   { id: 'tickets', label: 'Biletler', hint: 'Üyelerin açtığı biletler. Üstlen, hazır cevapla yanıtla, kapat.' },
+  { id: 'transfers', label: 'Affiliate taşıma', hint: 'Üyelerin sponsor hesabını Alkanka affiliate\'ine taşıma talepleri. Sponsora ilet, "Taşındı" de, KC hediyesi gitsin.' },
   { id: 'groups', label: 'Gruplar', hint: 'Biletlerin düştüğü yetkili grubu ve sponsor destek grupları. Destek botunu açıp kapatma da burada.', setup: true },
   { id: 'bot', label: 'Bot ayarları ve hazır cevaplar', hint: '/start mesajı, karşılama yazısı, sorun türleri, SSS cevabı, cevapsız bilet uyarısı ve hazır cevaplar.', setup: true },
   { id: 'stats', label: 'Sponsor karnesi', hint: 'Son 7 günde sponsor başına talep, çözülen, ortalama süre ve puan.' },

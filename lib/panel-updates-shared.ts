@@ -4,6 +4,8 @@
  * what marks an entry read for each staff account, so changing it makes the entry unread again.
  */
 
+const MAX_TRANSFER_GIFT_TEXT = '100.000'
+
 export type UpdateKind = 'yeni' | 'gelistirme' | 'duzeltme' | 'kaldirildi'
 
 export type PanelUpdate = {
@@ -38,6 +40,39 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 }
 
 export const PANEL_UPDATES: PanelUpdate[] = [
+  {
+    id: '2026-12-06-affiliate-tasima',
+    date: '2026-12-06',
+    kind: 'yeni',
+    area: 'Telegram → Destek → Affiliate taşıma · Site → İlk yardım · Destek botu',
+    title: 'Affiliate taşıma talepleri: site + destek botu + panel',
+    summary: 'Üye sponsor siteyi seçip o sitedeki kullanıcı adını yazar, talep "Affiliate taşımak istiyorum" notuyla destek botu üzerinden size gelir. Sponsora iletip "Taşındı" dediğinizde üyeye bottan haber ve ayarlıysa KC hediyesi gider.',
+    body: [
+      'Sitede sol altta "İlk yardım" düğmesi çıkar (oyun sayfalarında çıkmaz). Üye sponsor siteyi seçer, kullanıcı adını yazar, "Affiliate taşımak istiyorum" der; destek botu açılır, üye Başlat\'a basınca talep gönderilir.',
+      'Destek botunun /start menüsünde de "Affiliate taşıma" seçeneği vardır: üye sponsoru seçer ve kullanıcı adını yazar. Talep yetkili grubuna "Affiliate taşımak istiyorum" ibaresiyle düşer.',
+      'Panel → Telegram → Destek → "Affiliate taşıma" sekmesinde talepler Bekleyenler / Taşınanlar / Reddedilenler olarak listelenir. Her satırda "Sponsora ilettim", "Taşındı" ve "Reddet" düğmeleri vardır. Reddederken yazdığınız neden üyeye gider.',
+      'KC hediyesi sadece Alkanka üyeliği bağlı talepte ve "Taşındı" denince bir kez yüklenir; aynı talep için ikinci kez ödenmez.',
+    ],
+    facts: [
+      { label: 'Taşıma hediyesi', value: 'Panel → Telegram → Destek → Affiliate taşıma → ayarlar → "Taşıma hediyesi (KC)", sponsor başına; 0 = hediye yok' },
+      { label: 'Sponsor başına en fazla hediye', value: `${MAX_TRANSFER_GIFT_TEXT} KC — kodda sabit` },
+      { label: 'Üye başına aynı anda açık talep', value: '3 — kodda sabit' },
+      { label: 'Siteden hazırlanan talebin botta gönderilme süresi', value: '2 saat — kodda sabit' },
+      { label: 'Özelliği açma/kapatma ve tanıtım yazısı', value: 'Panel → Telegram → Destek → Affiliate taşıma → ayarlar' },
+    ],
+    steps: [
+      'Panel → Telegram → Destek → Affiliate taşıma sekmesini açın.',
+      'Ayarlarda özelliği açın, her sponsor için hediye tutarını girin ve kaydedin.',
+      'Gelen talebi sponsora iletin, "Sponsora ilettim" deyin.',
+      'Sponsor hesabı taşıyınca "Taşındı" deyin. Olmadıysa nedeniyle "Reddet" deyin.',
+    ],
+    notes: [
+      'Üyeden sadece sponsor sitedeki kullanıcı adı istenir. Şifre ya da e-posta istemeyin.',
+      'Gerçek Telegram ve canlı panelde henüz denenmedi.',
+    ],
+    where: { label: 'Affiliate taşıma', href: '/panel?b=telegram' },
+    important: true,
+  },
   {
     id: '2026-12-06-onay-maili-teslim',
     date: '2026-12-06',

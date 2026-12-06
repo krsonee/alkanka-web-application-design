@@ -4,6 +4,7 @@ import { Sidebar } from '@/components/alkanka/sidebar'
 import { Topbar } from '@/components/alkanka/topbar'
 import { LiveRail } from '@/components/alkanka/live-rail'
 import { TelegramBubble } from '@/components/alkanka/telegram-bubble'
+import { AffTransferButton } from '@/components/alkanka/aff-transfer-button'
 import { getChatConfig } from '@/lib/telegram-chat'
 import { getTelegramAddresses } from '@/lib/telegram-channels'
 import { TELEGRAM_URL, type TelegramLinks } from '@/components/alkanka/data'
@@ -131,6 +132,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <MobileNav />
         {chatLive && <TelegramBubble />}
+        <AffTransferButton />
         <AuthModal signupClosed={signupClosed} />
         <GuestGate />
         <AppPrompts />
