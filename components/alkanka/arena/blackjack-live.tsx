@@ -599,7 +599,7 @@ function SeatPod({
       </div>
       <div
         className={cn(
-          "flex w-full items-center gap-1.5 rounded-full border bg-background/90 py-1 pl-1 pr-2 shadow-lg",
+          "relative z-40 flex w-full items-center gap-1.5 rounded-full border bg-background/90 py-1 pl-1 pr-2 shadow-lg",
           seat.mine
             ? "border-primary ring-2 ring-primary/40"
             : "border-primary/25",
@@ -695,16 +695,16 @@ function CardStack({
   const upright = sideways ? 2 : hand.cards.length;
   const steps = Math.max(0, upright - 1);
   // Long hands fan tighter so a 5-6 card hand stays on the felt on phones and in landscape.
-  const dx = upright > 4 ? 0.26 : upright > 3 ? 0.32 : 0.42;
-  const dy = upright > 4 ? 0.08 : upright > 3 ? 0.14 : 0.24;
+  const dx = upright > 4 ? 0.22 : upright > 3 ? 0.28 : 0.4;
+  const dy = upright > 4 ? 0.06 : upright > 3 ? 0.1 : 0.22;
   return (
     <div
       aria-label={label}
       className={cn(
         "relative shrink-0 rounded-lg transition-opacity",
         medium
-          ? "[--ch:4rem] [--cw:3rem] sm:[--ch:5rem] sm:[--cw:3.5rem]"
-          : "[--ch:3.5rem] [--cw:2.5rem] sm:[--ch:4rem] sm:[--cw:2.75rem]",
+          ? "[--ch:3.5rem] [--cw:2.5rem] sm:[--ch:5rem] sm:[--cw:3.5rem]"
+          : "[--ch:3rem] [--cw:2.15rem] sm:[--ch:4rem] sm:[--cw:2.75rem]",
         ring && "ring-2 ring-primary ring-offset-2 ring-offset-transparent",
         dim && "opacity-70",
       )}
