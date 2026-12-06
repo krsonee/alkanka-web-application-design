@@ -23,6 +23,7 @@ import type { ReplaceRule } from '@/lib/text-replace'
 import { SharedRulesCard, SourceTextEditor, SourceTextFields } from './source-text-fields'
 import { OddsQueueCard, RuleEditor, RuleFields } from './odds-source-rule'
 import type { LinkChoice } from './tg-button-rows'
+import { SubTabs } from './tg-hub-ui'
 import type { ActionState } from '@/app/panel/actions'
 import type { MirrorBot } from '@/lib/telegram-mirror'
 import { ODDS_MAX, ODDS_PAGE, ODDS_TAG_OPTIONS, ODD_RESULT_LABELS, fillMinutes, oddsTagText, type OddsTag, type OddsBotConfig, type OddsBotStatus, type OddsPage, type OddsPreview, type OddsQueueItem, type OddsSource } from '@/lib/special-odds-shared'
@@ -618,20 +619,39 @@ export function OddsBotManager(props: {
   links?: LinkChoice[]
   sharedRules?: ReplaceRule[]
 }) {
+  const [view, setView] = useState<OddsView>(props.config.botId ? 'sources' : 'setup')
+  const queued = props.queue?.length ?? 0
+  const views: { id: OddsView; label: string; hint: string; badge?: string }[] = [
+    { id: 'setup', label: 'Kurulum', hint: 'Hangi bot, hangi kanalımız, bağlantı durumu.' },
+    { id: 'sources', label: 'Kaynaklar', hint: 'Kaynak site kanalları, linkleri, paylaşım kuralları ve ortak değiştirme kuralları.', badge: props.sources.length ? String(props.sources.length) : undefined },
+    { id: 'queue', label: 'Kuyruk & test', hint: 'Bekleyen ya da atlanan postlar; bir postu yapıştırıp botun nasıl okuduğunu dene.', badge: queued ? String(queued) : undefined },
+    { id: 'odds', label: 'Oranlar', hint: 'Paylaşılan oranlar ve sonuçları; toplu Kazandı / Kaybetti.' },
+  ]
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <Radio className="size-4 text-accent" aria-hidden="true" />
         Özel oran akışı
         <Trophy className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
       </div>
-      <Flow />
-      <SetupCard config={props.config} bots={props.bots} status={props.status} />
-      <SourcesCard sources={props.sources} links={props.links ?? []} sharedRules={props.sharedRules ?? []} />
-      <SharedRulesCard rules={props.sharedRules ?? []} action={saveSharedRulesAction} />
-      <OddsQueueCard items={props.queue ?? []} />
-      <TestCard sources={props.sources} />
-      <OddsListCard initial={props.odds} />
+      <SubTabs label="Oran botu bölümleri" views={views} view={view} onChange={setView} />
+      <div hidden={view !== 'setup'} className="flex flex-col gap-5">
+        <Flow />
+        <SetupCard config={props.config} bots={props.bots} status={props.status} />
+      </div>
+      <div hidden={view !== 'sources'} className="flex flex-col gap-5">
+        <SourcesCard sources={props.sources} links={props.links ?? []} sharedRules={props.sharedRules ?? []} />
+        <SharedRulesCard rules={props.sharedRules ?? []} action={saveSharedRulesAction} />
+      </div>
+      <div hidden={view !== 'queue'} className="flex flex-col gap-5">
+        <OddsQueueCard items={props.queue ?? []} />
+        <TestCard sources={props.sources} />
+      </div>
+      <div hidden={view !== 'odds'} className="flex flex-col gap-5">
+        <OddsListCard initial={props.odds} />
+      </div>
     </div>
   )
 }
+
+type OddsView = 'setup' | 'sources' | 'queue' | 'odds'

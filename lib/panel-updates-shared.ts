@@ -61,6 +61,7 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Temizlik sekmesi dört alt bölüme ayrıldı: "Kişinin mesajları" (bir kişinin son 48 saatteki mesajlarını bütün gruplardan siler, ilk açılan bölüm), "Silinmiş hesaplar", "Tüm geçmiş" (sadece ana yönetici) ve "Komutlar". Çalışan temizliklerin ilerlemesi her bölümün üstünde görünür. Uzun açıklamalar kısa maddelere bölündü.',
       'Ayar geçmişi sekmesinde değişiklik listesi en üste alındı. Ayar adı, kişi ya da değerle arama ve kişiye göre süzme eklendi. Liste 20 kayıt halinde gelir, "kayıt daha göster" düğmesiyle devamı açılır. Uzun değişikliklerde ilk 6 satır görünür, kalanı "değişiklik daha göster" ile açılır. Ayar yedeği (indir / yükle) en alta indi.',
       'Telegram kartlarındaki uzun açıklamalar kısaltıldı: kartta sadece ilk cümle görünür, devamı "Ayrıntı" düğmesiyle açılır, "Kısalt" ile kapanır. Kart başlığı formdan çizgiyle ayrıldı. Ayarların yeri ve işleyişi değişmedi.',
+      'Oran botu ekranı (Telegram → Botlar → Oran botu) dört alt bölüme ayrıldı: "Kurulum" (bot ve kanalımız), "Kaynaklar" (kaynak site kanalları ve ortak değiştirme kuralları), "Kuyruk & test" (bekleyen/atlanan postlar ve elle deneme) ve "Oranlar" (paylaşılan oranlar ve sonuçları). Bot kuruluysa ekran "Kaynaklar" bölümüyle açılır. Bölüm değiştirmek kaydedilmemiş yazıyı silmez.',
     ],
     steps: [
       'Panel → Telegram bölümünü aç.',
