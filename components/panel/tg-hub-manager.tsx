@@ -3,7 +3,7 @@
 
 import { useState, useTransition } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import { Plus, Trash2 } from 'lucide-react'
+import { Check, Plus, Trash2 } from 'lucide-react'
 import type { MirrorBot } from '@/lib/telegram-mirror'
 import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MODES, RAID_BAN_MINUTES, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
 import type { HubConfig, HubGroup, HubStats, KnownChat, LeaderRow, LockRow, LogPage, QuietRow, ReplyRule, SponsorSupportStat, TicketRow } from '@/lib/tg-hub-shared'
@@ -201,11 +201,42 @@ function RepairCard() {
   )
 }
 
+function SetupChecklist({ steps }: { steps: { label: string; done: boolean; target: string }[] }) {
+  const done = steps.filter((s) => s.done).length
+  return (
+    <nav aria-label="Kurulum adımları" className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+      <p className="text-sm font-semibold text-foreground">
+        Kurulum: {done}/{steps.length} adım tamam
+      </p>
+      <ol className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap">
+        {steps.map((s, i) => (
+          <li key={s.target}>
+            <a
+              href={`#${s.target}`}
+              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${s.done ? 'border-success/40 text-success' : 'border-border text-muted-foreground hover:text-foreground'}`}
+            >
+              {s.done ? <Check className="size-3.5" aria-hidden="true" /> : <span className="tabular-nums">{i + 1}.</span>}
+              {s.label}
+              <span className="sr-only">{s.done ? '(tamam)' : '(yapılmadı)'}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
 function SetupSection({ d }: { d: TgHubData }) {
   const { hub } = d
+  const steps = [
+    { label: 'Botları ata', done: Boolean(hub.guardBotId && hub.supportBotId), target: 'kurulum-botlar' },
+    { label: 'Korunacak grup ekle', done: hub.groups.length > 0, target: 'kurulum-gruplar' },
+    { label: 'Kayıt grubu bağla', done: Boolean(hub.logChatId), target: 'kurulum-kayit' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <RepairCard />
+      <SetupChecklist steps={steps} />
+      <div id="kurulum-botlar" className="scroll-mt-24">
       <Card title="1. Botları görevlere ata" hint="Her rol için ayrı bot önerilir. Aynı bot birden fazla rol yapabilir ama Oran ve KankaTV botlarını burada kullanma.">
         <RoleRow role="guard" label="Bekçi (güvenlik + kontrolcü + sayaç)" hint="Gruplarda küfür, spam, reklam, bot saldırısı ve sahte hesapları engeller; mesajları sayar." botId={hub.guardBotId} bots={d.bots} info={d.guardHook} />
         <RoleRow role="support" label="Destek botu" hint="Üyeler bu bota özelden yazar. Sorun yetkili grubuna ve sponsor grubuna bilet olarak düşer." botId={hub.supportBotId} bots={d.bots} info={d.supportHook} />
@@ -218,6 +249,8 @@ function SetupSection({ d }: { d: TgHubData }) {
           info={d.shareHook}
         />
       </Card>
+      </div>
+      <div id="kurulum-gruplar" className="scroll-mt-24">
       <Card title="2. Korunacak gruplar" hint="Bekçi'yi grupta yönetici yap (mesaj silme, üye engelleme, üye ekleme izinleri açık). Sonra grubun @adresini ya da ID'sini buraya yaz.">
         <ChatAdder kind="group" placeholder="@alkankasohbet ya da -100…" />
         {hub.groups.length > 0 ? (
@@ -230,9 +263,13 @@ function SetupSection({ d }: { d: TgHubData }) {
           <p className="text-xs text-muted-foreground">Henüz grup eklenmedi.</p>
         )}
       </Card>
+      </div>
+      <div id="kurulum-kayit" className="scroll-mt-24">
       <Card title="3. Kayıt (log) grubu" hint="Sadece yöneticilerin olduğu gizli bir grup aç, Bekçi'yi yönetici yap. Silinen, susturulan, banlanan her şey ve haftalık rapor buraya düşer.">
         {hub.logChatId ? <ul><ChatChip kind="log" id={hub.logChatId} label={hub.logChatTitle} /></ul> : <ChatAdder kind="log" placeholder="Log grubunun ID'si (-100…)" />}
       </Card>
+      </div>
+      <RepairCard />
     </div>
   )
 }
@@ -339,11 +376,38 @@ function SupportSection({ d }: { d: TgHubData }) {
   const set = (patch: Partial<HubConfig['support']>) => setCfg((c) => ({ ...c, support: { ...c.support, ...patch } }))
   const setCanned = (index: number, patch: Partial<HubConfig['support']['canned'][number]>) => set({ canned: s.canned.map((c, i) => (i === index ? { ...c, ...patch } : c)) })
   const { setup } = useTgAccess()
+  const [view, setView] = useState<SupportView>('tickets')
+  const views = SUPPORT_VIEWS.filter((v) => setup || !v.setup)
+  const openCount = d.tickets.filter((t) => t.status === 'open' || t.status === 'claimed').length
+  const saveBar = (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, support: { ...s, categories: cats.split(',').map((x) => x.trim()).filter(Boolean) } }))}>
+        {a.pending ? 'Kaydediliyor…' : 'Destek ayarlarını kaydet'}
+      </button>
+      {a.note}
+    </div>
+  )
   return (
     <div className="flex flex-col gap-4">
-      {setup && (
+      <div role="tablist" aria-label="Destek bölümleri" className="flex flex-wrap gap-1.5">
+        {views.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => setView(v.id)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+          >
+            {v.label}
+            {v.id === 'tickets' && openCount > 0 ? ` (${openCount})` : ''}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
+      {setup && view === 'groups' && (
         <>
-      <Toggle label="Destek botu açık" checked={s.enabled} onChange={(v) => set({ enabled: v })} />
+      <Toggle label="Destek botu açık" hint="Kapalıyken bot özelden gelen mesajlara bilet açmaz." checked={s.enabled} onChange={(v) => set({ enabled: v })} />
       <Card title="Yetkili grubu" hint="Alkanka ekibinin olduğu grup. Tüm biletler buraya düşer. Destek botunu bu grupta yönetici yap.">
         {d.hub.support.staffChatId ? <ul><ChatChip kind="staff" id={d.hub.support.staffChatId} label={d.hub.support.staffChatTitle} /></ul> : <ChatAdder kind="staff" placeholder="Yetkili grubunun ID'si (-100…)" />}
       </Card>
@@ -362,6 +426,11 @@ function SupportSection({ d }: { d: TgHubData }) {
           <p className="text-sm text-muted-foreground">Henüz sponsor grubu yok. Biletlerin hepsi yetkili grubuna düşer.</p>
         )}
       </Card>
+      {saveBar}
+        </>
+      )}
+      {setup && view === 'bot' && (
+        <>
       <StartMessagesCard hub={d.hub} bots={d.bots} />
       <Card title="Bot ayarları">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -382,6 +451,8 @@ function SupportSection({ d }: { d: TgHubData }) {
         <p className="text-xs leading-relaxed text-muted-foreground">
           Hatırlatma dakikası dakikasına gelmez: sitede dakikalık zamanlayıcı çalışmadığı için süre dolduktan sonraki ilk site ziyaretinde gönderilir.
         </p>
+      </Card>
+      <Card title={`Hazır cevaplar (${s.canned.length}/${CANNED_MAX})`}>
         <div role="group" aria-label="Hazır cevaplar" className="flex flex-col gap-2">
           <span className="text-xs text-muted-foreground">
             Hazır cevaplar: bilet cevaplarken listeden seçilir, cevap kutusuna yazılır; göndermeden önce düzeltebilirsin (en fazla {CANNED_MAX})
@@ -416,16 +487,12 @@ function SupportSection({ d }: { d: TgHubData }) {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, support: { ...s, categories: cats.split(',').map((x) => x.trim()).filter(Boolean) } }))}>
-            {a.pending ? 'Kaydediliyor…' : 'Destek ayarlarını kaydet'}
-          </button>
-          {a.note}
-        </div>
       </Card>
+      {saveBar}
         </>
       )}
-      <TicketDesk tickets={d.tickets} canned={d.hub.support.canned} alertMinutes={d.hub.support.alertMinutes} />
+      {view === 'tickets' && <TicketDesk tickets={d.tickets} canned={d.hub.support.canned} alertMinutes={d.hub.support.alertMinutes} />}
+      {view === 'stats' && (
       <Card title="Sponsor destek karnesi (son 7 gün)" hint="Bu veriler Güven Merkezi'ndeki sponsor karnesine de otomatik yansır.">
         {d.sponsorStats.length ? (
           <div className="overflow-x-auto">
@@ -458,9 +525,19 @@ function SupportSection({ d }: { d: TgHubData }) {
           <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
         )}
       </Card>
+      )}
     </div>
   )
 }
+
+type SupportView = 'tickets' | 'groups' | 'bot' | 'stats'
+
+const SUPPORT_VIEWS: { id: SupportView; label: string; hint: string; setup?: boolean }[] = [
+  { id: 'tickets', label: 'Biletler', hint: 'Üyelerin açtığı biletler. Üstlen, hazır cevapla yanıtla, kapat.' },
+  { id: 'groups', label: 'Gruplar', hint: 'Biletlerin düştüğü yetkili grubu ve sponsor destek grupları. Destek botunu açıp kapatma da burada.', setup: true },
+  { id: 'bot', label: 'Bot ayarları ve hazır cevaplar', hint: '/start mesajı, karşılama yazısı, sorun türleri, SSS cevabı, cevapsız bilet uyarısı ve hazır cevaplar.', setup: true },
+  { id: 'stats', label: 'Sponsor karnesi', hint: 'Son 7 günde sponsor başına talep, çözülen, ortalama süre ve puan.' },
+]
 
 // --- Counter --------------------------------------------------------------------
 
