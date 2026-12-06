@@ -39,6 +39,27 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-onay-maili-teslim',
+    date: '2026-12-06',
+    kind: 'duzeltme',
+    area: 'Üyeler → Mail ayarları · Site → Kayıt ol',
+    title: 'Onay ve şifre mailleri: düz yazı sürümü eklendi, önizleme satırı düzeltildi',
+    summary: 'Onay maili gönderiliyordu ama 6 Aralık 14:37’de kaydedilen şablondan sonra çoğu üyenin gelen kutusuna düşmedi. Artık her mail HTML ile birlikte düz yazı sürümüyle gider ve şablondaki boş "%PRE%" önizleme satırı mail konusuyla doldurulur.',
+    body: [
+      'Ölçüm: 5 Aralık’tan 6 Aralık 14:37’ye kadar açılan 58 hesabın 42’si maildeki linke tıklayıp birkaç dakika içinde onaylandı. 14:37’den sonra açılan 16 hesabın sadece 2’si onaylandı. SMTP sunucusu mailleri kabul ediyor (DNS kayıtları SPF, DKIM, DMARC tam). Yani mail gönderiliyor ama çoğu spam klasörüne düşüyor.',
+      'Panelden kaydedilen şablonun başında "%PRE%" yazısı duruyordu. Bu yazı gelen kutusunda konu satırının yanında görünüyordu. Artık gönderirken mail konusuyla doldurulur.',
+      'Her mailin düz yazı sürümü şablondan kendiliğinden çıkarılır, link de içinde olur. Şablonda ayrıca bir şey yapmanız gerekmez.',
+      'Öneri: onaylar yeniden düşmezse Panel → Üyeler → Mail ayarları → "Hesap onay maili" alanlarını boşaltıp kaydedin. Boş alan sitenin hazır şablonunu kullanır.',
+      'Onaylamamış üye giriş yapmayı denediğinde onay maili yeniden gider (dakikada en fazla bir kez). Üyeye spam klasörüne bakmasını söyleyin. Panel → Üyeler → üye kartı → "Onaylı hesap yap" ile elle de onaylanabilir.',
+    ],
+    facts: [
+      { label: 'Onay linkinin geçerlilik süresi', value: '60 dakika — kodda sabit' },
+      { label: 'Girişte onay mailinin yeniden gönderim aralığı', value: 'Dakikada en fazla 1 — kodda sabit' },
+      { label: 'Onay zorunluluğu', value: 'Panel → Üyeler → Mail ayarları → "Mail onayı zorunlu" (açık)' },
+      { label: 'Onay zorunluluğunun başladığı tarih', value: '5 Aralık 2026 03:39 (TR) sonrası açılan hesaplar — kodda sabit' },
+    ],
+  },
+  {
     id: '2026-12-06-blackjack-yan-bahis-ve-kapali-katla',
     date: '2026-12-06',
     kind: 'gelistirme',
