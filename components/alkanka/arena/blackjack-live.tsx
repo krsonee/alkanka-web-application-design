@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import {
   ArrowLeft,
@@ -182,7 +182,9 @@ function HandTotal({
   const landed = opening < 2 ? Math.min(opening, cards.length) : hits;
   const settled = landed >= cards.length;
   const shownValue = settled ? label : handLabel(openCards(cards.slice(0, landed)));
-  if (landed === 0) return null;
+  // The cards fly to the discard tray at hand end; the badge must leave with them instead of floating on the felt.
+  const collecting = useContext(DiscardTray)?.on ?? false;
+  if (landed === 0 || collecting) return null;
   return (
     <span
       aria-live="polite"
