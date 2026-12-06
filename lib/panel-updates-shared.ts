@@ -52,8 +52,8 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Kartlar: dört ve daha fazla kartlı ellerde kartlar daha sık dizilir; telefonun dikey ve yatay ekranında el masanın içinde kalır.',
     ],
     facts: [
-      { label: 'Masa sohbetinde gösterilen süre', value: '30 dakika', where: 'Kodda sabit (HOUSE_ROOM_MINUTES)' },
-      { label: 'Koltuk değiştirme zamanı', value: 'Sadece bahis süresi açıkken', where: 'Kodda sabit' },
+      { label: 'Masa sohbetinde gösterilen süre', value: '30 dakika (kodda sabit, panelden değişmez)' },
+      { label: 'Koltuk değiştirme zamanı', value: 'Sadece bahis süresi açıkken (kodda sabit)' },
     ],
   },
   {
