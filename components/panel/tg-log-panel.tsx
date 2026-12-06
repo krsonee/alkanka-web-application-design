@@ -115,8 +115,28 @@ export function LogSection({ initial, groups }: { initial: LogPage; groups: Know
   return (
     <div className="flex flex-col gap-4">
       <Card title="Kayıtlarda ara" hint="Bekçi'nin ve panelin yaptığı her işlem burada. Bir kişinin adına basınca üye kartı açılır.">
+        <div role="group" aria-label="Hızlı işlem türü" className="flex flex-wrap gap-1.5">
+          {[{ key: '', label: 'Hepsi' }, ...LOG_KINDS].map((k) => {
+            const active = applied.kind === k.key
+            return (
+              <button
+                key={k.key || 'all'}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  const next = { ...applied, kind: k.key }
+                  setDraft((d) => ({ ...d, kind: k.key }))
+                  setApplied(next)
+                }}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+              >
+                {k.label}
+              </button>
+            )
+          })}
+        </div>
         <form onSubmit={apply} className="flex flex-col gap-3">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               İşlem türü
               <select className={input} value={draft.kind} onChange={(e) => set({ kind: e.target.value })}>
@@ -144,6 +164,12 @@ export function LogSection({ initial, groups }: { initial: LogPage; groups: Know
               Kişi ya da kelime
               <input className={input} placeholder="@kullanıcı, ad, ID ya da neden" value={draft.q} onChange={(e) => set({ q: e.target.value })} />
             </label>
+          </div>
+          <details className="group rounded-lg border border-border" open={Boolean(applied.from || applied.to) || undefined}>
+            <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground">
+              {applied.from || applied.to ? `Tarih aralığı: ${applied.from || '…'} – ${applied.to || '…'}` : 'Tarih aralığı (isteğe bağlı)'}
+            </summary>
+            <div className="grid gap-2 px-3 pb-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Başlangıç günü
               <input type="date" className={input} value={draft.from} max={draft.to || undefined} onChange={(e) => set({ from: e.target.value })} />
@@ -152,7 +178,8 @@ export function LogSection({ initial, groups }: { initial: LogPage; groups: Know
               Bitiş günü
               <input type="date" className={input} value={draft.to} min={draft.from || undefined} onChange={(e) => set({ to: e.target.value })} />
             </label>
-          </div>
+            </div>
+          </details>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className={btn} disabled={!dirty}>
               Filtrele

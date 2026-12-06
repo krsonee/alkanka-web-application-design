@@ -1081,8 +1081,18 @@ function OverviewSection({ d }: { d: TgHubData }) {
     ['Açık bilet', s.openTickets],
     ['Çözülen bilet', s.resolvedWeek],
   ] as const
+  const [view, setView] = useState<'week' | 'member' | 'trust' | 'bans'>('week')
+  const views: { id: typeof view; label: string; hint: string; badge?: string }[] = [
+    { id: 'week', label: 'Bu hafta', hint: 'Son 7 günün sayıları ve pazartesi raporu.', badge: s.openTickets ? `${s.openTickets}` : '' },
+    { id: 'member', label: 'Üye ara', hint: 'Telegram kullanıcı adı ya da ID ile kişinin kartını aç: uyarılar, susturmalar, biletler.' },
+    { id: 'trust', label: 'Güven puanı', hint: 'Puanı en düşük üyeler. 30 altı yabancı link atarsa doğrudan banlanır.', badge: d.trustLow.length ? `${d.trustLow.length}` : '' },
+    { id: 'bans', label: 'Yasaklılar', hint: 'Bir grupta banlanan kişi tüm Alkanka gruplarından banlanır.', badge: s.globalBans ? `${s.globalBans}` : '' },
+  ]
   return (
     <div className="flex flex-col gap-4">
+      <SubTabs label="Özet bölümleri" views={views} view={view} onChange={setView} />
+      {view === 'week' && (
+      <>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
         {tiles.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3">
@@ -1111,8 +1121,10 @@ function OverviewSection({ d }: { d: TgHubData }) {
         {save.note}
         {report.note}
       </Card>
-      <MemberLookup />
-      <div className="grid gap-4 lg:grid-cols-2">
+      </>
+      )}
+      {view === 'member' && <MemberLookup />}
+      {view === 'trust' && (
         <Card title="Gizli güven puanı (en düşükler)" hint="Herkes 50 ile başlar. Temiz yazdıkça artar, uyarı/susturma aldıkça düşer. 30'un altındaki biri yabancı link atarsa uyarı yerine doğrudan banlanır. Üyeler bu puanı görmez.">
           {d.trustLow.length ? (
             <ul className="flex flex-col divide-y divide-border">
@@ -1124,6 +1136,8 @@ function OverviewSection({ d }: { d: TgHubData }) {
             <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
           )}
         </Card>
+      )}
+      {view === 'bans' && (
         <Card
           title={`Tüm gruplardan yasaklılar (${s.globalBans})`}
           hint={`Bir grupta banlanan kişi tüm Alkanka gruplarından banlanır.${owner ? '' : ' Yasağı sadece ana yönetici kaldırabilir.'}`}
@@ -1138,7 +1152,7 @@ function OverviewSection({ d }: { d: TgHubData }) {
             <p className="text-xs text-muted-foreground">Yasaklı yok.</p>
           )}
         </Card>
-      </div>
+      )}
     </div>
   )
 }
