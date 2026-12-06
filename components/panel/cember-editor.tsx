@@ -201,13 +201,9 @@ export function CemberEditor({
     <div className="flex flex-col gap-6 pb-24">
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4" aria-label="Etkinlikler">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-lg font-bold uppercase text-foreground">Etkinlikler</h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Her etkinliğin kendi saatleri, şartları ve ödülü olur. Turlar arasında en az {MIN_SLOT_GAP_MIN} dakika olmalı. Her turdan {NOTICE_MINUTES}{' '}
-              dakika önce sitede ve Telegram&apos;da duyuru çıkar.
-            </p>
-          </div>
+          <h2 className="font-display text-lg font-bold uppercase text-foreground">
+            Etkinlikler <span className="text-sm font-semibold normal-case text-muted-foreground tabular-nums">({events.length}/{MAX_EVENTS})</span>
+          </h2>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={loadRecommended} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary px-3 text-sm font-semibold text-primary">
               <Sparkles className="size-4" aria-hidden /> Önerilen 5 seans + Mega
@@ -240,17 +236,20 @@ export function CemberEditor({
             </button>
           ))}
         </div>
+        <details className="group rounded-lg border border-border bg-background px-3 py-2 text-sm">
+          <summary className="cursor-pointer select-none font-semibold text-muted-foreground group-open:text-foreground">Jako Çemberi nasıl çalışır?</summary>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 leading-relaxed text-muted-foreground">
+            <li>Her etkinliğin kendi saatleri, şartları ve ödülü olur.</li>
+            <li>Şartları tamamlayan üyeler (en fazla {MAX_PLAYERS}) seçtiğin saatlerde çembere girer.</li>
+            <li>Tur başlayınca sitede olan herkese pencere açılır, oyunlar o sırada durur, kazanana ödül otomatik verilir ve sohbete duyuru düşer.</li>
+            <li>Turlar arasında en az {MIN_SLOT_GAP_MIN} dakika olmalı. Her turdan {NOTICE_MINUTES} dakika önce sitede ve Telegram&apos;da duyuru çıkar.</li>
+          </ul>
+        </details>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-lg font-bold uppercase text-foreground">{cfg.title || 'Etkinlik'}</h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground text-pretty">
-              Şartları tamamlayan üyeler (en fazla {MAX_PLAYERS}) seçtiğin saatlerde çembere girer. Sitede olan herkese pencere açılır, oyunlar o sırada
-              durur, kazanana ödül otomatik verilir ve sohbete duyuru düşer.
-            </p>
-          </div>
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="min-w-0 truncate font-display text-lg font-bold uppercase text-foreground">{cfg.title || 'Etkinlik'}</h2>
           <div className="flex items-center gap-3">
             {events.length > 1 && (
               <button type="button" onClick={removeEvent} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:text-destructive">
