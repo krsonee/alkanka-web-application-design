@@ -58,7 +58,7 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     kind: 'gelistirme',
     area: 'Telegram → Postlar → Gönderilenler',
     title: 'Gönderilenler listesinde arama ve süzgeç',
-    summary: 'Gönderilenler listesinin üstüne arama kutusu, Kaynak ve Bot süzgeçleri eklendi. Her postun gittiği sohbetler tek satırlık özette toplanıyor.',
+    summary: 'Gönderilenler listesinin üstüne arama kutusu, Kaynak ve Bot süzgeçleri eklendi. Her postun gittiği sohbetler tek satırlık özette toplanıyor. Zamanlı postlar ekranı da düzenlendi: üstte Bekleyen / Biten ve hatalı / Hepsi süzgeci (sayılarıyla) ve ada göre arama var, bekleyenler en yakın zamandan başlar, hatalı post varsa üstte uyarı çıkar, takvim listenin altında açılır kapanır.',
     body: [
       'Ara kutusu postun yazısında ve gönderildiği sohbetin adında arar. Kaynak süzgeci panelden, otomasyondan ya da panel dışından gelen postları ayırır. Bot süzgeci tek bir botun postlarını gösterir.',
       'Süzgeç sadece ekrana yüklenmiş postlarda çalışır. Aradığınız post görünmüyorsa listenin altındaki "Daha eski postları göster" ile daha eskileri yükleyin.',

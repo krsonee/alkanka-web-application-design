@@ -358,31 +358,104 @@ function ScheduledCard({ plan, data, pending, run }: { plan: PlanRow; data: Post
   )
 }
 
+type ScheduledView = 'waiting' | 'done' | 'all'
+
+const isOnClock = (p: PlanRow) => p.status === 'waiting' || p.status === 'sending'
+const sendTime = (p: PlanRow) => (p.sendAt ? new Date(p.sendAt).getTime() : Number.MAX_SAFE_INTEGER)
+
 export function ScheduledPosts({ data }: { data: PostCenterData }) {
   const { pending, msg, run } = useRun()
+  const [view, setView] = useState<ScheduledView>('waiting')
+  const [query, setQuery] = useState('')
   const plans = data.plans.filter((p) => p.kind === 'scheduled')
-  const onClock = plans.filter((p) => p.status === 'waiting' || p.status === 'sending')
+  const onClock = plans.filter(isOnClock)
+  const done = plans.filter((p) => !isOnClock(p))
+  const faulty = plans.filter((p) => p.lastError).length
+
+  const needle = query.trim().toLocaleLowerCase('tr')
+  const shown = (view === 'waiting' ? onClock : view === 'done' ? done : plans)
+    .filter((p) => !needle || `${p.name} ${snippetOf(p) ?? ''}`.toLocaleLowerCase('tr').includes(needle))
+    .sort((a, b) => (view === 'done' ? sendTime(b) - sendTime(a) : sendTime(a) - sendTime(b)))
+
+  const views: { id: ScheduledView; label: string; count: number }[] = [
+    { id: 'waiting', label: 'Bekleyen', count: onClock.length },
+    { id: 'done', label: 'Biten ve hatalı', count: done.length },
+    { id: 'all', label: 'Hepsi', count: plans.length },
+  ]
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Bir postu zamanlamak için “Yeni post” sekmesinde “İleri bir zamanda”yı seç. Zamanlı postun içeriğini değiştirmek için “Taslağa al”a bas, “Yeni post” sekmesinde açıp düzenle ve
-        yeniden zamanla.
+        Yeni zamanlı post: “Yeni post” sekmesinde “İleri bir zamanda”yı seç. İçeriği değiştirmek için “Taslağa al”, sonra “Yeni post”ta düzenleyip yeniden zamanla.
       </p>
-      <Card title="Takvim" hint="Bir güne basınca o gün çıkacak postları görürsün. Tekrarlayan postlar her turuyla görünür.">
-        <Calendar plans={onClock} />
-      </Card>
+
+      {plans.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div role="tablist" aria-label="Zamanlı post süzgeci" className="flex flex-wrap gap-1.5">
+            {views.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={view === v.id}
+                onClick={() => setView(v.id)}
+                className={cn(
+                  'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors',
+                  view === v.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {v.label}
+                <span className="tabular-nums opacity-80">{v.count}</span>
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Post adında ara"
+            aria-label="Zamanlı postlarda ara"
+            className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground sm:w-56"
+          />
+        </div>
+      )}
+
+      {faulty > 0 && view !== 'done' && (
+        <button type="button" onClick={() => setView('done')} className="self-start text-left text-xs font-medium text-destructive underline-offset-2 hover:underline">
+          {faulty} zamanlı postta hata var, görmek için bas
+        </button>
+      )}
+
       <Note msg={msg} />
+
       {plans.length === 0 ? (
         <Card title="Zamanlı post yok">
           <p className="text-sm leading-relaxed text-muted-foreground">Zamanladığın postlar burada sırayla durur.</p>
         </Card>
+      ) : shown.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-4 text-sm leading-relaxed text-muted-foreground">
+          {needle ? 'Aramana uyan zamanlı post yok.' : view === 'waiting' ? 'Bekleyen zamanlı post yok.' : 'Biten zamanlı post yok.'}
+        </p>
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Zamanlı postlar">
-          {plans.map((p) => (
+          {shown.map((p) => (
             <ScheduledCard key={`${p.id}-${p.sendAt}`} plan={p} data={data} pending={pending} run={run} />
           ))}
         </ul>
+      )}
+
+      {onClock.length > 0 && (
+        <details className="group rounded-xl border border-border bg-card">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold text-foreground">
+            Takvim görünümü
+            <span className="text-xs font-normal text-muted-foreground group-open:hidden">Aç</span>
+            <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">Kapat</span>
+          </summary>
+          <div className="border-t border-border p-4">
+            <p className="mb-3 text-xs leading-relaxed text-muted-foreground">Bir güne basınca o gün çıkacak postları görürsün. Tekrarlayan postlar her turuyla görünür.</p>
+            <Calendar plans={onClock} />
+          </div>
+        </details>
       )}
     </div>
   )
