@@ -39,6 +39,27 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-dm-duyuru-adimlar',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Postlar → DM duyuru',
+    title: 'DM duyuru formu dört adıma ayrıldı',
+    summary: 'DM duyuru formu artık numaralı dört bölümden oluşuyor: 1. Mesajı yaz, 2. Dosya ve butonlar, 3. Kime ve ne zaman, 4. Dene ve gönder. Önizleme sağda sabit duruyor.',
+    body: [
+      '1. Mesajı yaz bölümünde hazır taslak seçimi, yazı biçimi düğmeleri, emoji ve duyuru metni bulunur.',
+      '2. Dosya ve butonlar bölümünde görsel, GIF ya da video ekleme ve butonlar bulunur; ikisi de isteğe bağlıdır.',
+      '3. Kime ve ne zaman bölümünde kitle seçimi ile zamanlama yan yana durur.',
+      '4. Dene ve gönder bölümünde “Önce bana gönder” ve gönder düğmesi bulunur. Gönder düğmesinin yanında seçilen kitle ve gönderim zamanı (hemen ya da seçilen saat) yazar.',
+      'Alttaki “Duyurular ve sonuçları” kartının başlığında toplam duyuru sayısı görünür.',
+    ],
+    facts: [
+      { label: 'Yazılı duyuruda en fazla karakter', value: '3.500 (kodda sabit)' },
+      { label: 'Görselli/videolu duyuruda en fazla karakter', value: '1.024 (Telegram sınırı, kodda sabit)' },
+      { label: 'Duyuru başına en fazla buton', value: '6 (kodda sabit)' },
+    ],
+    notes: ['Gönderim, zamanlama ve kitle sayımının çalışma şekli değişmedi; sadece ekran düzeni değişti.'],
+  },
+  {
     id: '2026-12-06-post-merkezi-adimlar',
     date: '2026-12-06',
     kind: 'gelistirme',
