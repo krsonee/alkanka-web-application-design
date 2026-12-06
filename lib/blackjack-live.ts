@@ -3,7 +3,8 @@ import { createHmac } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db'
 import { credit, creditClaimed, debit, getBalance, recordHistory, type Member } from '@/lib/member'
-import { BJ_BET_MS, BJ_INS_MS, BJ_JOIN_GRACE_MS, BJ_PLAY_MS, BJ_RESULT_MS, BJ_SEATS, BJ_SIDE_STAKES, bjOpeningMs, bjRevealMs, handLabel, handValue, pairsHit, threeCardHit, type BlackjackPhase, type Card, type SideHit } from '@/lib/casino'
+import { DEFAULT_BJ_SIDE_BETS, isSideStake } from '@/lib/arena'
+import { BJ_BET_MS, BJ_INS_MS, BJ_JOIN_GRACE_MS, BJ_PLAY_MS, BJ_RESULT_MS, BJ_SEATS, bjOpeningMs, bjRevealMs, handLabel, handValue, pairsHit, threeCardHit, type BlackjackPhase, type Card, type SideHit } from '@/lib/casino'
 import { capPayout } from '@/lib/member-limits'
 import { houseLift, multLabel } from '@/lib/boosts'
 import { applyCoins } from '@/lib/wallet-ledger'
@@ -459,9 +460,15 @@ export type SideBets = { pairs: number; t213: number }
  * A seat can be taken with no chips (bet 0) and the player places chips afterwards.
  * Side bets ride on the main bet, so they need one.
  */
-function checkStakes(bet: number, allowedBets: number[], side: SideBets) {
+function checkSides(side: SideBets, sideBets: number[]) {
+  if (!isSideStake(side.pairs, sideBets) || !isSideStake(side.t213, sideBets)) {
+    throw new Error(`Yan bahis ${Math.min(...sideBets)} ile ${Math.max(...sideBets)} KC arasında olmalı.`)
+  }
+}
+
+function checkStakes(bet: number, allowedBets: number[], side: SideBets, sideBets: number[]) {
   if (bet !== 0 && !isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
-  if (!BJ_SIDE_STAKES.includes(side.pairs) || !BJ_SIDE_STAKES.includes(side.t213)) throw new Error('Geçersiz yan bahis.')
+  checkSides(side, sideBets)
   if (bet === 0 && (side.pairs > 0 || side.t213 > 0)) throw new Error('Yan bahis için önce ana bahis koy.')
 }
 
@@ -476,8 +483,9 @@ export async function joinBlackjack(
   side: SideBets = { pairs: 0, t213: 0 },
   preferSeat: number | null = null,
   fresh = false,
+  sideBets: number[] = DEFAULT_BJ_SIDE_BETS,
 ): Promise<JoinResult> {
-  checkStakes(bet, allowedBets, side)
+  checkStakes(bet, allowedBets, side, sideBets)
   const total = bet + side.pairs + side.t213
   if (total > 0 && !(await debit(member.id, total, 'Blackjack bahsi'))) throw new Error('Yetersiz Kanka Coin.')
   let out: { tableNo: number; seated: boolean; charged: boolean }
@@ -628,9 +636,9 @@ export async function leaveTable(member: Member) {
  * Changes the main bet and the side bets for the coming hand while bets are still open.
  * Side bets are optional: pass 0 to take one off. The difference is charged or refunded right away.
  */
-export async function changeTableBet(member: Member, bet: number, allowedBets: number[], side?: SideBets) {
+export async function changeTableBet(member: Member, bet: number, allowedBets: number[], side?: SideBets, sideBets: number[] = DEFAULT_BJ_SIDE_BETS) {
   if (bet !== 0 && !isStackedBet(bet, allowedBets)) throw new Error('Geçersiz bahis.')
-  if (side && (!BJ_SIDE_STAKES.includes(side.pairs) || !BJ_SIDE_STAKES.includes(side.t213))) throw new Error('Geçersiz yan bahis.')
+  if (side) checkSides(side, sideBets)
   await inTx(async (c) => {
     const no = await myTable(c, member)
     const round = await advance(c, no)
@@ -656,7 +664,7 @@ export async function changeTableBet(member: Member, bet: number, allowedBets: n
  * "Bahsi tekrarla": puts the stake of the player's last hand back on an empty spot and charges it now.
  * Side bets drop off when the balance only covers the main bet.
  */
-export async function repeatTableBet(member: Member, allowedBets: number[]) {
+export async function repeatTableBet(member: Member, allowedBets: number[], sideBets: number[] = DEFAULT_BJ_SIDE_BETS) {
   await inTx(async (c) => {
     const no = await myTable(c, member)
     const round = await advance(c, no)
@@ -671,8 +679,8 @@ export async function repeatTableBet(member: Member, allowedBets: number[]) {
     const bet = Number(row.last_bet) || 0
     if (bet <= 0) throw new Error('Tekrarlanacak bahis yok, çip seçip koy.')
     if (!isStackedBet(bet, allowedBets)) throw new Error('Son bahsin artık masada yok, yeni çip seç.')
-    let pairs = BJ_SIDE_STAKES.includes(Number(row.last_pairs)) ? Number(row.last_pairs) : 0
-    let t213 = BJ_SIDE_STAKES.includes(Number(row.last_213)) ? Number(row.last_213) : 0
+    let pairs = isSideStake(Number(row.last_pairs) || 0, sideBets) ? Number(row.last_pairs) || 0 : 0
+    let t213 = isSideStake(Number(row.last_213) || 0, sideBets) ? Number(row.last_213) || 0 : 0
     if (!(await debitIn(c, member.id, bet + pairs + t213))) {
       pairs = 0
       t213 = 0

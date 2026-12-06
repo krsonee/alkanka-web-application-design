@@ -143,6 +143,8 @@ export type ArenaGameSettings = {
   commission: number
   /** Most a member can win against the bot in a day in a game whose score the browser reports. */
   botDailyProfit?: number
+  /** Blackjack only: chips for Perfect Pairs and 21+3, kept apart from the main bet's chips. */
+  sideBets?: number[]
   image?: string
   /** The uploaded cover is a plain picture with no lettering of its own, so the site prints the game name on it. */
   imageBare?: boolean
@@ -184,7 +186,7 @@ export const DEFAULT_ARENA: ArenaSettings = {
   pisti: { ...base, multiplier: 2 },
   papaz: { ...base, multiplier: 2 },
   bilardo: { ...base, multiplier: 2 },
-  blackjack: { ...base, multiplier: 2 },
+  blackjack: { ...base, multiplier: 2, sideBets: [10, 25, 50] },
   rulet: { ...base, multiplier: 1 },
   'kafa-topu': { ...base, multiplier: 2 },
   'kafa-basketbolu': { ...base, multiplier: 2 },
@@ -196,6 +198,18 @@ export const OKEY_BOT_SEATS = 4
 /** Blackjack bets are built from stacked chips, so any whole amount between the smallest and largest chip is allowed. */
 export function isStackedBet(bet: number, bets: number[]): boolean {
   return bets.length > 0 && Number.isInteger(bet) && bet >= Math.min(...bets) && bet <= Math.max(...bets)
+}
+
+/** Side bet chips used when the panel has not set its own. */
+export const DEFAULT_BJ_SIDE_BETS = [10, 25, 50]
+
+export function sideBetsOf(s: ArenaGameSettings): number[] {
+  return s.sideBets?.length ? s.sideBets : DEFAULT_BJ_SIDE_BETS
+}
+
+/** A side bet is off (0) or stacked from side chips, between the smallest and the largest side chip. */
+export function isSideStake(amount: number, sideBets: number[]): boolean {
+  return amount === 0 || isStackedBet(amount, sideBets)
 }
 
 /** Okey pays like a pot: every seat's stake goes to the winner, minus the table commission. */

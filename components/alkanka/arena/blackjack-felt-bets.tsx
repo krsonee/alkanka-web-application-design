@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Repeat, RotateCcw, X } from "lucide-react";
-import { BJ_SIDE_STAKES } from "@/lib/casino";
 import { cn } from "@/lib/utils";
 import { formatAC } from "../points-context";
 
@@ -22,16 +21,10 @@ export function chipTone(amount: number, rack: number[]) {
   return CHIP_TONES[Math.min(idx, CHIP_TONES.length - 1)];
 }
 
-/** Side bets only come in fixed sizes, so a chip lands on the next allowed size above the current one. */
-function nextSide(current: number, chip: number) {
-  const target = current + chip;
-  const allowed = BJ_SIDE_STAKES.filter((s) => s > current);
-  if (!allowed.length) return current;
-  return allowed.find((s) => s >= target) ?? allowed[allowed.length - 1];
-}
-
 type Props = {
   bets: number[];
+  /** Chips for Perfect Pairs and 21+3, set in the panel apart from the main bet's chips. */
+  sideBets: number[];
   main: number;
   pairs: number;
   t213: number;
@@ -49,11 +42,15 @@ type Props = {
  * The player's betting spot: a rack of chips, then the main bet circle in the middle with
  * Perfect Pairs on its left and 21+3 on its right. Pick a chip, then tap a circle to put it there.
  */
-export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onChange, onError, last, onRepeat }: Props) {
+export function FeltBets({ bets, sideBets, main, pairs, t213, disabled = false, spare, onChange, onError, last, onRepeat }: Props) {
   const chips = [...bets].sort((a, b) => a - b);
+  const sideChips = [...sideBets].sort((a, b) => a - b);
   const [picked, setPicked] = useState<number>(chips[0] ?? 0);
+  const [pickedSide, setPickedSide] = useState<number>(sideChips[0] ?? 0);
   const max = Math.max(...chips);
   const min = Math.min(...chips);
+  const sideMax = Math.max(...sideChips);
+  const sideMin = Math.min(...sideChips);
   const repeatable = !!onRepeat && !!last && last.main > 0 && main === 0 && pairs === 0 && t213 === 0;
   const lastTotal = last ? last.main + last.pairs + last.t213 : 0;
 
@@ -67,9 +64,10 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
 
   function toSide(key: "pairs" | "t213") {
     if (main <= 0) return onError("Yan bahis için önce ana bahise çip koy.");
+    if (!pickedSide) return onError("Önce yan bahis çiplerinden birini seç.");
     const cur = key === "pairs" ? pairs : t213;
-    const next = nextSide(cur, picked || 10);
-    if (next === cur) return onError(`Yan bahis en fazla ${formatAC(BJ_SIDE_STAKES[BJ_SIDE_STAKES.length - 1])} KC.`);
+    const next = Math.max(sideMin, Math.min(sideMax, cur + pickedSide));
+    if (next === cur) return onError(`Yan bahis en fazla ${formatAC(sideMax)} KC.`);
     if (next - cur > spare) return onError("Bakiyen bu çip için yetersiz.");
     onChange(main, key === "pairs" ? { pairs: next, t213 } : { pairs, t213: next });
   }
@@ -77,12 +75,30 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
   return (
     <div className="flex w-full flex-col items-center gap-3">
       <div className="flex w-full max-w-md items-center justify-center gap-3 sm:gap-6">
-        <SpotButton label="Perfect Pairs" short="Çift" amount={pairs} rack={chips} disabled={disabled} onClick={() => toSide("pairs")} />
+        <SpotButton label="Perfect Pairs" short="Çift" amount={pairs} rack={sideChips} disabled={disabled} onClick={() => toSide("pairs")} />
         <SpotButton label="Ana bahis" short="Ana bahis" amount={main} rack={chips} main disabled={disabled} onClick={toMain} />
-        <SpotButton label="21+3" short="21+3" amount={t213} rack={chips} disabled={disabled} onClick={() => toSide("t213")} />
+        <SpotButton label="21+3" short="21+3" amount={t213} rack={sideChips} disabled={disabled} onClick={() => toSide("t213")} />
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="radiogroup" aria-label="Çip seç">
+      <dl className="grid w-full max-w-md grid-cols-3 gap-2 text-center text-xs">
+        <div className="rounded-lg bg-background/50 px-2 py-1.5">
+          <dt className="text-muted-foreground">Çift</dt>
+          <dd className="font-bold tabular-nums text-foreground">{formatAC(pairs)} KC</dd>
+        </div>
+        <div className="rounded-lg bg-primary/15 px-2 py-1.5">
+          <dt className="text-primary">Ana bahis</dt>
+          <dd className="font-bold tabular-nums text-foreground">{formatAC(main)} KC</dd>
+        </div>
+        <div className="rounded-lg bg-background/50 px-2 py-1.5">
+          <dt className="text-muted-foreground">21+3</dt>
+          <dd className="font-bold tabular-nums text-foreground">{formatAC(t213)} KC</dd>
+        </div>
+      </dl>
+
+      <p className="text-xs font-bold text-primary">
+        Ana bahis çipleri · {formatAC(min)}-{formatAC(max)} KC
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="radiogroup" aria-label="Ana bahis çipi seç">
         {chips.map((b, i) => (
           <button
             key={b}
@@ -95,6 +111,29 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
               "bj-chip touch-manipulation",
               CHIP_TONES[Math.min(i, CHIP_TONES.length - 1)],
               picked === b && "bj-chip-picked",
+            )}
+          >
+            <span>{formatAC(b)}</span>
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs font-bold text-muted-foreground">
+        Yan bahis çipleri (Çift ve 21+3) · {formatAC(sideMin)}-{formatAC(sideMax)} KC
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3" role="radiogroup" aria-label="Yan bahis çipi seç">
+        {sideChips.map((b, i) => (
+          <button
+            key={b}
+            type="button"
+            role="radio"
+            aria-checked={pickedSide === b}
+            disabled={disabled}
+            onClick={() => setPickedSide(b)}
+            className={cn(
+              "bj-chip touch-manipulation scale-90",
+              CHIP_TONES[Math.min(i, CHIP_TONES.length - 1)],
+              pickedSide === b && "bj-chip-picked",
             )}
           >
             <span>{formatAC(b)}</span>
@@ -135,7 +174,7 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
         </button>
       </div>
       <p className="text-pretty text-center text-xs leading-relaxed text-muted-foreground">
-        Çipi seç, sonra yuvarlağa dokun. Ortada ana bahis, solda Perfect Pairs, sağda 21+3.
+        Ana bahis için üst sıradan çip seçip ortadaki yuvarlağa, yan bahis için alt sıradan çip seçip Çift (sol) ya da 21+3 (sağ) yuvarlağına dokun.
       </p>
     </div>
   );
