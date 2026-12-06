@@ -274,7 +274,7 @@ export function TvBetsManager({
                 ))}
               </div>
             ) : (
-              <p className={hint}>Önce &quot;Bağlantı &amp; Cron&quot; sekmesinden hedef ekle.</p>
+              <p className={hint}>Önce &quot;Bot ekle &amp; aktarım&quot; sekmesinden hedef ekle.</p>
             )}
           </fieldset>
           <label className={label}>

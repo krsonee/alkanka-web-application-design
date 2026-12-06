@@ -12,7 +12,7 @@ const LAYOUT: GuideStep = {
     <ul className={ul}>
       <li>
         Üstteki düğmeler gruplardır: <b>Postlar</b> (yaz ve gönder), <b>Botlar</b> (bütün botlar; her botun ayarı, kaynağı, kuralı ve kaydı kendi sayfasında),{' '}
-        <b>Kanallar &amp; kaynaklar</b> (kanal adresleri, davet linkleri, botların okuduğu bütün kaynakların listesi), <b>Koruma</b> (Telegram Merkezi) ve{' '}
+        <b>Kanallar &amp; kaynaklar</b> (kanal adresleri, davet linkleri, botların okuduğu bütün kaynakların listesi), <b>Koruma &amp; destek</b> (Telegram Merkezi, Destek menüsü) ve{' '}
         <b>Durum</b>. Birine basınca altında o grubun sekmeleri açılır. Sadece iznin olan
         grupları görürsün.
       </li>
@@ -85,7 +85,7 @@ const POST_STEPS: GuideStep[] = [
           burada yazı, renk ve emojiyle değişir. Boş bırakılan kendi yazısıyla kalır; butonun işi değişmez.
         </li>
         <li>
-          <b>/start butonları</b>: karşılama mesajının butonlarına da renk, emoji ve yan yana dizme eklenir. <b>Botlar → Destek menüsü</b>: destek botunun /start sonrası iki sorusu,
+          <b>/start butonları</b>: karşılama mesajının butonlarına da renk, emoji ve yan yana dizme eklenir. <b>Koruma &amp; destek → Destek menüsü</b>: destek botunun /start sonrası iki sorusu,
           “Genel” butonu, sponsor ve konu butonlarının rengi ve bir satırda kaç buton olacağı (1-3) buradan ayarlanır.
         </li>
         <li>
@@ -315,11 +315,11 @@ const SETUP_STEPS: GuideStep[] = [
         </li>
         <li>Botu çalışacağı grup ve kanallarda yönetici yap (mesaj silme, kullanıcı yasaklama, davet, sabitleme; kanalda mesaj gönderme ve düzenleme).</li>
         <li>
-          <b>Botlar → Bağlantı &amp; Cron</b>: token’ı yapıştırıp botu bağla, hedef kanalları ekle, <b>Test</b>’e bas. Token’ı ve gizli otomatik kontrol
+          <b>Botlar → Bot ekle &amp; aktarım</b>: token’ı yapıştırıp botu bağla, hedef kanalları ekle, <b>Test</b>’e bas. Token’ı ve gizli otomatik kontrol
           adresini sadece ana yönetici görür, ekler ve yeniler; diğer hesaplar bağlı bota hedef kanal ekleyebilir.
         </li>
         <li>
-          <b>Koruma → Telegram Merkezi → Kurulum</b>: Bekçi, Destek ve Postçu rollerine bot ata, korunacak grupları ve gizli kayıt grubunu ekle.
+          <b>Koruma &amp; destek → Telegram Merkezi → Kurulum</b>: Bekçi, Destek ve Postçu rollerine bot ata, korunacak grupları ve gizli kayıt grubunu ekle.
         </li>
         <li>
           Oran, KankaTV ve Canlı Sohbet için ayrı bot kullan: bir bot tek bir dinleme adresine bağlanır, aynı botu iki ana işe veremezsin.
@@ -456,7 +456,7 @@ const SETUP_STEPS: GuideStep[] = [
           <b>Açık Telegram davet linki</b> (Dayanıklılık): aynı giriş bildirimleri. Kampanya bitince linki iptal et.
         </li>
         <li>
-          <b>Dış zamanlayıcı</b> (Bağlantı &amp; Cron): ne kadar sık çağırırsa o kadar pahalı; çoğu zaman gerekmez.
+          <b>Dış zamanlayıcı</b> (Bot ekle &amp; aktarım): ne kadar sık çağırırsa o kadar pahalı; çoğu zaman gerekmez.
         </li>
       </ul>
     ),

@@ -3,13 +3,17 @@
 
 import { useState, useTransition } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import { Plus, Trash2 } from 'lucide-react'
+import { Check, Plus, Trash2 } from 'lucide-react'
 import type { MirrorBot } from '@/lib/telegram-mirror'
 import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MODES, RAID_BAN_MINUTES, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
 import type { HubConfig, HubGroup, HubStats, KnownChat, LeaderRow, LockRow, LogPage, QuietRow, ReplyRule, SponsorSupportStat, TicketRow } from '@/lib/tg-hub-shared'
 import { TelegramTabs } from '@/components/panel/telegram-tabs'
+import { TG_TAB_HINTS } from '@/lib/tg-panel-map'
+
+const HUB_DAILY = 'Günlük iş'
+const HUB_SETTINGS = 'Grup ayarları'
 import { ChatField } from '@/components/panel/tg-chat-field'
-import { Card, NumberField, Toggle, btn, btnGhost, input, useAction, useKnownChats, useTgAccess } from '@/components/panel/tg-hub-ui'
+import { Card, NumberField, SubTabs, Toggle, btn, btnGhost, input, useAction, useKnownChats, useTgAccess } from '@/components/panel/tg-hub-ui'
 import { HistorySection } from '@/components/panel/tg-history-panel'
 import { LogSection } from '@/components/panel/tg-log-panel'
 import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/tg-member-card'
@@ -197,11 +201,42 @@ function RepairCard() {
   )
 }
 
+function SetupChecklist({ steps }: { steps: { label: string; done: boolean; target: string }[] }) {
+  const done = steps.filter((s) => s.done).length
+  return (
+    <nav aria-label="Kurulum adımları" className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
+      <p className="text-sm font-semibold text-foreground">
+        Kurulum: {done}/{steps.length} adım tamam
+      </p>
+      <ol className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap">
+        {steps.map((s, i) => (
+          <li key={s.target}>
+            <a
+              href={`#${s.target}`}
+              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${s.done ? 'border-success/40 text-success' : 'border-border text-muted-foreground hover:text-foreground'}`}
+            >
+              {s.done ? <Check className="size-3.5" aria-hidden="true" /> : <span className="tabular-nums">{i + 1}.</span>}
+              {s.label}
+              <span className="sr-only">{s.done ? '(tamam)' : '(yapılmadı)'}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
 function SetupSection({ d }: { d: TgHubData }) {
   const { hub } = d
+  const steps = [
+    { label: 'Botları ata', done: Boolean(hub.guardBotId && hub.supportBotId), target: 'kurulum-botlar' },
+    { label: 'Korunacak grup ekle', done: hub.groups.length > 0, target: 'kurulum-gruplar' },
+    { label: 'Kayıt grubu bağla', done: Boolean(hub.logChatId), target: 'kurulum-kayit' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <RepairCard />
+      <SetupChecklist steps={steps} />
+      <div id="kurulum-botlar" className="scroll-mt-24">
       <Card title="1. Botları görevlere ata" hint="Her rol için ayrı bot önerilir. Aynı bot birden fazla rol yapabilir ama Oran ve KankaTV botlarını burada kullanma.">
         <RoleRow role="guard" label="Bekçi (güvenlik + kontrolcü + sayaç)" hint="Gruplarda küfür, spam, reklam, bot saldırısı ve sahte hesapları engeller; mesajları sayar." botId={hub.guardBotId} bots={d.bots} info={d.guardHook} />
         <RoleRow role="support" label="Destek botu" hint="Üyeler bu bota özelden yazar. Sorun yetkili grubuna ve sponsor grubuna bilet olarak düşer." botId={hub.supportBotId} bots={d.bots} info={d.supportHook} />
@@ -214,6 +249,8 @@ function SetupSection({ d }: { d: TgHubData }) {
           info={d.shareHook}
         />
       </Card>
+      </div>
+      <div id="kurulum-gruplar" className="scroll-mt-24">
       <Card title="2. Korunacak gruplar" hint="Bekçi'yi grupta yönetici yap (mesaj silme, üye engelleme, üye ekleme izinleri açık). Sonra grubun @adresini ya da ID'sini buraya yaz.">
         <ChatAdder kind="group" placeholder="@alkankasohbet ya da -100…" />
         {hub.groups.length > 0 ? (
@@ -226,16 +263,24 @@ function SetupSection({ d }: { d: TgHubData }) {
           <p className="text-xs text-muted-foreground">Henüz grup eklenmedi.</p>
         )}
       </Card>
+      </div>
+      <div id="kurulum-kayit" className="scroll-mt-24">
       <Card title="3. Kayıt (log) grubu" hint="Sadece yöneticilerin olduğu gizli bir grup aç, Bekçi'yi yönetici yap. Silinen, susturulan, banlanan her şey ve haftalık rapor buraya düşer.">
         {hub.logChatId ? <ul><ChatChip kind="log" id={hub.logChatId} label={hub.logChatTitle} /></ul> : <ChatAdder kind="log" placeholder="Log grubunun ID'si (-100…)" />}
       </Card>
+      </div>
+      <RepairCard />
     </div>
   )
 }
 
 // --- Guard settings ------------------------------------------------------------
 
+
+type GuardView = 'join' | 'words' | 'links' | 'rules'
+
 function GuardSection({ d }: { d: TgHubData }) {
+  const [view, setView] = useState<GuardView>('join')
   const [cfg, setCfg] = useState(d.hub)
   const [words, setWords] = useState(d.hub.guard.words.join(', '))
   const [domains, setDomains] = useState(d.hub.guard.allowDomains.join(', '))
@@ -251,9 +296,18 @@ function GuardSection({ d }: { d: TgHubData }) {
         guard: { ...g, words: split(words), allowDomains: split(domains), muteMinutes: split(mutes).map(Number) },
       }),
     )
+  const on = (x: boolean) => (x ? 'açık' : '')
+  const guardViews: { id: GuardView; label: string; hint: string; badge?: string }[] = [
+    { id: 'join', label: 'Yeni gelenler', hint: 'Gruba girenleri süzer: doğrulama, spam hesap listesi, sahte yönetici, baskın koruması.', badge: on(g.captcha) },
+    { id: 'words', label: 'Küfür ve flood', hint: 'Yasaklı kelimeler, uyarı sayısı, susturma süreleri, peş peşe mesaj ve tekrar sınırı.', badge: words.trim() ? `${split(words).length}` : '' },
+    { id: 'links', label: 'Link ve reklam', hint: 'İzinli linkler dışında atılan linkler, başka kanaldan iletilen mesajlar ve yapay zekâ moderasyonu.', badge: on(g.aiModeration) },
+    { id: 'rules', label: 'Grup kuralları', hint: 'Grupta /kurallar yazınca gösterilen metin.' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <Toggle label="Bekçi açık" hint="Kapalıyken bot hiçbir şeye dokunmaz." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
+      <Toggle label="Bekçi açık" hint="Kapalıyken bot hiçbir şeye dokunmaz. Alt sekmeler tek ayar dosyasıdır, en alttaki Kaydet hepsini birlikte kaydeder." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
+      <SubTabs label="Bekçi bölümleri" views={guardViews} view={view} onChange={setView} />
+      {view === 'join' && (
       <Card title="Güvenlik (saldırı koruması)">
         <div className="grid gap-2 md:grid-cols-2">
           <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${CAPTCHA_MINUTES} dakika içinde butona basmazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
@@ -279,7 +333,9 @@ function GuardSection({ d }: { d: TgHubData }) {
             : 'Grubun kilitlenmesi, toplu üye ekleme, yorum kalkanı ve diğer korumalar Koruma sekmesinde; hepsi kapalı başlar.'}
         </p>
       </Card>
-      <Card title="Kontrolcü (küfür, spam, reklam)">
+      )}
+      {view === 'words' && (
+      <Card title="Küfür ve flood">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Yasaklı kelimeler (virgülle ayır). Harf oyunlarını (a.m.k, 4mk) bot kendisi çözer.
           <textarea className="min-h-20 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={words} onChange={(e) => setWords(e.target.value)} />
@@ -295,6 +351,10 @@ function GuardSection({ d }: { d: TgHubData }) {
           <NumberField label="Flood yapan kaç dakika sussun" value={g.floodMuteMinutes} onChange={(v) => set({ floodMuteMinutes: v })} suffix="dk" />
           <NumberField label="Aynı mesajı kaç kez tekrarlarsa sussun" value={g.repeatLimit} onChange={(v) => set({ repeatLimit: v })} />
         </div>
+      </Card>
+      )}
+      {view === 'links' && (
+      <Card title="Link ve reklam">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           İzinli linkler (bunlar dışındaki her link reklam sayılır)
           <input className={input} value={domains} onChange={(e) => setDomains(e.target.value)} />
@@ -310,12 +370,17 @@ function GuardSection({ d }: { d: TgHubData }) {
           <Toggle label="Başka kanaldan iletilen mesajları sil" hint="Reklamcılar genelde iletme ile reklam yapar." checked={g.blockForwards} onChange={(v) => set({ blockForwards: v })} />
           <Toggle label="Yapay zekâ moderasyonu" hint="Listeye takılmayan hakaret ve dolandırıcılık mesajlarını anlar. Şüpheli mesajı siler, log grubuna yazar." checked={g.aiModeration} onChange={(v) => set({ aiModeration: v })} />
         </div>
+      </Card>
+      )}
+      {view === 'rules' && (
+      <Card title="Grup kuralları">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Grup kuralları (/kurallar yazınca gösterilir)
-          <textarea className="min-h-24 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={g.rules} onChange={(e) => set({ rules: e.target.value })} />
+          Grupta /kurallar yazınca gösterilecek metin
+          <textarea className="min-h-40 rounded-lg border border-border bg-background p-3 text-sm text-foreground" value={g.rules} onChange={(e) => set({ rules: e.target.value })} />
         </label>
       </Card>
-      <div className="flex flex-wrap items-center gap-3">
+      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button type="button" className={btn} disabled={a.pending} onClick={save}>
           {a.pending ? 'Kaydediliyor…' : 'Bekçi ayarlarını kaydet'}
         </button>
@@ -335,11 +400,38 @@ function SupportSection({ d }: { d: TgHubData }) {
   const set = (patch: Partial<HubConfig['support']>) => setCfg((c) => ({ ...c, support: { ...c.support, ...patch } }))
   const setCanned = (index: number, patch: Partial<HubConfig['support']['canned'][number]>) => set({ canned: s.canned.map((c, i) => (i === index ? { ...c, ...patch } : c)) })
   const { setup } = useTgAccess()
+  const [view, setView] = useState<SupportView>('tickets')
+  const views = SUPPORT_VIEWS.filter((v) => setup || !v.setup)
+  const openCount = d.tickets.filter((t) => t.status === 'open' || t.status === 'claimed').length
+  const saveBar = (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, support: { ...s, categories: cats.split(',').map((x) => x.trim()).filter(Boolean) } }))}>
+        {a.pending ? 'Kaydediliyor…' : 'Destek ayarlarını kaydet'}
+      </button>
+      {a.note}
+    </div>
+  )
   return (
     <div className="flex flex-col gap-4">
-      {setup && (
+      <div role="tablist" aria-label="Destek bölümleri" className="flex flex-wrap gap-1.5">
+        {views.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => setView(v.id)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+          >
+            {v.label}
+            {v.id === 'tickets' && openCount > 0 ? ` (${openCount})` : ''}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
+      {setup && view === 'groups' && (
         <>
-      <Toggle label="Destek botu açık" checked={s.enabled} onChange={(v) => set({ enabled: v })} />
+      <Toggle label="Destek botu açık" hint="Kapalıyken bot özelden gelen mesajlara bilet açmaz." checked={s.enabled} onChange={(v) => set({ enabled: v })} />
       <Card title="Yetkili grubu" hint="Alkanka ekibinin olduğu grup. Tüm biletler buraya düşer. Destek botunu bu grupta yönetici yap.">
         {d.hub.support.staffChatId ? <ul><ChatChip kind="staff" id={d.hub.support.staffChatId} label={d.hub.support.staffChatTitle} /></ul> : <ChatAdder kind="staff" placeholder="Yetkili grubunun ID'si (-100…)" />}
       </Card>
@@ -358,6 +450,11 @@ function SupportSection({ d }: { d: TgHubData }) {
           <p className="text-sm text-muted-foreground">Henüz sponsor grubu yok. Biletlerin hepsi yetkili grubuna düşer.</p>
         )}
       </Card>
+      {saveBar}
+        </>
+      )}
+      {setup && view === 'bot' && (
+        <>
       <StartMessagesCard hub={d.hub} bots={d.bots} />
       <Card title="Bot ayarları">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -378,6 +475,8 @@ function SupportSection({ d }: { d: TgHubData }) {
         <p className="text-xs leading-relaxed text-muted-foreground">
           Hatırlatma dakikası dakikasına gelmez: sitede dakikalık zamanlayıcı çalışmadığı için süre dolduktan sonraki ilk site ziyaretinde gönderilir.
         </p>
+      </Card>
+      <Card title={`Hazır cevaplar (${s.canned.length}/${CANNED_MAX})`}>
         <div role="group" aria-label="Hazır cevaplar" className="flex flex-col gap-2">
           <span className="text-xs text-muted-foreground">
             Hazır cevaplar: bilet cevaplarken listeden seçilir, cevap kutusuna yazılır; göndermeden önce düzeltebilirsin (en fazla {CANNED_MAX})
@@ -412,16 +511,12 @@ function SupportSection({ d }: { d: TgHubData }) {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, support: { ...s, categories: cats.split(',').map((x) => x.trim()).filter(Boolean) } }))}>
-            {a.pending ? 'Kaydediliyor…' : 'Destek ayarlarını kaydet'}
-          </button>
-          {a.note}
-        </div>
       </Card>
+      {saveBar}
         </>
       )}
-      <TicketDesk tickets={d.tickets} canned={d.hub.support.canned} alertMinutes={d.hub.support.alertMinutes} />
+      {view === 'tickets' && <TicketDesk tickets={d.tickets} canned={d.hub.support.canned} alertMinutes={d.hub.support.alertMinutes} />}
+      {view === 'stats' && (
       <Card title="Sponsor destek karnesi (son 7 gün)" hint="Bu veriler Güven Merkezi'ndeki sponsor karnesine de otomatik yansır.">
         {d.sponsorStats.length ? (
           <div className="overflow-x-auto">
@@ -454,9 +549,19 @@ function SupportSection({ d }: { d: TgHubData }) {
           <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
         )}
       </Card>
+      )}
     </div>
   )
 }
+
+type SupportView = 'tickets' | 'groups' | 'bot' | 'stats'
+
+const SUPPORT_VIEWS: { id: SupportView; label: string; hint: string; setup?: boolean }[] = [
+  { id: 'tickets', label: 'Biletler', hint: 'Üyelerin açtığı biletler. Üstlen, hazır cevapla yanıtla, kapat.' },
+  { id: 'groups', label: 'Gruplar', hint: 'Biletlerin düştüğü yetkili grubu ve sponsor destek grupları. Destek botunu açıp kapatma da burada.', setup: true },
+  { id: 'bot', label: 'Bot ayarları ve hazır cevaplar', hint: '/start mesajı, karşılama yazısı, sorun türleri, SSS cevabı, cevapsız bilet uyarısı ve hazır cevaplar.', setup: true },
+  { id: 'stats', label: 'Sponsor karnesi', hint: 'Son 7 günde sponsor başına talep, çözülen, ortalama süre ve puan.' },
+]
 
 // --- Counter --------------------------------------------------------------------
 
@@ -506,14 +611,26 @@ function AutoReplySection({ d }: { d: TgHubData }) {
   const setRule = (id: string, patch: Partial<ReplyRule>) => set({ rules: r.rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)) })
   const setWelcome = (patch: Partial<HubConfig['autoReply']['welcome']>) => set({ welcome: { ...r.welcome, ...patch } })
   const area = replyArea
+  const [view, setView] = useState<'site' | 'sponsor' | 'rules' | 'welcome'>('site')
+  const replyViews: { id: 'site' | 'sponsor' | 'rules' | 'welcome'; label: string; hint: string; badge?: string }[] = [
+    { id: 'site', label: "'site' cevabı", hint: "Biri 'site' yazınca giden mesaj, güncel adres ve butonlar." },
+    { id: 'sponsor', label: "'sponsor' cevabı", hint: "Biri 'sponsor' yazınca giden liste: sıra, görsel, buton yazısı ve linkler.", badge: `${(r.sponsorItems ?? []).filter((x) => x.enabled !== false).length}` },
+    { id: 'rules', label: 'Kendi kuralların', hint: 'Belirlediğin kelimelere giden cevaplar. Bunlara site ve sponsor cevaplarından önce bakılır.', badge: `${r.rules.length}/${REPLY_RULE_MAX}` },
+    { id: 'welcome', label: 'Karşılama', hint: 'Gruba yeni giren üyeye atılan mesaj. Oto cevap kapalı olsa da çalışır.', badge: r.welcome.enabled ? 'açık' : '' },
+  ]
   return (
     <div className="flex flex-col gap-4">
-      <Toggle
-        label="Oto cevap açık"
-        hint="Bekçi botu, sohbet grubunda biri 'site' ya da 'sponsor' yazınca (sitesi, siteye, sponsorlar gibi kelimenin içinde geçse de) kısa bir mesaj ve butonlarla cevap verir. Cevap 10 dakika sonra kendiliğinden silinir."
-        checked={r.enabled}
-        onChange={(v) => set({ enabled: v })}
-      />
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-end">
+        <Toggle
+          label="Oto cevap açık"
+          hint="Bekçi botu, sohbet grubunda biri 'site', 'sponsor' ya da senin kural kelimelerinden birini yazınca (kelimenin içinde geçse de) kısa bir mesaj ve butonlarla cevap verir. Cevap 10 dakika sonra kendiliğinden silinir."
+          checked={r.enabled}
+          onChange={(v) => set({ enabled: v })}
+        />
+        <NumberField label="Aynı cevap aynı grupta en erken kaç saniyede bir atılsın" value={r.cooldownSeconds} onChange={(v) => set({ cooldownSeconds: v })} suffix="sn" />
+      </div>
+      <SubTabs label="Oto cevap bölümleri" views={replyViews} view={view} onChange={setView} />
+      {view === 'site' && (
       <Card title="Site linki" hint="Boş bırakırsan sitenin şu anki ana adresi kullanılır. Adres değişirse buraya yeni adresi yaz, bot hemen onu atmaya başlar.">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           Güncel site adresi
@@ -530,6 +647,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           onChange={(rows) => set({ siteButtons: rows })}
         />
       </Card>
+      )}
+      {view === 'sponsor' && (
       <Card title="Sponsor listesi" hint="Biri 'sponsor' yazınca giden cevap. Sıra, buton yazısı, linki ve görseli buradan değişir. Kapattığın sponsor cevapta çıkmaz. Sitede yeni açılan sponsor listenin sonuna açık olarak eklenir. Link boşsa sitedeki takipli link gider ve tıklamalar sayılır.">
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {"'sponsor' yazılınca gidecek mesaj"}
@@ -570,6 +689,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
         </div>
         <ButtonRows name="sponsorExtra" legend="En alta eklenecek butonlar (destek, kanal...)" initial={r.sponsorExtra ?? []} onChange={(rows) => set({ sponsorExtra: rows })} />
       </Card>
+      )}
+      {view === 'rules' && (
       <Card
         title={`Kendi kuralların (${r.rules.length}/${REPLY_RULE_MAX})`}
         hint="Kelime, mesajdaki bir kelimenin başında geçerse cevap gider: 'bonus' yazarsan 'bonuslar' da tetikler, 'abonus' tetiklemez. Büyük-küçük harf ve Türkçe karakter fark etmez. Birden çok kural uyarsa listede üstteki kazanır. Kendi kuralların, yukarıdaki 'site' ve 'sponsor' cevaplarından önce bakılır. Bu cevaplar da 10 dakika sonra silinir."
@@ -592,6 +713,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           </button>
         )}
       </Card>
+      )}
+      {view === 'welcome' && (
       <Card
         title="Karşılama mesajı"
         hint="Gruba yeni giren üyeye atılır; doğrulama açıksa doğrulamayı geçtikten sonra. Oto cevap kapalı olsa da çalışır, Bekçi açık olmalıdır. Aynı anda çok kişi girerse 20 saniyede en fazla bir karşılama atılır."
@@ -604,10 +727,8 @@ function AutoReplySection({ d }: { d: TgHubData }) {
         <ReplyButtonsEditor value={r.welcome.buttons} onChange={(buttons) => setWelcome({ buttons })} max={REPLY_BUTTON_MAX} />
         <NumberField label="Karşılama mesajı kaç dakika sonra silinsin (0 = silinmez)" value={r.welcome.deleteMinutes} onChange={(v) => setWelcome({ deleteMinutes: v })} suffix="dk" />
       </Card>
-      <Card title="Spam koruması">
-        <NumberField label="Aynı cevap aynı grupta en erken kaç saniyede bir atılsın" value={r.cooldownSeconds} onChange={(v) => set({ cooldownSeconds: v })} suffix="sn" />
-      </Card>
-      <div className="flex flex-wrap items-center gap-3">
+      )}
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings(cfg))}>
           {a.pending ? 'Kaydediliyor…' : 'Oto cevabı kaydet'}
         </button>
@@ -622,19 +743,34 @@ function CounterSection({ d }: { d: TgHubData }) {
   const [rewards, setRewards] = useState(d.hub.counter.rewards.join(', '))
   const a = useAction()
   const c = cfg.counter
+  const prizes = rewards
+    .split(',')
+    .map((x) => Number(x.trim().replace(/\./g, '')))
+    .filter((n) => Number.isFinite(n) && n > 0)
+  const dirty = c.enabled !== d.hub.counter.enabled || c.minLength !== d.hub.counter.minLength || prizes.join(',') !== d.hub.counter.rewards.join(',')
   return (
     <div className="flex flex-col gap-4">
-      <Toggle label="Mesaj sayacı açık" hint="Telegram gruplarında ve sitedeki canlı sohbette yazılanları sayar. Grupta /liste haftanın sıralamasını, /ben kişinin kendi sırasını gösterir." checked={c.enabled} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, enabled: v } }))} />
-      <Card title="Ayarlar" hint="Pazartesi 00:00'da geçen haftanın listesi gruba atılır, ödüller hesabını siteye bağlamış üyelere otomatik yüklenir.">
-        <NumberField label="En az kaç harf olan mesaj sayılsın (tek harf spamı sayılmaz)" value={c.minLength} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, minLength: v } }))} />
+      <Card title="Sayaç ayarları" hint="Pazartesi 00:00'da geçen haftanın listesi gruba atılır, ödüller hesabını siteye bağlamış üyelere otomatik yüklenir.">
+        <Toggle label="Mesaj sayacı açık" hint="Telegram gruplarında ve sitedeki canlı sohbette yazılanları sayar. Grupta /liste haftanın sıralamasını, /ben kişinin kendi sırasını gösterir." checked={c.enabled} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, enabled: v } }))} />
+        <NumberField label="En az kaç harf olan mesaj sayılsın (tek harf spamı sayılmaz)" value={c.minLength} onChange={(v) => setCfg((x) => ({ ...x, counter: { ...x.counter, minLength: v } }))} suffix="harf" />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Haftalık ödüller (1., 2., 3. … sırayla KC)
-          <input className={input} value={rewards} onChange={(e) => setRewards(e.target.value)} />
+          Haftalık ödüller (virgülle, 1. sıradan başlayarak KC)
+          <input className={input} value={rewards} onChange={(e) => setRewards(e.target.value)} placeholder="1000, 500, 250" />
         </label>
+        {prizes.length > 0 && (
+          <ol className="flex flex-wrap gap-1.5 text-xs">
+            {prizes.map((p, i) => (
+              <li key={i} className="rounded-md border border-border px-2 py-1 tabular-nums text-foreground">
+                {i + 1}. sıra · {p.toLocaleString('tr-TR')} KC
+              </li>
+            ))}
+          </ol>
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings({ ...cfg, counter: { ...c, rewards: rewards.split(',').map(Number) } }))}>
-            Kaydet
+          <button type="button" className={btn} disabled={a.pending || !dirty} onClick={() => a.run(() => saveHubSettings({ ...cfg, counter: { ...c, rewards: prizes } }))}>
+            {a.pending ? 'Kaydediliyor…' : 'Sayaç ayarlarını kaydet'}
           </button>
+          {dirty && !a.pending && <span className="text-xs text-muted-foreground">Kaydedilmemiş değişiklik var.</span>}
           {a.note}
         </div>
       </Card>
@@ -746,16 +882,25 @@ function CleanupSection({ d }: { d: TgHubData }) {
   const { owner } = useTgAccess()
   // The guard bot does the cleaning, so only chats it works in are offered by name.
   const guarded: KnownChat[] = d.hub.groups.map((g) => ({ chatId: g.chatId, title: g.title }))
+  const [view, setView] = useState<'user' | 'ghosts' | 'all' | 'cmds'>('user')
+  const cleanViews: { id: 'user' | 'ghosts' | 'all' | 'cmds'; label: string; hint: string }[] = [
+    { id: 'user', label: 'Kişinin mesajları', hint: 'Bir kişinin son 48 saatte yazdığı her şeyi bütün gruplardan siler.' },
+    { id: 'ghosts', label: 'Silinmiş hesaplar', hint: '"Silinmiş Hesap" görünen üyeleri gruptan çıkarır.' },
+    ...(owner ? [{ id: 'all' as const, label: 'Tüm geçmiş', hint: 'Bir grup ya da kanalın bütün mesajlarını siler. Sadece ana yönetici.' }] : []),
+    { id: 'cmds', label: 'Komutlar', hint: 'Grupta yazılarak çalışan temizlik komutları.' },
+  ]
   return (
     <div className="flex flex-col gap-4">
       <WipeProgress />
-      {!owner && (
-        <p className="rounded-lg border border-border bg-muted/50 p-3 text-sm leading-relaxed text-muted-foreground">
-          Bir sohbetin tüm geçmişini silmek sadece ana yöneticiye açık. Aşağıdaki diğer temizlikleri kullanabilirsin.
-        </p>
-      )}
-      {owner && (
-      <Card title="Sohbeti komple temizle (tüm geçmiş)" hint="Seçtiğin grup ya da kanaldaki mesajları en yeniden en eskiye siler. Önemli: Telegram botlara sadece son 48 saatteki mesajları sildirir; daha eski postlara ulaşınca bot durur ve haber verir, onları Telegram uygulamasından elle silmen gerekir. Grupta veya kanalda /sil yazıp çıkan butona basarak da başlatabilirsin. Bir mesaja yanıt olarak /sil yazarsan sadece o mesaj silinir. Bot orada 'Mesajları sil' yetkisiyle yönetici olmalı. Listede olmayan bir kanal için @kullaniciadi ya da -100… ID yazabilirsin.">
+      <SubTabs label="Temizlik bölümleri" views={cleanViews} view={view} onChange={setView} />
+      {view === 'all' && owner && (
+      <Card title="Sohbeti komple temizle" hint="Mesajları en yeniden en eskiye doğru siler.">
+        <ul className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
+          <li>Telegram botlara sadece son 48 saatin mesajlarını sildirir. Daha eskisine gelince bot durur ve haber verir; onları uygulamadan elle silmen gerekir.</li>
+          <li>Bot o sohbette &quot;Mesajları sil&quot; yetkili yönetici olmalı.</li>
+          <li>Listede olmayan kanal için @kullaniciadi ya da -100… ID yaz.</li>
+          <li>Grupta /sil yazıp çıkan butona basarak da başlatılır.</li>
+        </ul>
         <div className="flex flex-col gap-2 sm:flex-row">
           <ChatField
             label="Grup veya kanal"
@@ -793,7 +938,8 @@ function CleanupSection({ d }: { d: TgHubData }) {
         {wipeAll.note}
       </Card>
       )}
-      <Card title="Silinmiş hesapları topluca çıkar" hint="Grubu tarar, 'Silinmiş Hesap' görünen üyeleri çıkarır. Listeden seç ya da @kullaniciadi / -100… ID yaz. Grupta /hayalet yazarak da çalıştırabilirsin.">
+      {view === 'ghosts' && (
+      <Card title="Silinmiş hesapları topluca çıkar" hint="Grubu seç ya da @kullaniciadi / -100… ID yaz. Grupta /hayalet ile de çalışır.">
         <div className="flex flex-col gap-2 sm:flex-row">
           <ChatField label="Grup" chats={guarded} placeholder="@grup ya da -100…" value={chat} onChange={setChat} />
           <button type="button" className={btn} disabled={ghost.pending || !chat.trim()} onClick={() => ghost.run(() => sweepGhosts(chat))}>
@@ -805,7 +951,12 @@ function CleanupSection({ d }: { d: TgHubData }) {
           Kanallar için önemli: Telegram, kanal abone listesini hiçbir bota vermez. Kanaldaki silinmiş aboneleri sadece Telegram uygulamasından (Kanal bilgisi &gt; Aboneler) elle çıkarabilirsin. Gruplarda da bot, gruba girdikten sonra yazmış üyeleri tanıyabilir.
         </p>
       </Card>
-      <Card title="Bir kişinin mesajlarını topluca sil" hint="Kişinin @kullanıcı adını ya da Telegram ID'sini yaz (ID, log grubunda her kaydın yanında yazar). Kullanıcı adıyla arama, son 35 günde korunan gruplarda yazmış kişilerde çalışır. Son 48 saatteki tüm mesajları tüm gruplardan silinir.">
+      )}
+      {view === 'user' && (
+      <Card title="Bir kişinin mesajlarını topluca sil" hint="@kullanıcı adı ya da Telegram ID yaz. ID, log grubunda her kaydın yanında yazar.">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Kullanıcı adıyla arama, son 35 günde korunan gruplarda yazmış kişileri bulur. Kişinin son 48 saatteki mesajları bütün gruplardan silinir.
+        </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input aria-label="Kullanıcı adı ya da Telegram ID" className={input} placeholder="@kullaniciadi ya da 123456789" value={tgId} onChange={(e) => setTgId(e.target.value)} />
           <button type="button" className={btn} disabled={wipe.pending || !tgId.trim()} onClick={() => wipe.run(() => wipeUserMessages(tgId))}>
@@ -814,6 +965,8 @@ function CleanupSection({ d }: { d: TgHubData }) {
         </div>
         {wipe.note}
       </Card>
+      )}
+      {view === 'cmds' && (
       <Card title="Grupta kullanılan temizlik komutları">
         <ul className="flex flex-col gap-1 text-sm leading-relaxed text-muted-foreground">
           <li><span className="font-mono text-foreground">/temizle 50</span> son 50 mesajı siler</li>
@@ -824,6 +977,7 @@ function CleanupSection({ d }: { d: TgHubData }) {
         </ul>
         <p className="text-xs text-muted-foreground">Telegram, botların 48 saatten eski mesajları silmesine izin vermez.</p>
       </Card>
+      )}
     </div>
   )
 }
@@ -927,8 +1081,18 @@ function OverviewSection({ d }: { d: TgHubData }) {
     ['Açık bilet', s.openTickets],
     ['Çözülen bilet', s.resolvedWeek],
   ] as const
+  const [view, setView] = useState<'week' | 'member' | 'trust' | 'bans'>('week')
+  const views: { id: typeof view; label: string; hint: string; badge?: string }[] = [
+    { id: 'week', label: 'Bu hafta', hint: 'Son 7 günün sayıları ve pazartesi raporu.', badge: s.openTickets ? `${s.openTickets}` : '' },
+    { id: 'member', label: 'Üye ara', hint: 'Telegram kullanıcı adı ya da ID ile kişinin kartını aç: uyarılar, susturmalar, biletler.' },
+    { id: 'trust', label: 'Güven puanı', hint: 'Puanı en düşük üyeler. 30 altı yabancı link atarsa doğrudan banlanır.', badge: d.trustLow.length ? `${d.trustLow.length}` : '' },
+    { id: 'bans', label: 'Yasaklılar', hint: 'Bir grupta banlanan kişi tüm Alkanka gruplarından banlanır.', badge: s.globalBans ? `${s.globalBans}` : '' },
+  ]
   return (
     <div className="flex flex-col gap-4">
+      <SubTabs label="Özet bölümleri" views={views} view={view} onChange={setView} />
+      {view === 'week' && (
+      <>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
         {tiles.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1 rounded-xl border border-border bg-card p-3">
@@ -957,8 +1121,10 @@ function OverviewSection({ d }: { d: TgHubData }) {
         {save.note}
         {report.note}
       </Card>
-      <MemberLookup />
-      <div className="grid gap-4 lg:grid-cols-2">
+      </>
+      )}
+      {view === 'member' && <MemberLookup />}
+      {view === 'trust' && (
         <Card title="Gizli güven puanı (en düşükler)" hint="Herkes 50 ile başlar. Temiz yazdıkça artar, uyarı/susturma aldıkça düşer. 30'un altındaki biri yabancı link atarsa uyarı yerine doğrudan banlanır. Üyeler bu puanı görmez.">
           {d.trustLow.length ? (
             <ul className="flex flex-col divide-y divide-border">
@@ -970,6 +1136,8 @@ function OverviewSection({ d }: { d: TgHubData }) {
             <p className="text-xs text-muted-foreground">Henüz veri yok.</p>
           )}
         </Card>
+      )}
+      {view === 'bans' && (
         <Card
           title={`Tüm gruplardan yasaklılar (${s.globalBans})`}
           hint={`Bir grupta banlanan kişi tüm Alkanka gruplarından banlanır.${owner ? '' : ' Yasağı sadece ana yönetici kaldırabilir.'}`}
@@ -984,7 +1152,7 @@ function OverviewSection({ d }: { d: TgHubData }) {
             <p className="text-xs text-muted-foreground">Yasaklı yok.</p>
           )}
         </Card>
-      </div>
+      )}
     </div>
   )
 }
@@ -998,37 +1166,42 @@ export function TgHubManager({ data }: { data: TgHubData }) {
   const rev = data.rev
   // Settings need the setup permission; lists, tickets and cleaning are open to moderators as well.
   const tabs = [
+    { id: 'hub-overview', group: HUB_DAILY, label: 'Özet', content: <OverviewSection d={data} /> },
+    {
+      id: 'hub-support',
+      group: HUB_DAILY,
+      label: `Destek${openTickets ? ` (${openTickets})` : ''}`,
+      status: data.hub.support.enabled ? ('on' as const) : ('idle' as const),
+      content: <SupportSection key={rev} d={data} />,
+    },
+    { id: 'hub-log', group: HUB_DAILY, label: 'Kayıtlar', content: <LogSection initial={data.log} groups={groups} /> },
+    { id: 'hub-clean', group: HUB_DAILY, label: 'Temizlik', content: <CleanupSection d={data} /> },
     setup && {
       id: 'hub-setup',
+      group: HUB_SETTINGS,
       label: 'Kurulum',
       // An unfinished setup only counts as a fault once the guard is switched on and has nothing to guard with.
       status: data.hub.guardBotId && data.hub.groups.length ? ('on' as const) : data.hub.guard.enabled ? ('off' as const) : ('idle' as const),
       issue: 'Bekçi açık ama bot ya da korunan grup seçilmemiş',
       content: <SetupSection key={rev} d={data} />,
     },
-    { id: 'hub-overview', label: 'Özet', content: <OverviewSection d={data} /> },
-    { id: 'hub-log', label: 'Kayıtlar', content: <LogSection initial={data.log} groups={groups} /> },
-    setup && { id: 'hub-guard', label: 'Bekçi', status: data.hub.guard.enabled ? ('on' as const) : ('idle' as const), content: <GuardSection key={rev} d={data} /> },
+    setup && { id: 'hub-guard', group: HUB_SETTINGS, label: 'Bekçi', status: data.hub.guard.enabled ? ('on' as const) : ('idle' as const), content: <GuardSection key={rev} d={data} /> },
     {
       id: 'hub-shield',
+      group: HUB_SETTINGS,
       label: `Koruma${data.locks.length ? ` (${data.locks.length})` : ''}`,
       content: <ShieldSection key={rev} hub={data.hub} locks={data.locks} quiet={data.quiet} canSetup={setup} />,
     },
-    {
-      id: 'hub-support',
-      label: `Destek${openTickets ? ` (${openTickets})` : ''}`,
-      status: data.hub.support.enabled ? ('on' as const) : ('idle' as const),
-      content: <SupportSection key={rev} d={data} />,
-    },
-    setup && { id: 'hub-autoreply', label: 'Oto Cevap', status: data.hub.autoReply.enabled ? ('on' as const) : ('idle' as const), content: <AutoReplySection key={rev} d={data} /> },
-    setup && { id: 'hub-counter', label: 'Sayaç', status: data.hub.counter.enabled ? ('on' as const) : ('idle' as const), content: <CounterSection key={rev} d={data} /> },
-    { id: 'hub-clean', label: 'Temizlik', content: <CleanupSection d={data} /> },
-    setup && { id: 'hub-history', label: 'Ayar geçmişi', content: <HistorySection /> },
-  ].filter((t): t is Exclude<typeof t, false> => Boolean(t))
+    setup && { id: 'hub-autoreply', group: HUB_SETTINGS, label: 'Oto Cevap', status: data.hub.autoReply.enabled ? ('on' as const) : ('idle' as const), content: <AutoReplySection key={rev} d={data} /> },
+    setup && { id: 'hub-counter', group: HUB_SETTINGS, label: 'Sayaç', status: data.hub.counter.enabled ? ('on' as const) : ('idle' as const), content: <CounterSection key={rev} d={data} /> },
+    setup && { id: 'hub-history', group: HUB_SETTINGS, label: 'Ayar geçmişi', content: <HistorySection /> },
+  ]
+    .filter((t): t is Exclude<typeof t, false> => Boolean(t))
+    .map((t) => ({ ...t, hint: TG_TAB_HINTS[t.id]?.hint, words: TG_TAB_HINTS[t.id]?.words }))
   return (
     <>
       {/* The Durum tab one level up lists every failing section, so the red box is not repeated here. */}
-      <TelegramTabs label="Telegram Merkezi bölümleri" legend={false} issues="none" tabs={tabs} param="t" />
+      <TelegramTabs label="Telegram Merkezi bölümleri" legend={false} issues="none" tabs={tabs} param="t" finder />
       <MemberCardHost />
     </>
   )

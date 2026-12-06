@@ -35,7 +35,7 @@ export function SourcesOverview({ rows }: { rows: SourceRow[] }) {
     <Card title="Kaynaklar" hint="Botların post okuduğu bütün kanal ve gruplar. Bir kaynağı eklemek ya da kurallarını değiştirmek için botunun sayfasını aç.">
       {rows.length === 0 ? (
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Henüz kaynak eklenmemiş. Kaynaklar botların kendi sayfasından eklenir: kanal aktarımı için Botlar → Bağlantı &amp; Cron, özel oranlar için Botlar → Özel
+          Henüz kaynak eklenmemiş. Kaynaklar botların kendi sayfasından eklenir: kanal aktarımı için Botlar → Bot ekle &amp; aktarım, özel oranlar için Botlar → Özel
           Oran Botu, sponsor grupları için Botlar → Post Paylaşım.
         </p>
       ) : (

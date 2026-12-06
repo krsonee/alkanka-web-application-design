@@ -76,12 +76,43 @@ export function useAction() {
   return { pending, run, note }
 }
 
+/** Splits a long hint after its first sentence so the form, not the explanation, leads the card. */
+function splitHint(hint: string): [string, string] {
+  if (hint.length <= 140) return [hint, '']
+  const cut = hint.slice(30).search(/[.!?]\s/)
+  if (cut < 0) return [hint, '']
+  const at = 30 + cut + 1
+  return [hint.slice(0, at), hint.slice(at).trim()]
+}
+
+function CardHint({ hint }: { hint: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  if (typeof hint !== 'string') return <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+  const [lead, rest] = splitHint(hint)
+  return (
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {lead}
+      {rest && open && <> {rest}</>}
+      {rest && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="ml-1 font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {open ? 'Kısalt' : 'Ayrıntı'}
+        </button>
+      )}
+    </p>
+  )
+}
+
 export function Card({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 border-b border-border pb-3">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+        {hint && <CardHint hint={hint} />}
       </div>
       {children}
     </section>
@@ -109,5 +140,28 @@ export function NumberField({ label, value, onChange, suffix }: { label: string;
         {suffix && <span className="shrink-0 text-xs">{suffix}</span>}
       </span>
     </label>
+  )
+}
+
+export function SubTabs<T extends string>({ label, views, view, onChange }: { label: string; views: { id: T; label: string; hint: string; badge?: string }[]; view: T; onChange: (id: T) => void }) {
+  return (
+    <>
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
+        {views.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            onClick={() => onChange(v.id)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${view === v.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}
+          >
+            {v.label}
+            {v.badge ? <span className="ml-1.5 opacity-80">{v.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">{views.find((v) => v.id === view)?.hint}</p>
+    </>
   )
 }

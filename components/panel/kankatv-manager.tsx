@@ -177,7 +177,7 @@ export function KankaTvManager({
                 </label>
               ))
             ) : (
-              <p className={hint}>Henüz hedef yok. “Bağlantı & Cron” sekmesinden bot ve grup ekle.</p>
+              <p className={hint}>Henüz hedef yok. “Bot ekle & aktarım” sekmesinden bot ve grup ekle.</p>
             )}
           </fieldset>
           <label className={label}>

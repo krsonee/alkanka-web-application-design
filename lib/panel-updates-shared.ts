@@ -39,6 +39,42 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-05-telegram-bolum-duzeni',
+    date: '2026-12-05',
+    kind: 'gelistirme',
+    area: 'Telegram',
+    title: 'Telegram bölümünde arama, bölüm haritası ve sekme açıklamaları',
+    summary: 'Telegram bölümünün en üstüne arama kutusu ve "Tüm bölümler" haritası eklendi. Her sekmenin altında ne işe yaradığı tek satırla yazıyor. Bazı sekmelerin adı ve yeri değişti.',
+    facts: [
+      { label: 'Aramada gösterilen en fazla sonuç', value: '8 bölüm (kodda sabit)' },
+      { label: 'Telegram bölümündeki grup sayısı', value: '5: Postlar, Botlar, Kanallar & kaynaklar, Koruma & destek, Durum (kodda sabit)' },
+    ],
+    body: [
+      'Arama kutusu sekme adının yanında sekmenin içindeki işleri de tanır. Örneğin "sponsor grubu", "oran kaynağı", "bot ekle", "ban", "DM" ya da "zamanla" yazınca ilgili sekme çıkar. Enter ilk sonucu açar.',
+      '"Tüm bölümler" düğmesi bütün grupları ve sekmeleri tek ekranda, açıklamaları ve çalışma ışıklarıyla gösterir. Hata veren sekmenin altında hatanın sebebi yazar. Sekmeye basınca doğrudan o sekme açılır.',
+      '"Bağlantı & Cron" sekmesinin adı "Bot ekle & aktarım" oldu. İçi aynı: bot tokenı ekleme, kanal aktarımı ve cron adresi.',
+      '"Koruma" grubunun adı "Koruma & destek" oldu. Destek botuyla birlikte kullanıldığı için "Destek menüsü" sekmesi Botlar grubundan bu gruba taşındı.',
+      'Telegram Merkezi içindeki 10 sekme iki gruba ayrıldı. "Günlük iş" grubunda Özet, Destek, Kayıtlar ve Temizlik var. "Grup ayarları" grubunda Kurulum, Bekçi, Koruma, Oto Cevap, Sayaç ve Ayar geçmişi var. Telegram Merkezi artık "Özet" sekmesiyle açılır. Burada da arama kutusu ve "Tüm bölümler" düğmesi var, her sekmenin altında ne işe yaradığı yazar. Eski linkler aynı sekmeyi açar.',
+      'Bekçi sekmesi dört alt bölüme ayrıldı: Yeni gelenler, Küfür ve flood, Link ve reklam, Grup kuralları. Oto Cevap sekmesi de dörde ayrıldı: \'site\' cevabı, \'sponsor\' cevabı, Kendi kuralların, Karşılama. "Bekçi açık" ve "Oto cevap açık" düğmeleri ile Kaydet her alt bölümde görünür. Kaydet bütün alt bölümleri birlikte kaydeder. Oto Cevap\'taki bekleme süresi (aynı cevabın tekrar atılması için gereken saniye) en üste, aç/kapa düğmesinin yanına taşındı. Ayarların hiçbiri değişmedi.',
+      'Koruma sekmesi üç alt bölüme ayrıldı. "Şu an" bölümünde açık kilitler, son dakikalarda girenleri toplu çıkarma ve şüpheli hesaplar var. "Genel ayarlar" bölümünde baskın modu, toplu ekleme, yorum kalkanı, yeni üye kuralları, sessiz saatler ve alarmlar var; hepsi tek "Koruma ayarlarını kaydet" düğmesiyle kaydedilir. "Gruba özel" bölümünde bir grubu genelden farklı ayarlarsın. Moderatör sadece "Şu an" bölümünü görür. Sayaç sekmesinde "Mesaj sayacı açık" düğmesi artık Kaydet ile aynı kartta. Önceden düğmeyi açıp kaydetmeyen ayarı açtığını sanabiliyordu. Kaydedilmemiş değişiklik varsa kartta yazar. Haftalık ödüllerin hangi sıraya kaç KC olduğu yazdıkça gösterilir; boş, sıfır ya da sayı olmayan değer kaydedilmez.',
+      'Özet sekmesi dört alt bölüme ayrıldı: "Bu hafta" (son 7 günün sayıları ve pazartesi raporu, ilk açılan bölüm), "Üye ara", "Güven puanı" ve "Yasaklılar". Kayıtlar sekmesinin üstüne tek tıkla işlem türü seçme düğmeleri eklendi (seçince liste hemen süzülür). Tarih alanları "Tarih aralığı" altında kapalı durur.',
+      'Temizlik sekmesi dört alt bölüme ayrıldı: "Kişinin mesajları" (bir kişinin son 48 saatteki mesajlarını bütün gruplardan siler, ilk açılan bölüm), "Silinmiş hesaplar", "Tüm geçmiş" (sadece ana yönetici) ve "Komutlar". Çalışan temizliklerin ilerlemesi her bölümün üstünde görünür. Uzun açıklamalar kısa maddelere bölündü.',
+      'Ayar geçmişi sekmesinde değişiklik listesi en üste alındı. Ayar adı, kişi ya da değerle arama ve kişiye göre süzme eklendi. Liste 20 kayıt halinde gelir, "kayıt daha göster" düğmesiyle devamı açılır. Uzun değişikliklerde ilk 6 satır görünür, kalanı "değişiklik daha göster" ile açılır. Ayar yedeği (indir / yükle) en alta indi.',
+      'Telegram kartlarındaki uzun açıklamalar kısaltıldı: kartta sadece ilk cümle görünür, devamı "Ayrıntı" düğmesiyle açılır, "Kısalt" ile kapanır. Kart başlığı formdan çizgiyle ayrıldı. Ayarların yeri ve işleyişi değişmedi.',
+      'Oran botu ekranı (Telegram → Botlar → Oran botu) dört alt bölüme ayrıldı: "Kurulum" (bot ve kanalımız), "Kaynaklar" (kaynak site kanalları ve ortak değiştirme kuralları), "Kuyruk & test" (bekleyen/atlanan postlar ve elle deneme) ve "Oranlar" (paylaşılan oranlar ve sonuçları). Bot kuruluysa ekran "Kaynaklar" bölümüyle açılır. Bölüm değiştirmek kaydedilmemiş yazıyı silmez.',
+    ],
+    steps: [
+      'Panel → Telegram bölümünü aç.',
+      'Üstteki kutuya yapmak istediğin işi yaz ya da "Tüm bölümler" düğmesine bas.',
+      'Listeden sekmeye bas, sekme açılır.',
+    ],
+    notes: [
+      'Ayarlar, botlar ve izinler değişmedi. Sadece sekmelerin adı, yeri ve açıklaması değişti.',
+      'Eski adresler (s=mirror, s=supportmenu ve diğerleri) aynı sekmeyi açmaya devam eder.',
+    ],
+    where: { label: 'Telegram', href: '/panel?b=telegram' },
+  },
+  {
     id: '2026-12-05-blackjack-bahsi-tekrarla',
     date: '2026-12-05',
     kind: 'duzeltme',
