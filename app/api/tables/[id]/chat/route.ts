@@ -10,15 +10,18 @@ export const dynamic = 'force-dynamic'
 const MAX_LEN = 200
 const SHARED_ROOMS = new Set(['rulet-canli'])
 const BLACKJACK_ROOM = /^blackjack-masa-(\d{1,3})$/
+const HOUSE_ROOM_MINUTES = 30
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const after = Math.max(0, Number(new URL(req.url).searchParams.get('after')) || 0)
   // Partner messages are filtered on the server so the other team (and spectators) never receive them.
   const team = await viewerTeam(id)
+  // House tables keep one fixed room id for days, so only the current sitting's talk is shown there.
+  const fresh = SHARED_ROOMS.has(id) || BLACKJACK_ROOM.test(id) ? `AND created_at > now() - interval '${HOUSE_ROOM_MINUTES} minutes'` : ''
   const r = await pool.query(
     `SELECT id, user_id, user_name, is_player, body, created_at, audience FROM (
-       SELECT * FROM table_messages WHERE table_id = $1 AND id > $2 AND (audience IS NULL OR audience = $3) ORDER BY id DESC LIMIT 60
+       SELECT * FROM table_messages WHERE table_id = $1 AND id > $2 AND (audience IS NULL OR audience = $3) ${fresh} ORDER BY id DESC LIMIT 60
      ) m ORDER BY id ASC`,
     [id, after, team ?? '-'],
   )

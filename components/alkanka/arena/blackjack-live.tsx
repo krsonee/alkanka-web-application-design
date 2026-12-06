@@ -692,6 +692,9 @@ function CardStack({
   const sideways = hand.doubled && hand.cards.length === 3;
   const upright = sideways ? 2 : hand.cards.length;
   const steps = Math.max(0, upright - 1);
+  // Long hands fan tighter so a 5-6 card hand stays on the felt on phones and in landscape.
+  const dx = upright > 4 ? 0.26 : upright > 3 ? 0.32 : 0.42;
+  const dy = upright > 4 ? 0.08 : upright > 3 ? 0.14 : 0.24;
   return (
     <div
       aria-label={label}
@@ -704,8 +707,8 @@ function CardStack({
         dim && "opacity-70",
       )}
       style={{
-        width: `calc(var(--cw) + ${steps} * var(--cw) * 0.42)`,
-        height: sideways ? "calc(var(--ch) * 1.45)" : `calc(var(--ch) + ${steps} * var(--ch) * 0.24)`,
+        width: `calc(var(--cw) + ${steps} * var(--cw) * ${dx})`,
+        height: sideways ? "calc(var(--ch) * 1.45)" : `calc(var(--ch) + ${steps} * var(--ch) * ${dy})`,
       }}
     >
       {hand.cards.map((c, i) => {
@@ -736,7 +739,7 @@ function CardStack({
           <div
             key={`${i}-${c.r}-${c.s}`}
             className="absolute"
-            style={{ left: `calc(${i} * var(--cw) * 0.42)`, bottom: `calc(${i} * var(--ch) * 0.24)`, zIndex: i }}
+            style={{ left: `calc(${i} * var(--cw) * ${dx})`, bottom: `calc(${i} * var(--ch) * ${dy})`, zIndex: i }}
           >
             {card}
           </div>
@@ -805,7 +808,8 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
   const myTurn = phase === "play" && opened && me && me.turn;
   const turnSeat = phase === "play" && opened ? (seats.find((s) => s?.turn)?.seat ?? null) : null;
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
-  const canPick = !me && (phase === "waiting" || phase === "bet");
+  // Seated players can move to another empty seat while bets are open.
+  const canPick = (!me || !me.leaving) && (phase === "waiting" || phase === "bet");
   const chosenSeat =
     canPick && pickedSeat !== null && !seats[pickedSeat - 1] ? pickedSeat : null;
   const discardRef = useRef<HTMLDivElement>(null);
