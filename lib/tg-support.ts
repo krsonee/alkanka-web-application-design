@@ -18,6 +18,7 @@ import {
   type TicketPage,
   type TicketRow,
 } from '@/lib/tg-hub-shared'
+import { TRANSFER_CATEGORY, TRANSFER_PHRASE, cleanSiteUsername, type TransferRow } from '@/lib/aff-transfer-shared'
 
 const AI_MODEL = 'google/gemini-3.5-flash'
 const MAX_OPEN_PER_USER = 3
@@ -127,6 +128,8 @@ async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: num
     menu.sponsorPerRow,
   )
   buttons.push([{ text: menu.generalText, callback_data: 'sp:-1', ...decor({ style: menu.generalStyle, emoji: menu.generalEmoji }) }])
+  const { getTransferSettings } = await import('@/lib/aff-transfer')
+  if ((await getTransferSettings().catch(() => null))?.enabled) buttons.push([{ text: 'Affiliate taşıma (Alkanka güvencesi)', callback_data: 'af:go' }])
   await setState(tgId, { step: 'sponsor' })
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
@@ -182,12 +185,12 @@ ${question.slice(0, 800)}`,
 
 // --- Tickets -----------------------------------------------------------------
 
-async function createTicket(token: string, hub: HubConfig, user: TgUser, chatId: number, state: State, text: string, sourceMsg: number | null) {
+async function createTicket(token: string, hub: HubConfig, user: TgUser, chatId: number, state: State, text: string, sourceMsg: number | null): Promise<number | null> {
   const [{ n }] = await rows<{ n: string }>(sql`SELECT count(*) AS n FROM tg_tickets WHERE tg_id = ${user.id} AND status IN ('open','claimed')`)
   if (Number(n) >= MAX_OPEN_PER_USER) {
     await callBot(token, 'sendMessage', { chat_id: chatId, text: `Şu an ${n} açık talebin var. Yeni talep açmadan önce onların cevaplanmasını bekle. Durumu görmek için /durum yaz.` })
     await clearState(user.id)
-    return
+    return null
   }
   const sponsor = state.sponsor ?? GENERAL
   const category = state.category ?? 'Diğer'
@@ -223,6 +226,67 @@ async function createTicket(token: string, hub: HubConfig, user: TgUser, chatId:
     chat_id: chatId,
     text: `Talebin alındı. Numaran: #${t.id}\nYetkililer en kısa sürede cevap verecek, cevap buraya gelecek. Eklemek istediğin bir şey olursa buraya yazman yeterli.`,
   })
+  return t.id
+}
+
+// --- Affiliate transfer ------------------------------------------------------
+
+async function askTransferSponsor(token: string, chatId: number, tgId: number) {
+  const { getTransferSettings, transferSponsors } = await import('@/lib/aff-transfer')
+  const settings = await getTransferSettings()
+  if (!settings.enabled) {
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Affiliate taşıma şu an kapalı. Başka bir konu için /destek yaz.' })
+    return
+  }
+  const names = await transferSponsors()
+  if (!names.length) {
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Şu an taşıma yapılabilecek sponsor site yok. Başka bir konu için /destek yaz.' })
+    return
+  }
+  await setState(tgId, { step: 'aff_sponsor' })
+  const buttons = inRows(names.map((name, i) => ({ text: name, callback_data: `af:sp:${i}` })), 2)
+  buttons.push([{ text: 'Vazgeç', callback_data: 'af:no' }])
+  await callBot(token, 'sendMessage', {
+    chat_id: chatId,
+    text: `<b>Affiliate taşıma</b>\n\n${esc(settings.intro)}\n\nHangi sponsor sitedeki hesabını taşımak istiyorsun?`,
+    parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: buttons },
+  })
+}
+
+async function fileTransferTicket(token: string, hub: HubConfig, user: TgUser, chatId: number, t: TransferRow) {
+  const text = [
+    TRANSFER_PHRASE,
+    `Sponsor site: ${t.sponsor}`,
+    `Sponsor kullanıcı adı: ${t.siteUsername}`,
+    `Alkanka üyeliği: ${t.memberName ?? 'bağlı değil'}`,
+    '',
+    'Sponsora ilettiyseniz "Üstlen", taşıma tamamlandıysa "Çözüldü" deyin. Talep panelde Telegram → Destek → Affiliate taşıma listesinde de durur.',
+  ].join('\n')
+  const state: State = { step: 'text', sponsor: t.sponsor, category: TRANSFER_CATEGORY, pending_text: null, pending_msg: null }
+  const ticketId = await createTicket(token, hub, user, chatId, state, text, null)
+  const { attachTransferTicket, dropTransfer } = await import('@/lib/aff-transfer')
+  if (!ticketId) return dropTransfer(t.id)
+  await attachTransferTicket(t.id, ticketId)
+  await callBot(token, 'sendMessage', {
+    chat_id: chatId,
+    text: `${t.sponsor} için "${t.siteUsername}" kullanıcı adıyla taşıma talebin ekibimize iletildi. Sponsor hesabını taşıyınca sana buradan haber vereceğim.`,
+  })
+}
+
+async function confirmSiteTransfer(token: string, hub: HubConfig, user: TgUser, chatId: number, code: string) {
+  const { claimTransferDraft } = await import('@/lib/aff-transfer')
+  const t = await claimTransferDraft(code, user)
+  if (t === 'duplicate') {
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Bu kullanıcı adı için açık bir taşıma talebi zaten var. Ekibimiz sonuçlandırınca haber verecek.' })
+    return
+  }
+  if (t === 'missing') {
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Bu bağlantının süresi dolmuş ya da zaten kullanılmış. Talebi buradan yeniden başlatabilirsin.' })
+    return askTransferSponsor(token, chatId, user.id)
+  }
+  await clearState(user.id)
+  return fileTransferTicket(token, hub, user, chatId, t)
 }
 
 async function appendToTicket(token: string, hub: HubConfig, user: TgUser, m: TgMessage, ticket: { id: number; sponsor: string }) {
@@ -239,8 +303,12 @@ async function appendToTicket(token: string, hub: HubConfig, user: TgUser, m: Tg
 async function closeTicket(token: string, ticketId: number, status: 'resolved' | 'rejected', answer: string, staff: TgUser | undefined) {
   const r = await rows(sql`UPDATE tg_tickets SET status = ${status}, answer = ${answer.slice(0, 3000)}, closed_at = now(),
       claimed_by = COALESCE(claimed_by, ${staff ? who(staff) : null})
-    WHERE id = ${ticketId} AND status IN ('open','claimed') RETURNING tg_id, sponsor`)
+    WHERE id = ${ticketId} AND status IN ('open','claimed') RETURNING tg_id, sponsor, category`)
   if (!r[0]) return false
+  if (r[0].category === TRANSFER_CATEGORY) {
+    const { settleFromTicket } = await import('@/lib/aff-transfer')
+    await settleFromTicket(ticketId, status, staff ? who(staff) : 'panel', answer).catch((e) => console.error('[tg-support] transfer settle failed', e))
+  }
   const text =
     status === 'resolved'
       ? `Talep #${ticketId} çözüldü.\n\nYetkili cevabı:\n${answer}`
@@ -396,6 +464,12 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
     await sendPasswordHelp(token, m.from, m.chat.id)
     return true
   }
+  const affStart = /^\/start\s+(?:aff_([A-Za-z0-9_-]{8,40})|tasima)\s*$/i.exec(text)
+  if (affStart) {
+    if (affStart[1]) await confirmSiteTransfer(token, hub, m.from, m.chat.id, affStart[1])
+    else await askTransferSponsor(token, m.chat.id, m.from.id)
+    return true
+  }
   if (/^\/(start|destek|menu|menü)\b/i.test(text)) {
     // When the panel's /start message (photo, buttons) already greeted them, the menu skips the plain welcome.
     const { PLAIN_START, startOf } = await import('@/lib/tg-start')
@@ -413,6 +487,20 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
   }
 
   const state = await getState(m.from.id)
+  if (state?.step === 'aff_user' && state.sponsor) {
+    const username = cleanSiteUsername(text)
+    if (!username) {
+      await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Sadece sponsor sitedeki kullanıcı adını yaz (2-40 karakter; harf, rakam, . _ - @). Şifre ya da e-posta yazma.' })
+      return true
+    }
+    const { fileTransferFromBot } = await import('@/lib/aff-transfer')
+    const t = await fileTransferFromBot(m.from, state.sponsor, username)
+    await clearState(m.from.id)
+    if (t === 'limit') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Zaten 3 açık taşıma talebin var. Sonuçlanmalarını bekle.' })
+    else if (t === 'duplicate') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Bu kullanıcı adı için açık bir taşıma talebi zaten var. Ekibimiz sonuçlandırınca haber verecek.' })
+    else await fileTransferTicket(token, hub, m.from, m.chat.id, t)
+    return true
+  }
   if (state?.step === 'text') {
     if (!text && !hasMedia) return true
     if (hub.support.aiFaq && text.length >= 8 && state.category !== PASSWORD_CATEGORY) {
@@ -460,6 +548,28 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
     if (!sponsor) return sendMenu(token, hub, chatId, q.from.id)
     return sendCategories(token, hub, chatId, q.from.id, sponsor)
   }
+  if (parts[0] === 'af' && chatId) {
+    await removeButtons()
+    await answer()
+    if (parts[1] === 'go') return askTransferSponsor(token, chatId, q.from.id)
+    if (parts[1] === 'no') {
+      await clearState(q.from.id)
+      await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Tamam, vazgeçildi. Başka bir konu için /destek yaz.' })
+      return
+    }
+    if (parts[1] === 'sp') {
+      const { transferSponsors } = await import('@/lib/aff-transfer')
+      const sponsor = (await transferSponsors())[Number(parts[2])]
+      if (!sponsor) return askTransferSponsor(token, chatId, q.from.id)
+      await setState(q.from.id, { step: 'aff_user', sponsor })
+      await callBot(token, 'sendMessage', {
+        chat_id: chatId,
+        text: `Sponsor site: ${sponsor}\n\nŞimdi ${sponsor} sitesindeki kullanıcı adını yaz. Sadece kullanıcı adı yeterli; şifreni ya da e-postanı asla yazma.`,
+      })
+      return
+    }
+    return
+  }
   if (parts[0] === 'ct' && chatId) {
     const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
     const category = menuTopics(menu, hub.support.categories)[Number(parts[1])] ?? 'Diğer'
@@ -503,6 +613,8 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
     if (parts[1] === 'claim') {
       const r = await rows(sql`UPDATE tg_tickets SET status = 'claimed', claimed_by = ${who(q.from)} WHERE id = ${ticketId} AND status = 'open' RETURNING tg_id`)
       if (!r[0]) return answer('Bu talep zaten üstlenilmiş ya da kapalı.')
+      const { settleFromTicket } = await import('@/lib/aff-transfer')
+      await settleFromTicket(ticketId, 'claimed', who(q.from)).catch(() => null)
       await callBot(token, 'sendMessage', { chat_id: Number(r[0].tg_id), text: `Talep #${ticketId} bir yetkili tarafından inceleniyor.` }).catch(() => null)
       await callBot(token, 'sendMessage', { chat_id: q.message.chat.id, text: `#${ticketId} ${q.from.first_name ?? 'yetkili'} tarafından üstlenildi.`, reply_parameters: { message_id: q.message.message_id } }).catch(() => null)
       return answer('Üstlendin. Cevabı bu mesaja yanıt olarak yaz.')
