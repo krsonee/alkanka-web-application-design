@@ -882,16 +882,25 @@ function CleanupSection({ d }: { d: TgHubData }) {
   const { owner } = useTgAccess()
   // The guard bot does the cleaning, so only chats it works in are offered by name.
   const guarded: KnownChat[] = d.hub.groups.map((g) => ({ chatId: g.chatId, title: g.title }))
+  const [view, setView] = useState<'user' | 'ghosts' | 'all' | 'cmds'>('user')
+  const cleanViews: { id: 'user' | 'ghosts' | 'all' | 'cmds'; label: string; hint: string }[] = [
+    { id: 'user', label: 'Kişinin mesajları', hint: 'Bir kişinin son 48 saatte yazdığı her şeyi bütün gruplardan siler.' },
+    { id: 'ghosts', label: 'Silinmiş hesaplar', hint: '"Silinmiş Hesap" görünen üyeleri gruptan çıkarır.' },
+    ...(owner ? [{ id: 'all' as const, label: 'Tüm geçmiş', hint: 'Bir grup ya da kanalın bütün mesajlarını siler. Sadece ana yönetici.' }] : []),
+    { id: 'cmds', label: 'Komutlar', hint: 'Grupta yazılarak çalışan temizlik komutları.' },
+  ]
   return (
     <div className="flex flex-col gap-4">
       <WipeProgress />
-      {!owner && (
-        <p className="rounded-lg border border-border bg-muted/50 p-3 text-sm leading-relaxed text-muted-foreground">
-          Bir sohbetin tüm geçmişini silmek sadece ana yöneticiye açık. Aşağıdaki diğer temizlikleri kullanabilirsin.
-        </p>
-      )}
-      {owner && (
-      <Card title="Sohbeti komple temizle (tüm geçmiş)" hint="Seçtiğin grup ya da kanaldaki mesajları en yeniden en eskiye siler. Önemli: Telegram botlara sadece son 48 saatteki mesajları sildirir; daha eski postlara ulaşınca bot durur ve haber verir, onları Telegram uygulamasından elle silmen gerekir. Grupta veya kanalda /sil yazıp çıkan butona basarak da başlatabilirsin. Bir mesaja yanıt olarak /sil yazarsan sadece o mesaj silinir. Bot orada 'Mesajları sil' yetkisiyle yönetici olmalı. Listede olmayan bir kanal için @kullaniciadi ya da -100… ID yazabilirsin.">
+      <SubTabs label="Temizlik bölümleri" views={cleanViews} view={view} onChange={setView} />
+      {view === 'all' && owner && (
+      <Card title="Sohbeti komple temizle" hint="Mesajları en yeniden en eskiye doğru siler.">
+        <ul className="flex flex-col gap-1 text-xs leading-relaxed text-muted-foreground">
+          <li>Telegram botlara sadece son 48 saatin mesajlarını sildirir. Daha eskisine gelince bot durur ve haber verir; onları uygulamadan elle silmen gerekir.</li>
+          <li>Bot o sohbette &quot;Mesajları sil&quot; yetkili yönetici olmalı.</li>
+          <li>Listede olmayan kanal için @kullaniciadi ya da -100… ID yaz.</li>
+          <li>Grupta /sil yazıp çıkan butona basarak da başlatılır.</li>
+        </ul>
         <div className="flex flex-col gap-2 sm:flex-row">
           <ChatField
             label="Grup veya kanal"
@@ -929,7 +938,8 @@ function CleanupSection({ d }: { d: TgHubData }) {
         {wipeAll.note}
       </Card>
       )}
-      <Card title="Silinmiş hesapları topluca çıkar" hint="Grubu tarar, 'Silinmiş Hesap' görünen üyeleri çıkarır. Listeden seç ya da @kullaniciadi / -100… ID yaz. Grupta /hayalet yazarak da çalıştırabilirsin.">
+      {view === 'ghosts' && (
+      <Card title="Silinmiş hesapları topluca çıkar" hint="Grubu seç ya da @kullaniciadi / -100… ID yaz. Grupta /hayalet ile de çalışır.">
         <div className="flex flex-col gap-2 sm:flex-row">
           <ChatField label="Grup" chats={guarded} placeholder="@grup ya da -100…" value={chat} onChange={setChat} />
           <button type="button" className={btn} disabled={ghost.pending || !chat.trim()} onClick={() => ghost.run(() => sweepGhosts(chat))}>
@@ -941,7 +951,12 @@ function CleanupSection({ d }: { d: TgHubData }) {
           Kanallar için önemli: Telegram, kanal abone listesini hiçbir bota vermez. Kanaldaki silinmiş aboneleri sadece Telegram uygulamasından (Kanal bilgisi &gt; Aboneler) elle çıkarabilirsin. Gruplarda da bot, gruba girdikten sonra yazmış üyeleri tanıyabilir.
         </p>
       </Card>
-      <Card title="Bir kişinin mesajlarını topluca sil" hint="Kişinin @kullanıcı adını ya da Telegram ID'sini yaz (ID, log grubunda her kaydın yanında yazar). Kullanıcı adıyla arama, son 35 günde korunan gruplarda yazmış kişilerde çalışır. Son 48 saatteki tüm mesajları tüm gruplardan silinir.">
+      )}
+      {view === 'user' && (
+      <Card title="Bir kişinin mesajlarını topluca sil" hint="@kullanıcı adı ya da Telegram ID yaz. ID, log grubunda her kaydın yanında yazar.">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Kullanıcı adıyla arama, son 35 günde korunan gruplarda yazmış kişileri bulur. Kişinin son 48 saatteki mesajları bütün gruplardan silinir.
+        </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input aria-label="Kullanıcı adı ya da Telegram ID" className={input} placeholder="@kullaniciadi ya da 123456789" value={tgId} onChange={(e) => setTgId(e.target.value)} />
           <button type="button" className={btn} disabled={wipe.pending || !tgId.trim()} onClick={() => wipe.run(() => wipeUserMessages(tgId))}>
@@ -950,6 +965,8 @@ function CleanupSection({ d }: { d: TgHubData }) {
         </div>
         {wipe.note}
       </Card>
+      )}
+      {view === 'cmds' && (
       <Card title="Grupta kullanılan temizlik komutları">
         <ul className="flex flex-col gap-1 text-sm leading-relaxed text-muted-foreground">
           <li><span className="font-mono text-foreground">/temizle 50</span> son 50 mesajı siler</li>
@@ -960,6 +977,7 @@ function CleanupSection({ d }: { d: TgHubData }) {
         </ul>
         <p className="text-xs text-muted-foreground">Telegram, botların 48 saatten eski mesajları silmesine izin vermez.</p>
       </Card>
+      )}
     </div>
   )
 }
