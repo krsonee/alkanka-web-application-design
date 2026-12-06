@@ -20,6 +20,8 @@ type Fate = 'there' | 'gone' | 'unknown' | 'busy'
  * these words on one that is not. Any other answer leaves the site copy alone.
  */
 const GONE = /message to react not found|message not found|MESSAGE_ID_INVALID/i
+/** Telegram's answer when there was no reaction of ours to clear: the message itself is there. */
+const NOTHING_TO_CLEAR = /REACTION_EMPTY|REACTION_NOT_MODIFIED/i
 
 async function fateOf(token: string, chatId: string, messageId: number): Promise<{ fate: Fate; said: string }> {
   try {
@@ -33,6 +35,7 @@ async function fateOf(token: string, chatId: string, messageId: number): Promise
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string }
     if (data.ok) return { fate: 'there', said: '' }
     const said = String(data.description ?? `HTTP ${res.status}`)
+    if (res.status === 400 && NOTHING_TO_CLEAR.test(said)) return { fate: 'there', said: '' }
     return { fate: res.status === 400 && GONE.test(said) ? 'gone' : 'unknown', said }
   } catch {
     return { fate: 'unknown', said: '' }
