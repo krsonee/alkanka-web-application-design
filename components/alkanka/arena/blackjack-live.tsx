@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import useSWR from "swr";
 import {
   ArrowLeft,
@@ -182,7 +182,9 @@ function HandTotal({
   const landed = opening < 2 ? Math.min(opening, cards.length) : hits;
   const settled = landed >= cards.length;
   const shownValue = settled ? label : handLabel(openCards(cards.slice(0, landed)));
-  if (landed === 0) return null;
+  // The cards fly to the discard tray at hand end; the badge must leave with them instead of floating on the felt.
+  const collecting = useContext(DiscardTray)?.on ?? false;
+  if (landed === 0 || collecting) return null;
   return (
     <span
       aria-live="polite"
@@ -597,7 +599,7 @@ function SeatPod({
       </div>
       <div
         className={cn(
-          "flex w-full items-center gap-1.5 rounded-full border bg-background/90 py-1 pl-1 pr-2 shadow-lg",
+          "relative z-40 flex w-full items-center gap-1.5 rounded-full border bg-background/90 py-1 pl-1 pr-2 shadow-lg",
           seat.mine
             ? "border-primary ring-2 ring-primary/40"
             : "border-primary/25",
@@ -692,20 +694,23 @@ function CardStack({
   const sideways = hand.doubled && hand.cards.length === 3;
   const upright = sideways ? 2 : hand.cards.length;
   const steps = Math.max(0, upright - 1);
+  // Long hands fan tighter so a 5-6 card hand stays on the felt on phones and in landscape.
+  const dx = upright > 4 ? 0.22 : upright > 3 ? 0.28 : 0.4;
+  const dy = upright > 4 ? 0.06 : upright > 3 ? 0.1 : 0.22;
   return (
     <div
       aria-label={label}
       className={cn(
         "relative shrink-0 rounded-lg transition-opacity",
         medium
-          ? "[--ch:4rem] [--cw:3rem] sm:[--ch:5rem] sm:[--cw:3.5rem]"
-          : "[--ch:3.5rem] [--cw:2.5rem] sm:[--ch:4rem] sm:[--cw:2.75rem]",
+          ? "[--ch:3.5rem] [--cw:2.5rem] sm:[--ch:5rem] sm:[--cw:3.5rem]"
+          : "[--ch:3rem] [--cw:2.15rem] sm:[--ch:4rem] sm:[--cw:2.75rem]",
         ring && "ring-2 ring-primary ring-offset-2 ring-offset-transparent",
         dim && "opacity-70",
       )}
       style={{
-        width: `calc(var(--cw) + ${steps} * var(--cw) * 0.42)`,
-        height: sideways ? "calc(var(--ch) * 1.45)" : `calc(var(--ch) + ${steps} * var(--ch) * 0.24)`,
+        width: `calc(var(--cw) + ${steps} * var(--cw) * ${dx})`,
+        height: sideways ? "calc(var(--ch) * 1.45)" : `calc(var(--ch) + ${steps} * var(--ch) * ${dy})`,
       }}
     >
       {hand.cards.map((c, i) => {
@@ -736,7 +741,7 @@ function CardStack({
           <div
             key={`${i}-${c.r}-${c.s}`}
             className="absolute"
-            style={{ left: `calc(${i} * var(--cw) * 0.42)`, bottom: `calc(${i} * var(--ch) * 0.24)`, zIndex: i }}
+            style={{ left: `calc(${i} * var(--cw) * ${dx})`, bottom: `calc(${i} * var(--ch) * ${dy})`, zIndex: i }}
           >
             {card}
           </div>
@@ -805,7 +810,8 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
   const myTurn = phase === "play" && opened && me && me.turn;
   const turnSeat = phase === "play" && opened ? (seats.find((s) => s?.turn)?.seat ?? null) : null;
   const [pickedSeat, setPickedSeat] = useState<number | null>(null);
-  const canPick = !me && (phase === "waiting" || phase === "bet");
+  // Seated players can move to another empty seat while bets are open.
+  const canPick = (!me || !me.leaving) && (phase === "waiting" || phase === "bet");
   const chosenSeat =
     canPick && pickedSeat !== null && !seats[pickedSeat - 1] ? pickedSeat : null;
   const discardRef = useRef<HTMLDivElement>(null);

@@ -488,11 +488,21 @@ export async function joinBlackjack(
       const already = await seatedTable(c, member.id)
       if (already !== null) {
         const round = await advance(c, already)
-        const mine = await c.query(`SELECT id, leaving, bet, side_pairs, side_213 FROM blackjack_live WHERE round_id = $1 AND user_id = $2`, [round.id, member.id])
+        const mine = await c.query(`SELECT id, seat, leaving, bet, side_pairs, side_213 FROM blackjack_live WHERE round_id = $1 AND user_id = $2`, [round.id, member.id])
         const row = mine.rows[0]
         const stays = Boolean(row) && !row.leaving
         // Sitting down at a table other than the one they hold a seat at is a move, not a return to the old seat.
         const moving = !fresh && prefer != null && prefer !== already && nos.includes(prefer)
+        const reseat =
+          !moving && stays && preferSeat !== null && preferSeat >= 1 && preferSeat <= BJ_SEATS && preferSeat !== Number(row.seat)
+        if (reseat) {
+          if (round.phase !== 'waiting' && round.phase !== 'bet')
+            throw new Error('El oynanırken koltuk değiştirilemez kanka. El bitince yeni koltuğuna geç.')
+          const busySeat = await c.query(`SELECT 1 FROM blackjack_live WHERE round_id = $1 AND seat = $2`, [round.id, preferSeat])
+          if (busySeat.rowCount) throw new Error(`Koltuk ${preferSeat} dolu kanka, başka bir koltuk seç.`)
+          await c.query(`UPDATE blackjack_live SET seat = $2 WHERE id = $1`, [row.id, preferSeat])
+          return { tableNo: already, seated: true, charged: false }
+        }
         if (!moving) {
           if (stays || round.phase !== 'result') return { tableNo: already, seated: true, charged: false }
         } else if (round.phase === 'waiting' || round.phase === 'bet') {
@@ -897,7 +907,7 @@ export async function blackjackLiveState(member: Member | null, requested?: numb
 
   const prevQ = await pool.query(
     `SELECT l.round_id FROM blackjack_live l JOIN blackjack_round r ON r.id = l.round_id
-     WHERE r.table_no = $2 AND l.returned IS NOT NULL AND l.round_id ${reveal ? '<=' : '<'} $1
+     WHERE r.table_no = $2 AND l.returned IS NOT NULL AND l.bet > 0 AND l.round_id ${reveal ? '<=' : '<'} $1
      ORDER BY l.round_id DESC LIMIT 1`,
     [roundId, tableNo],
   )
