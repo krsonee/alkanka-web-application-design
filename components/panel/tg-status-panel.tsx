@@ -1,19 +1,24 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { STATUS_TAB, type BotHealth, type ChatHealth, type Health } from '@/lib/tg-status-shared'
 import { useSiblingTabs, type TabInfo } from '@/components/panel/telegram-tabs'
-import { Card, btn, btnGhost, fmt, useAction } from '@/components/panel/tg-hub-ui'
+import { Card, SubTabs, btn, btnGhost, fmt, useAction } from '@/components/panel/tg-hub-ui'
 import { loadTgStatusAction, repairTelegramAction } from '@/app/panel/tg-hub-actions'
 
 const WORD: Record<Health, string> = { ok: 'Çalışıyor', warn: 'Bakılmalı', bad: 'Sorun var', idle: 'Kullanılmıyor' }
 const DOT: Record<Health, string> = { ok: 'bg-emerald', warn: 'bg-gold', bad: 'bg-destructive', idle: 'bg-muted-foreground/40' }
 // The dot carries the colour; the word stays in a text colour that is readable on the card.
 const TEXT: Record<Health, string> = { ok: 'text-foreground', warn: 'text-foreground', bad: 'text-destructive', idle: 'text-muted-foreground' }
+
+function problems(states: Health[]): string | undefined {
+  const n = states.filter((s) => s === 'bad' || s === 'warn').length
+  return n ? String(n) : undefined
+}
 
 function State({ state }: { state: Health }) {
   return (
@@ -153,6 +158,7 @@ export function StatusSection({ canRepair }: { canRepair: boolean }) {
   const siblings = useSiblingTabs()
   const router = useRouter()
   const repair = useAction()
+  const [view, setView] = useState<'sections' | 'bots' | 'chats'>('sections')
   const { data, error, isLoading, isValidating, mutate } = useSWR('tg-status', () => loadTgStatusAction(), { revalidateOnFocus: false })
   const sections = (siblings?.tabs ?? []).filter((t) => t.status && t.id !== STATUS_TAB)
   const counted: Health[] = [...sections.map(sectionState), ...(data?.bots ?? []).map((b) => b.state), ...(data?.chats ?? []).map((c) => c.state)]
@@ -198,14 +204,22 @@ export function StatusSection({ canRepair }: { canRepair: boolean }) {
         </div>
       </section>
       {repair.note}
-      {siblings && <Sections sections={sections} open={siblings.open} />}
-      {error ? (
+      <SubTabs
+        label="Durum bölümleri"
+        view={view}
+        onChange={setView}
+        views={[
+          { id: 'sections', label: 'Bölümler', hint: 'Telegram ekranındaki her bölüm açık mı ve çalışıyor mu.', badge: problems(sections.map(sectionState)) },
+          { id: 'bots', label: 'Botlar', hint: 'Her botun işi, bildirimlerin siteye ulaşıp ulaşmadığı ve sırada bekleyen bildirim.', badge: problems((data?.bots ?? []).map((b) => b.state)) },
+          { id: 'chats', label: 'Gruplar ve kanallar', hint: 'Botun görev yaptığı sohbetler ve eksik yönetici yetkileri.', badge: problems((data?.chats ?? []).map((c) => c.state)) },
+        ]}
+      />
+      {view === 'sections' ? (
+        siblings ? <Sections sections={sections} open={siblings.open} /> : null
+      ) : error ? (
         <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-foreground">Telegram&apos;a sorulamadı. Biraz sonra &quot;Yeniden kontrol et&quot; butonuna bas.</p>
       ) : data ? (
-        <>
-          <Bots bots={data.bots} />
-          <Chats chats={data.chats} />
-        </>
+        view === 'bots' ? <Bots bots={data.bots} /> : <Chats chats={data.chats} />
       ) : (
         <p className="text-sm text-muted-foreground">{checking ? 'Botlar ve sohbetler kontrol ediliyor…' : 'Bot ve sohbet durumunu görmek için Telegram moderasyon ya da kurulum izni gerekli.'}</p>
       )}

@@ -39,6 +39,19 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-durum-alt-sekmeler',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Durum',
+    title: 'Durum ekranı üç alt sekmeye ayrıldı',
+    summary: 'Durum ekranındaki üç uzun liste artık alt sekmelerde: Bölümler, Botlar, Gruplar ve kanallar. Sorunlu ya da bakılması gereken kayıt sayısı sekmenin yanında yazar.',
+    body: [
+      'Üstteki özet satırı ("Her şey çalışıyor" / "N yerde sorun var") ile "Yeniden kontrol et" ve "Kontrol et ve onar" düğmeleri yerinde duruyor.',
+      'Bölümler sekmesi Telegram ekranındaki her bölümün durumunu gösterir. Botlar sekmesi her botun işini ve bildirimlerin siteye ulaşıp ulaşmadığını, Gruplar ve kanallar sekmesi botun görev yaptığı sohbetleri ve eksik yetkileri gösterir.',
+      'Sekme yanındaki sayı "Sorun var" ve "Bakılmalı" durumundaki kayıtları sayar; sorun yoksa sayı görünmez. Kontrollerin kendisi değişmedi.',
+    ],
+  },
+  {
     id: '2026-12-06-elle-atilan-adimlar',
     date: '2026-12-06',
     kind: 'gelistirme',
