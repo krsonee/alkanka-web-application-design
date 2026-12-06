@@ -896,6 +896,16 @@
   80% { transform: translate(-3px, 2px) rotate(1deg) scale(1.02); }
   100% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
 }
+/* A doubled card lies turned 90° clockwise, so the deck's screen offset (x, y) is (y, -x) in its own frame. */
+@utility bj-shoe-deal-side {
+  animation: bj-from-shoe-side 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes bj-from-shoe-side {
+  0% { transform: translate(var(--shoe-y, -60px), calc(-1 * var(--shoe-x, 150px))) rotate(18deg) scale(0.6); opacity: 0; }
+  12% { opacity: 1; }
+  80% { transform: translate(2px, 3px) rotate(1deg) scale(1.02); }
+  100% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
+}
 /* The dealer's hole card turns over where it lies instead of being dealt a second time. */
 @utility bj-card-flip {
   animation: bj-card-flip 380ms cubic-bezier(0.3, 0.7, 0.3, 1) both;
@@ -905,7 +915,7 @@
   100% { transform: perspective(500px) translateY(0) rotateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card-deal, .bj-shoe-deal, .bj-card-flip { animation: none; }
+  .card-deal, .bj-shoe-deal, .bj-shoe-deal-side, .bj-card-flip { animation: none; }
 }
 
 @keyframes float {

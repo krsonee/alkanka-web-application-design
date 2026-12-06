@@ -22,6 +22,7 @@ import {
   DEFAULT_SCORE_BOT_DAILY_PROFIT,
   SCORE_BOT_GAMES,
 } from '@/lib/arena'
+import { sideBetsOf } from '@/lib/arena'
 import { saveArenaSettings } from '@/app/panel/arena-actions'
 import { HideButton } from '@/components/panel/hide-button'
 import { ImageField } from '@/components/panel/image-field'
@@ -81,6 +82,7 @@ function GameCard({ game, settings }: { game: ArenaGame; settings: ArenaGameSett
   const meta = ARENA_META[game]
   const rule = PAYOUT_RULE[game]
   const [bets, setBets] = useState(settings.bets.join(', '))
+  const [sideBets, setSideBets] = useState(sideBetsOf(settings).join(', '))
   const [multiplier, setMultiplier] = useState(String(settings.multiplier))
   const [commission, setCommission] = useState(String(settings.commission))
   const num = (text: string, fallback: number) => {
@@ -101,9 +103,23 @@ function GameCard({ game, settings }: { game: ArenaGame; settings: ArenaGameSett
           <HideButton key={`${game}-${settings.enabled}`} kind="arena" id={game} hidden={!settings.enabled} label={meta.title} />
         </div>
         <label className={labelCls}>
-          Bahis seçenekleri (KC, virgülle ayır, en fazla 8)
+          {game === 'blackjack' ? 'Ana bahis çipleri (KC, virgülle ayır, en fazla 8)' : 'Bahis seçenekleri (KC, virgülle ayır, en fazla 8)'}
           <input name={`${game}:bets`} value={bets} onChange={(e) => setBets(e.target.value)} className={field} />
+          {game === 'blackjack' ? (
+            <span className="text-xs font-normal normal-case leading-relaxed text-muted-foreground">
+              En küçük çip ana bahsin alt sınırı, en büyük çip üst sınırı. Üye çipleri üst üste koyarak arada her tutarı oynayabilir.
+            </span>
+          ) : null}
         </label>
+        {game === 'blackjack' ? (
+          <label className={labelCls}>
+            Yan bahis çipleri: Perfect Pairs ve 21+3 (KC, virgülle ayır, en fazla 8)
+            <input name={`${game}:sideBets`} value={sideBets} onChange={(e) => setSideBets(e.target.value)} className={field} />
+            <span className="text-xs font-normal normal-case leading-relaxed text-muted-foreground">
+              Yan bahislerin kendi çip sırası. En küçük çip yan bahsin alt sınırı, en büyük çip üst sınırı. Ana bahisten bağımsızdır.
+            </span>
+          </label>
+        ) : null}
         {SCORE_BOT_GAMES.includes(game) ? (
           <label className={labelCls}>
             Bota karşı günlük kâr sınırı (KC)

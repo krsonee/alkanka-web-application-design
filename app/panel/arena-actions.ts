@@ -106,6 +106,19 @@ export async function saveArenaSettings(_: ActionState, form: FormData): Promise
       if (multiplier !== current[g].multiplier) changes.push(`${title} çarpan ${current[g].multiplier} → ${Math.round(multiplier * 100) / 100}`)
       if (commission !== current[g].commission) changes.push(`${title} masa payı %${current[g].commission} → %${commission}`)
       if (unique.join() !== current[g].bets.join()) changes.push(`${title} bahisler ${unique.join(', ')}`)
+      let sideBets = current[g].sideBets
+      if (g === 'blackjack' && form.has(`${g}:sideBets`)) {
+        const sideTokens = String(form.get(`${g}:sideBets`) ?? '')
+          .split(/[,\s]+/)
+          .filter(Boolean)
+        const badSide = sideTokens.find((t) => !/^\d+$/.test(t) || Number(t) < 1 || Number(t) > 100000)
+        if (badSide !== undefined) return { message: `${title}: yan bahis çipi "${badSide.slice(0, 20)}" geçerli değil. 1 ile 100.000 arasında tam sayı yaz.` }
+        const sideUnique = [...new Set(sideTokens.map(Number))].sort((a, b) => a - b)
+        if (!sideUnique.length) return { message: `${title}: en az bir yan bahis çipi gir.` }
+        if (sideUnique.length > MAX_BET_OPTIONS) return { message: `${title}: en fazla ${MAX_BET_OPTIONS} yan bahis çipi girilebilir.` }
+        if (sideUnique.join() !== (current[g].sideBets ?? []).join()) changes.push(`${title} yan bahis çipleri ${sideUnique.join(', ')}`)
+        sideBets = sideUnique
+      }
       const image = String(form.get(`${g}:image`) ?? '').trim().slice(0, 500)
       if (image && !/^(https:\/\/|\/)/.test(image)) return { message: `${title}: görsel adresi https:// veya / ile başlamalı.` }
       value[g] = {
@@ -115,6 +128,7 @@ export async function saveArenaSettings(_: ActionState, form: FormData): Promise
         multiplier: Math.round(multiplier * 100) / 100,
         commission,
         ...(botDailyProfit !== undefined ? { botDailyProfit } : {}),
+        ...(sideBets?.length ? { sideBets } : {}),
         ...(image ? { image } : {}),
         ...(image && form.get(`${g}:imageBare`) === 'on' ? { imageBare: true } : {}),
       }

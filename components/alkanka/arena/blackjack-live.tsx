@@ -21,6 +21,7 @@ import {
   Trophy,
 } from "lucide-react";
 import type { ArenaGameSettings } from "@/lib/arena";
+import { sideBetsOf } from "@/lib/arena";
 import { playSound } from "@/lib/sound";
 import type { BlackjackLiveState } from "@/lib/blackjack-live";
 import {
@@ -692,6 +693,15 @@ function CardStack({
   opening: [number, number] | null;
 }) {
   const sideways = hand.doubled && hand.cards.length === 3;
+  // A face-down double always lands closed and turns over where it lies. When the dealer has already
+  // revealed it by the time it reaches the screen (lone player), it still stays closed for a moment first.
+  const closedDouble = sideways && hand.faceDown;
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (!closedDouble || hand.hidden || opened) return;
+    const t = setTimeout(() => setOpened(true), 900);
+    return () => clearTimeout(t);
+  }, [closedDouble, hand.hidden, opened]);
   const upright = sideways ? 2 : hand.cards.length;
   const steps = Math.max(0, upright - 1);
   // Long hands fan tighter so a 5-6 card hand stays on the felt on phones and in landscape.
@@ -714,22 +724,25 @@ function CardStack({
       }}
     >
       {hand.cards.map((c, i) => {
-        const hidden = c.r === 0;
+        const turned = sideways && i === 2;
+        const hidden = c.r === 0 || (turned && closedDouble && !opened);
+        // The sideways card sits in a box turned 90°, so its flight from the deck is turned back the other way.
+        const anim = turned ? (closedDouble && opened ? "bj-card-flip" : "bj-shoe-deal-side") : "bj-shoe-deal";
         const card = (
           <PlayingCard
             card={hidden ? undefined : c}
             hidden={hidden}
             index={i}
-            anim="bj-shoe-deal"
+            anim={anim}
             delayMs={opening && i < 2 ? opening[i] : 0}
             small={!medium}
             medium={medium}
           />
         );
-        if (sideways && i === 2) {
+        if (turned) {
           return (
             <div
-              key={`${i}-${c.r}-${c.s}`}
+              key="doubled"
               className="absolute z-10 rotate-90"
               style={{ left: "calc(var(--cw) * 0.22)", bottom: "calc(var(--ch) * 0.42)" }}
             >
@@ -1342,6 +1355,7 @@ export function BlackjackLive({ settings }: { settings: ArenaGameSettings }) {
             <div className="flex w-full flex-col items-center gap-2">
               <FeltBets
                 bets={settings.bets}
+                sideBets={sideBetsOf(settings)}
                 main={me.baseBet}
                 pairs={me.side.pairs}
                 t213={me.side.t213}

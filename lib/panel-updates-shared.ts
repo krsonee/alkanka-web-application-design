@@ -39,6 +39,28 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-blackjack-yan-bahis-ve-kapali-katla',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Oyunlar → Oyun ayarları → Blackjack · Site → Oyunlar → Blackjack',
+    title: 'Blackjack: yan bahislerin kendi çipleri ve panel ayarı, kapalı katlamada kart kapalı gelir',
+    summary: 'Yan bahisler (Çift ve 21+3) artık ana bahisle aynı çipleri kullanmıyor: masada ayrı bir yan bahis çip sırası var ve tutarları panelden ayrı ayarlanır. Tepsinin üstünde Çift, Ana bahis ve 21+3 tutarları ayrı ayrı yazar. Kapalı katlamada kart krupiyenin destesinden kapalı gelir, krupiye açınca yerinde döner.',
+    body: [
+      'Masada iki çip sırası var: üst sıra ana bahis çipleri (ortadaki yuvarlak), alt sıra yan bahis çipleri (soldaki Çift ve sağdaki 21+3 yuvarlağı). Ana bahis çipi yan bahse, yan bahis çipi ana bahse konmaz.',
+      'Yan bahis tutarını ayarlamak için: Panel → Oyunlar → Oyun ayarları → Blackjack kartı → "Yan bahis çipleri: Perfect Pairs ve 21+3" alanına tutarları virgülle yazıp kaydedin (örnek: 10, 25, 50, 100).',
+      'En küçük yan bahis çipi yan bahsin alt sınırı, en büyük çip üst sınırıdır. Üye çipleri üst üste koyarak bu aralıktaki her tutarı yatırabilir. Sunucu bu aralığın dışındaki yan bahsi kabul etmez.',
+      'Kapalı katlama: kart krupiyenin destesinden uçar ve kapalı (arkası dönük) iner. Krupiye açınca kart olduğu yerde döner. Masada tek oyuncu varken krupiye hemen oynasa da kart önce kapalı görünür, sonra açılır.',
+      'Ana bahis çipleri, bahis kuralları ve ödeme oranları değişmedi.',
+    ],
+    facts: [
+      { label: 'Yan bahis çipleri (varsayılan)', value: '10, 25, 50 KC — Panel → Oyunlar → Oyun ayarları → Blackjack → "Yan bahis çipleri" alanından değişir' },
+      { label: 'Yan bahis çipi sayısı', value: 'En fazla 8 — aynı alan' },
+      { label: 'Yan bahis alt / üst sınırı', value: 'En küçük ve en büyük yan bahis çipi — aynı alan' },
+      { label: 'Ana bahis çipleri', value: 'Panel → Oyunlar → Oyun ayarları → Blackjack → bahis tutarları alanı (değişmedi)' },
+      { label: 'Kapalı kartın açılmadan önce beklediği süre (tek oyuncu)', value: '0,9 saniye — kodda sabit' },
+    ],
+  },
+  {
     id: '2026-12-06-blackjack-cip-degeri',
     date: '2026-12-06',
     kind: 'duzeltme',
