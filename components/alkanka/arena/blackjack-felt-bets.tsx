@@ -97,7 +97,7 @@ export function FeltBets({ bets, main, pairs, t213, disabled = false, spare, onC
               picked === b && "bj-chip-picked",
             )}
           >
-            {formatAC(b)}
+            <span>{formatAC(b)}</span>
           </button>
         ))}
       </div>
@@ -178,7 +178,7 @@ function SpotButton({
           className={cn("bj-chip pointer-events-none", chipTone(amount, rack), main ? "bj-chip-pot" : "bj-chip-pot-sm")}
           aria-hidden="true"
         >
-          {formatAC(amount)}
+          <span>{formatAC(amount)}</span>
         </span>
       ) : (
         <span className={cn("font-black tabular-nums text-foreground/50", main ? "text-base sm:text-xl" : "text-xs sm:text-sm")}>0</span>

@@ -39,6 +39,22 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-blackjack-cip-degeri',
+    date: '2026-12-06',
+    kind: 'duzeltme',
+    area: 'Site → Oyunlar → Blackjack',
+    title: 'Blackjack: çiplerin ve bahis yuvarlaklarının üstündeki rakamlar görünüyor',
+    summary: 'Çip tepsisindeki çiplerin değeri ve bahis yuvarlaklarına (Çift, Ana bahis, 21+3) konan çipin üstündeki toplam tutar görünmüyordu: çipin ortasındaki renkli daire yazının üstüne çiziliyordu. Artık her çipte değeri, her yuvarlakta konan toplam bahis yazar.',
+    body: [
+      'Çip tepsisi: her çipin ortasında kaç KC olduğu yazar. Üye çipi seçer, sonra yuvarlağa dokunur.',
+      'Bahis yuvarlakları: çip konunca yuvarlağın içindeki çipte o yuvarlağa konan toplam tutar yazar (örnek: üç kez 100 KC konursa 300).',
+      'Bahis kuralları, çip değerleri ve renkleri değişmedi; sadece yazının görünmesi düzeltildi.',
+    ],
+    facts: [
+      { label: 'Çip değerleri', value: 'Panel → Oyunlar → Oyun ayarları → Blackjack kartındaki bahis tutarları (değişmedi)' },
+    ],
+  },
+  {
     id: '2026-12-06-cember-ust-kisim-sade',
     date: '2026-12-06',
     kind: 'gelistirme',
