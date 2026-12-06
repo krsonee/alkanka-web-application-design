@@ -33,7 +33,32 @@ function fromHeader() {
   return `${name} <${user}>`
 }
 
-export async function sendMail(to: string, subject: string, html: string) {
+/** Plain-text twin of an HTML mail. HTML-only mail is far more likely to land in Gmail spam. */
+export function htmlToText(html: string) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(style|script|head|title)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, label: string) => {
+      const text = label.replace(/<[^>]+>/g, '').trim()
+      return text && text !== href ? `${text}: ${href}` : href
+    })
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#8199;|&#847;|&zwnj;/g, ' ')
+    .replace(/&middot;/g, '·')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+export async function sendMail(to: string, subject: string, html: string, text = htmlToText(html)) {
   const user = smtpUser()
   const pass = (process.env.SMTP_PASS || '').trim()
   const port = Number(process.env.SMTP_PORT || 465)
@@ -56,7 +81,8 @@ export async function sendMail(to: string, subject: string, html: string) {
       tls: { servername: host },
     })
     try {
-      await transporter.sendMail({ from, to, subject, html, envelope: { from: user, to } })
+      const info = await transporter.sendMail({ from, to, subject, html, text, envelope: { from: user, to } })
+      console.log('[mail] gönderildi', host, to.split('@')[1] ?? '?', String(info.response ?? '').slice(0, 120))
       return
     } catch (err) {
       last = err instanceof Error ? err.message : String(err)
@@ -71,7 +97,10 @@ export async function sendMail(to: string, subject: string, html: string) {
 /** Uses the template saved in the panel, or the built-in one when the panel field is empty. */
 async function sendTemplate(kind: MailKind, to: string, name: string, url: string, minutes: number) {
   const settings = await getMailSettings()
-  await sendMail(to, usedSubject(settings, kind), fillMail(usedHtml(settings, kind), { ad: name || 'Kanka', link: url, sure: minutes }))
+  const subject = usedSubject(settings, kind)
+  // Templates exported from mail builders keep their preheader placeholder; inboxes show it as the preview line.
+  const html = fillMail(usedHtml(settings, kind), { ad: name || 'Kanka', link: url, sure: minutes }).replace(/%PRE%/g, subject)
+  await sendMail(to, subject, html)
 }
 
 export const sendVerifyMail = (to: string, name: string, url: string, minutes = 60) => sendTemplate('welcome', to, name, url, minutes)
