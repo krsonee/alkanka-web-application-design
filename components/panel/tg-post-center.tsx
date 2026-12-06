@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CalendarClock, Copy, ExternalLink, FilePlus2, Pencil, Pin, PinOff, Send, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarClock, Copy, ExternalLink, FilePlus2, Pencil, Pin, PinOff, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { KnownChatField } from '@/components/panel/tg-chat-field'
-import { Card, btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
+import { Card, SubTabs, btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
 import { PostEditor } from '@/components/panel/tg-post-editor'
 import { ButtonsField, CheckList, MediaField, OptionsField, TargetField, type Update } from '@/components/panel/tg-post-fields'
 import { NO_TIMING, PlanShelf, ScheduleField, TemplateFill, type Timing } from '@/components/panel/tg-post-plans'
@@ -51,6 +51,8 @@ import {
   type PostSendRow,
   type TargetCheck,
 } from '@/lib/tg-posts-shared'
+
+type ComposeStep = 'content' | 'where' | 'send'
 
 const LISTEN_REASON = 'açılır yazı, üyeye özel, oy ve çekiliş butonları bu botla çalışmaz.'
 
@@ -110,6 +112,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
   const [checks, setChecks] = useState<TargetCheck[] | null>(null)
   const [testChat, setTestChat] = useState(data.testChat)
   const [newChat, setNewChat] = useState('')
+  const [step, setStep] = useState<ComposeStep>('content')
   const { pending, msg, run } = useRun()
   const set = partsOf(setContent)
 
@@ -206,10 +209,23 @@ export function PostComposer({ data }: { data: PostCenterData }) {
   }
 
   const listenHelp = <ListenHelp bot={bot} reason={LISTEN_REASON} pending={pending} run={run} />
+  const steps: { id: ComposeStep; label: string; hint: string; badge?: string }[] = [
+    { id: 'content', label: '1. İçerik', hint: 'Yazı, medya ve butonlar.', badge: empty ? undefined : 'hazır' },
+    { id: 'where', label: '2. Hedef', hint: 'Gönderecek bot, kanal ve gruplar, post seçenekleri.', badge: chosen.length ? String(chosen.length) : undefined },
+    { id: 'send', label: '3. Gönder', hint: 'Deneme, şimdi ya da ileri bir zamanda gönderme, taslak ve şablon.', badge: problems.length || deaf ? '!' : undefined },
+  ]
+  const next = (to: ComposeStep, label: string) => (
+    <button type="button" className={cn(btnGhost, 'gap-1.5 self-end')} onClick={() => setStep(to)}>
+      {label}
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </button>
+  )
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
       <div className="flex min-w-0 flex-col gap-4">
+        <SubTabs label="Post adımları" views={steps} view={step} onChange={setStep} />
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'content' && 'hidden')}>
         <PlanShelf plans={data.plans} openId={current?.id ?? null} pending={pending} onOpen={openPlan} run={run} />
         {current && openRow && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
@@ -235,15 +251,10 @@ export function PostComposer({ data }: { data: PostCenterData }) {
         <Card title="Butonlar" hint="Postun altına basılabilir butonlar ekle: link, kod, üyeye özel içerik, oylama, çekiliş ya da bota yönlendirme.">
           <ButtonsField key={form.key} rows={content.buttons} update={set.buttons} listens={listens} listenHelp={listenHelp} bots={data.bots} />
         </Card>
-      </div>
+        {next('where', 'Sonraki adım: hedef seç')}
+        </div>
 
-      <div className="min-w-0 xl:sticky xl:top-4 xl:row-span-2">
-        <Card title="Önizleme">
-          <PostPreview content={content} text={text} sender={chosen[0]?.title || bot.name} />
-        </Card>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-4">
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'where' && 'hidden')}>
         <Card title="Nereye gidecek" hint="Postu gönderecek botu ve gideceği kanal ya da grupları seç.">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Gönderecek bot
@@ -304,7 +315,15 @@ export function PostComposer({ data }: { data: PostCenterData }) {
             sponsors={data.sponsors}
           />
         </Card>
+        {next('send', 'Sonraki adım: gönder')}
+        </div>
 
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'send' && 'hidden')}>
+        {(empty || !chosen.length) && (
+          <p role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
+            {empty ? 'Post boş: önce “1. İçerik” adımında yazı ya da medya ekle.' : 'Hedef seçilmedi: “2. Hedef” adımında en az bir kanal ya da grup seç.'}
+          </p>
+        )}
         <Card title="Gönder" hint="Göndermeden önce postu kendine ya da bir deneme grubuna atıp Telegram’da nasıl göründüğüne bak.">
           <div className="flex flex-wrap items-end gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
@@ -370,6 +389,13 @@ export function PostComposer({ data }: { data: PostCenterData }) {
               {current?.kind === 'template' ? 'Şablonu güncelle' : 'Şablon olarak kaydet'}
             </button>
           </div>
+        </Card>
+        </div>
+      </div>
+
+      <div className="min-w-0 xl:sticky xl:top-4">
+        <Card title="Önizleme">
+          <PostPreview content={content} text={text} sender={chosen[0]?.title || bot.name} />
         </Card>
       </div>
     </div>

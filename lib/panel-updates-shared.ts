@@ -39,6 +39,20 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-post-merkezi-adimlar',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Postlar → Yeni post',
+    title: 'Yeni post formu üç adıma ayrıldı',
+    summary: 'Yeni post formu artık alt alta yedi kart değil; 1. İçerik, 2. Hedef, 3. Gönder adımlarından oluşuyor. Önizleme sağda sabit duruyor.',
+    body: [
+      '1. İçerik adımında yazı, medya ve butonlar; 2. Hedef adımında gönderecek bot, kanal/grup seçimi ve post seçenekleri; 3. Gönder adımında deneme gönderimi, şimdi ya da ileri bir zamanda gönderme, taslak ve şablon kaydı bulunur.',
+      'Adımlar arasında geçiş yapınca yazdıklarınız kaybolmaz. Her adımın altındaki “Sonraki adım” düğmesi bir sonraki adımı açar. Adım sekmesinde seçilen hedef sayısı, içerik doluysa “hazır”, gönderimi engelleyen bir sorun varsa “!” işareti görünür.',
+      'Gönder adımında post boşsa ya da hedef seçilmediyse hangi adıma dönülmesi gerektiği yazılır.',
+    ],
+    notes: ['Gönderim, zamanlama, taslak ve şablonların çalışma şekli değişmedi; sadece ekran düzeni değişti.'],
+  },
+  {
     id: '2026-12-05-telegram-bolum-duzeni',
     date: '2026-12-05',
     kind: 'gelistirme',
