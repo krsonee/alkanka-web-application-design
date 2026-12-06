@@ -39,6 +39,20 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-elle-atilan-adimlar',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Postlar → Elle atılan postlar',
+    title: 'Elle atılan postlar formu üç adıma ayrıldı',
+    summary: 'Kural formu artık numaralı üç bölümden oluşuyor: 1. Kanal, 2. İmza, 3. Butonlar. Uzun açıklama "Nasıl çalışır?" kutusuna alındı, kayıtlı kurallar başlık ve sayaçla listeleniyor.',
+    body: [
+      '1. Kanal bölümünde kanalı izleyen bot, kanal ve "Kural açık" düğmesi bulunur.',
+      '2. İmza bölümünde yazının altına eklenecek imza ve sponsor imzası seçilir. İkisi de boş bırakılabilir.',
+      '3. Butonlar bölümünde her postun altına eklenecek butonlar hazırlanır.',
+      'Kayıtlı kurallar listesinin üstündeki "Yeni kural" düğmesi formu temizler. Kuralın işleyişi ve ayarları değişmedi.',
+    ],
+  },
+  {
     id: '2026-12-06-dm-duyuru-adimlar',
     date: '2026-12-06',
     kind: 'gelistirme',

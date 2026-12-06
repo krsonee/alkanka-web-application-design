@@ -15,6 +15,19 @@ type Draft = Pick<ChannelRule, 'botId' | 'chatId' | 'enabled' | 'signature' | 's
 const fieldLabel = 'flex flex-col gap-1 text-xs text-muted-foreground'
 const sameRule = (a: Pick<ChannelRule, 'botId' | 'chatId'>, b: Pick<ChannelRule, 'botId' | 'chatId'>) => a.botId === b.botId && a.chatId === b.chatId
 
+function Step({ no, title, hint, children }: { no: number; title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-xl border border-border p-3">
+      <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-foreground">
+        <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground tabular-nums">{no}</span>
+        {title}
+      </legend>
+      <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>
+      {children}
+    </fieldset>
+  )
+}
+
 export function ChannelRules({ data }: { data: PostCenterData }) {
   const blank = (): Draft => ({
     botId: (data.bots.find((b) => data.listening.includes(b.id)) ?? data.bots[0])?.id ?? 0,
@@ -59,11 +72,29 @@ export function ChannelRules({ data }: { data: PostCenterData }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Kanala telefondan ya da başka bir araçla atılan postlar bot tarafından görülür ve “Gönderilenler” listesine “Panel dışı” etiketiyle düşer. Buradaki kural, o postların altına
-        imzayı ve butonları kendiliğinden ekler. Kural postun atılmasından yaklaşık yarım dakika sonra, sitedeki ilk ziyaretle ya da bota gelen ilk bildirimle uygulanır. Sadece kanallarda
-        çalışır; bot kanalda yönetici olmalı ve “Mesajları düzenle” yetkisi açık olmalı.
-      </p>
+      <details className="rounded-xl border border-border bg-card px-3 py-2">
+        <summary className="cursor-pointer text-sm font-semibold text-foreground">Nasıl çalışır?</summary>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+          <li>Kanala telefondan ya da başka bir araçla atılan postlar “Gönderilenler” listesine “Panel dışı” etiketiyle düşer.</li>
+          <li>Kural o postların altına imzayı ve butonları kendiliğinden ekler.</li>
+          <li>Post atıldıktan yaklaşık yarım dakika sonra, sitedeki ilk ziyaretle ya da bota gelen ilk bildirimle uygulanır.</li>
+          <li>Sadece kanallarda çalışır; bot kanalda yönetici olmalı ve “Mesajları düzenle” yetkisi açık olmalı.</li>
+        </ul>
+      </details>
+
+      <section className="flex flex-col gap-2" aria-labelledby="rules-list-title">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="rules-list-title" className="text-sm font-semibold text-foreground">
+            Kayıtlı kurallar <span className="tabular-nums text-muted-foreground">({data.rules.length})</span>
+          </h3>
+          {(existing || !empty) && (
+            <button type="button" className={btnGhost} disabled={pending} onClick={() => load(blank())}>
+              Yeni kural
+            </button>
+          )}
+        </div>
+        {!data.rules.length && <p className="text-xs leading-relaxed text-muted-foreground">Henüz kural yok. Aşağıdaki formdan ilk kuralı kaydet.</p>}
+      </section>
 
       {data.rules.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label="Kayıtlı kurallar">
@@ -98,6 +129,7 @@ export function ChannelRules({ data }: { data: PostCenterData }) {
       )}
 
       <Card title={existing ? `“${existing.title}” kuralını düzenle` : 'Yeni kural'} hint="Bir kanal için tek kural olur; aynı kanalı seçip kaydedersen eskisinin yerine geçer.">
+        <Step no={1} title="Kanal" hint="Kuralın çalışacağı kanalı ve kanalı izleyen botu seç.">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={fieldLabel}>
             Kanalı izleyen bot
@@ -126,6 +158,9 @@ export function ChannelRules({ data }: { data: PostCenterData }) {
         {!listens && <ListenHelp bot={bot} reason="kanala düşen postları göremez, kural çalışmaz." pending={pending} run={run} />}
 
         <Toggle label="Kural açık" hint="Kapalıyken postlar listeye düşmeye devam eder ama imza ve buton eklenmez." checked={draft.enabled} onChange={(enabled) => setDraft((d) => ({ ...d, enabled }))} />
+        </Step>
+
+        <Step no={2} title="İmza" hint="Yazının sonuna eklenir. İkisini de boş bırakabilirsin.">
         <label className={fieldLabel}>
           <span className="flex items-center justify-between gap-2">
             Yazının altına eklenecek imza (boş bırakabilirsin)
@@ -152,9 +187,10 @@ export function ChannelRules({ data }: { data: PostCenterData }) {
             dangerouslySetInnerHTML={{ __html: `Yazının sonuna eklenir: ${signatureHtml(sponsor)}` }}
           />
         )}
+        </Step>
 
+        <Step no={3} title="Butonlar" hint="Her postun altına eklenir. Boş bırakabilirsin.">
         <div className="flex flex-col gap-2">
-          <h4 className="text-sm font-semibold text-foreground">Her posta eklenecek butonlar</h4>
           <ButtonsField
             key={formKey}
             rows={draft.buttons}
@@ -168,6 +204,7 @@ export function ChannelRules({ data }: { data: PostCenterData }) {
           Albüm olarak atılan postlara Telegram buton koydurmaz; onlara sadece imza eklenir. Yazısında özel emoji olan postların yazısına dokunulmaz, sadece buton eklenir. Eklenemeyen bir
           şey olursa “Gönderilenler” listesinde postun altında yazar.
         </p>
+        </Step>
 
         {problems.length > 0 && (
           <ul role="alert" className="flex flex-col gap-1 text-sm leading-relaxed text-destructive">
