@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Check, Copy } from 'lucide-react'
 import { INVITE_NAME_MAX, parseChannelAddress, type BridgeStats, type InviteRow, type ResilienceData } from '@/lib/tg-resilience-shared'
 import { askConfirm } from '@/components/panel/confirm-dialog'
-import { Card, Toggle, btn, btnDanger, btnGhost, fmt, input, useAction, useFirstShown } from '@/components/panel/tg-hub-ui'
+import { Card, SubTabs, Toggle, btn, btnDanger, btnGhost, fmt, input, useAction, useFirstShown } from '@/components/panel/tg-hub-ui'
 import { createInviteAction, loadResilienceAction, revokeInviteAction, switchChannelAction } from '@/app/panel/tg-resilience-actions'
 
 const count = (n: number) => n.toLocaleString('tr-TR')
@@ -284,6 +284,7 @@ export function ResilienceSection({ canSetup }: { canSetup: boolean }) {
   const { ref, shown } = useFirstShown<HTMLDivElement>()
   const { data, error, isLoading, mutate } = useSWR(shown ? 'tg-resilience' : null, () => loadResilienceAction(), { revalidateOnFocus: false })
   const reload = () => void mutate()
+  const [view, setView] = useState<'address' | 'bridge' | 'invites'>('address')
 
   return (
     <div ref={ref} className="flex flex-col gap-4">
@@ -296,9 +297,23 @@ export function ResilienceSection({ canSetup }: { canSetup: boolean }) {
         </p>
       ) : data ? (
         <>
-          <AddressCard address={data.address} canSetup={canSetup} onChanged={reload} />
-          <BridgeCard bridge={data.bridge} />
-          <InvitesCard data={data} onChanged={reload} />
+          <SubTabs
+            label="Dayanıklılık bölümleri"
+            view={view}
+            onChange={setView}
+            views={[
+              { id: 'address', label: 'Kanal adresi', hint: 'Sitenin gösterdiği güncel kanal adresi; kanal kapanırsa yenisine buradan geçilir.' },
+              { id: 'bridge', label: 'Site köprüsü', hint: 'Telegram ile site arasında mesajların ne kadar sorunsuz aktığı.' },
+              { id: 'invites', label: 'Davet linkleri', hint: 'Kampanya başına ayrı Telegram davet linki ve kaç kişinin girdiği.' },
+            ]}
+          />
+          {view === 'address' ? (
+            <AddressCard address={data.address} canSetup={canSetup} onChanged={reload} />
+          ) : view === 'bridge' ? (
+            <BridgeCard bridge={data.bridge} />
+          ) : (
+            <InvitesCard data={data} onChanged={reload} />
+          )}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">{isLoading || !shown ? 'Yükleniyor…' : 'Bu ekran için "Telegram moderasyon" izni gerekli.'}</p>

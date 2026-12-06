@@ -39,6 +39,19 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-06-dayaniklilik-istatistik-alt-sekmeler',
+    date: '2026-12-06',
+    kind: 'gelistirme',
+    area: 'Telegram → Durum → Dayanıklılık / İstatistik',
+    title: 'Dayanıklılık ve İstatistik ekranları alt sekmelere ayrıldı',
+    summary: 'Dayanıklılık ekranındaki üç kart artık ayrı alt sekmelerde: Kanal adresi, Site köprüsü, Davet linkleri. İstatistik ekranında günlük ve saatlik grafikler ayrı sekmelerde duruyor.',
+    body: [
+      'Dayanıklılık: açılışta Kanal adresi sekmesi gelir. Kanal adresini değiştirme, köprü sayıları ve davet linki oluşturma/iptal etme işlemleri aynı kaldı, sadece ayrı sekmelere taşındı.',
+      'İstatistik: üstteki sohbet seçimi, dönem düğmeleri, Yenile ve toplam sayılar yerinde duruyor. Altında "Gün gün" (grafik + günlük tablo) ve "Saatlere göre" (en yoğun saatler) sekmeleri var.',
+      'İstatistiğin altındaki "sayılar nasıl tutuluyor" notları artık katlanır kutuda; açınca okunur. Sayıların hesaplanması değişmedi.',
+    ],
+  },
+  {
     id: '2026-12-06-durum-alt-sekmeler',
     date: '2026-12-06',
     kind: 'gelistirme',
