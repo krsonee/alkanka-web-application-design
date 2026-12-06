@@ -49,7 +49,8 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Koltuk değiştirme: bahis süresi açıkken (el başlamadan) masadaki boş koltuğa basılır, üye bahsiyle birlikte o koltuğa geçer. El oynanırken koltuk değişmez, ekranda bunun sebebi yazar. Masadan kalkmak için "Masadan kalk" düğmesi yerinde duruyor.',
       'Masa sohbeti: Blackjack masaları ve canlı rulet her gün aynı oda adını kullandığı için günler önceki yazışmalar görünüyordu. Artık her masada sadece son 30 dakikanın mesajları gösterilir; eski mesajlar silinmedi, sadece gösterilmiyor.',
       '"Son el kazananları": kimsenin bahis koymadığı turlar da "oynanmış el" sayılıyor ve hiç açılmamış krupiye eli (iki kartın toplamı) yazılıyordu. Artık sadece en az bir oyuncunun bahisle oynadığı el sayılır.',
-      'Kartlar: dört ve daha fazla kartlı ellerde kartlar daha sık dizilir; telefonun dikey ve yatay ekranında el masanın içinde kalır.',
+      'Kartlar: dört ve daha fazla kartlı ellerde kartlar daha sık dizilir; telefonun dikey ve yatay ekranında el masanın içinde kalır. Telefonda kartlar biraz küçüldü ve oyuncunun isim kutusu artık kartların üstünde durur, komşu koltuğun kartları ismi kapatmaz.',
+      '"Battı" etiketi: el bitip kartlar atılan kart tepsisine toplanırken etiket masanın ortasında kalıyordu. Artık kartlarla birlikte kalkar.',
     ],
     facts: [
       { label: 'Masa sohbetinde gösterilen süre', value: '30 dakika (kodda sabit, panelden değişmez)' },
