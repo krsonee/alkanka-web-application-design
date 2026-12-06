@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { STATS_SPANS, type StatsDay, type TgStats } from '@/lib/tg-resilience-shared'
-import { Card, btnGhost, input, useFirstShown } from '@/components/panel/tg-hub-ui'
+import { Card, SubTabs, btnGhost, input, useFirstShown } from '@/components/panel/tg-hub-ui'
 import { loadTgStatsAction } from '@/app/panel/tg-resilience-actions'
 
 const count = (n: number) => n.toLocaleString('tr-TR')
@@ -102,11 +102,22 @@ function Report({ data }: { data: TgStats }) {
     .sort((a, b) => b.n - a.n)
     .slice(0, 3)
   const quiet = !messages && !data.days.some((d) => d.joins || d.leaves)
+  const [view, setView] = useState<'days' | 'hours'>('days')
 
   return (
     <>
       <Totals data={data} />
       {quiet && <p className="text-sm text-muted-foreground">Bu dönemde kayıtlı mesaj, giriş ya da çıkış yok.</p>}
+      <SubTabs
+        label="İstatistik görünümü"
+        view={view}
+        onChange={setView}
+        views={[
+          { id: 'days', label: 'Gün gün', hint: 'Her günün mesaj, giriş ve çıkış sayısı; grafik ve tablo.' },
+          { id: 'hours', label: 'Saatlere göre', hint: 'Mesajların günün hangi saatlerinde yoğunlaştığı; post saati seçmek için.' },
+        ]}
+      />
+      {view === 'days' ? (
       <Card title="Günlük mesaj" hint={first && last ? `${shortDay(first)} - ${shortDay(last)} arası, Türkiye saatiyle gün gün.` : undefined}>
         <Bars
           bars={data.days.map((d) => ({ key: d.day, label: shortDay(d.day), value: d.messages }))}
@@ -115,6 +126,7 @@ function Report({ data }: { data: TgStats }) {
         />
         <DayTable days={data.days} withMembers={Boolean(data.chatId)} />
       </Card>
+      ) : (
       <Card
         title="En yoğun saatler"
         hint={
@@ -129,6 +141,7 @@ function Report({ data }: { data: TgStats }) {
           ticks={['00', '06', '12', '18', '23']}
         />
       </Card>
+      )}
     </>
   )
 }
@@ -190,11 +203,14 @@ export function StatsSection() {
         <p className="text-sm text-muted-foreground">{busy || !shown ? 'Yükleniyor…' : 'Bu ekran için "Telegram moderasyon" izni gerekli.'}</p>
       )}
 
-      <ul className="flex list-disc flex-col gap-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+      <details className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+        <summary className="cursor-pointer font-medium text-foreground">Sayılar nasıl tutuluyor?</summary>
+      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 leading-relaxed">
         <li>Mesaj sayısı Bekçi&apos;nin gruplarda gördüğü mesajlardır; mesaj ve giriş kayıtları 35 gün tutulur.</li>
         <li>Gruplardaki giriş ve çıkışlar her zaman sayılır. Kanaldaki giriş ve çıkışlar yalnızca Koruma sekmesindeki giriş takibi ya da açık bir Telegram davet linki varken sayılır.</li>
         <li>Üye sayısı, kanal sağlığı alarmı açıkken saatte bir kaydedilir ve tek bir sohbet seçiliyken gösterilir.</li>
       </ul>
+      </details>
     </div>
   )
 }

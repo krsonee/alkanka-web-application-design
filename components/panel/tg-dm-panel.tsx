@@ -155,6 +155,18 @@ function SourcePicker({ onSeed }: { onSeed: (seed: { text: string; buttons: DmBu
   )
 }
 
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0" aria-label={title}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{n}</span>
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
 function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
   const params = useSearchParams()
   const handed = params.get('dm')
@@ -281,9 +293,10 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
           {handedNote}
         </p>
       )}
-      <SourcePicker onSeed={applySeed} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="flex min-w-0 flex-col gap-4">
+          <Step n={1} title="Mesajı yaz">
+          <SourcePicker onSeed={applySeed} />
           <div className={fieldLabel}>
             <span className="flex items-center justify-between gap-2">
               <label htmlFor="dm-text">Duyuru metni</label>
@@ -323,7 +336,9 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
             <span>Yazıyı seçip yukarıdaki düğmeye bas. Premium emoji, Telegram Premium hesabı olan botlarda çıkar; yoksa yerine normal emoji görünür.</span>
             {tooLong && media && <span className="text-destructive">Görselli/videolu mesajda Telegram en fazla {DM_CAPTION_MAX} karaktere izin veriyor. Metni kısalt ya da dosyayı kaldır.</span>}
           </div>
+          </Step>
 
+          <Step n={2} title="Dosya ve butonlar (isteğe bağlı)">
           <div className="flex flex-col gap-2">
             <span className="text-xs text-muted-foreground">Görsel, GIF ya da video (isteğe bağlı, tek dosya)</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +371,10 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
             />
             {tooManyButtons && <span className="text-xs text-destructive">DM duyurusunda en fazla {DM_BUTTON_MAX} buton olabilir.</span>}
           </div>
+          </Step>
 
+          <Step n={3} title="Kime ve ne zaman">
+          <div className="grid gap-3 md:grid-cols-2">
           <label className={fieldLabel}>
             Kime gitsin
             <select className={input} value={audience} onChange={(e) => setAudience(e.target.value as DmAudience)}>
@@ -393,6 +411,35 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
               </label>
             )}
           </div>
+          </div>
+          </Step>
+
+          <Step n={4} title="Dene ve gönder">
+          <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+            <label className={fieldLabel}>
+              Önce bana gönder: Telegram kullanıcı adın (@ad)
+              <span className="flex flex-col gap-2 sm:flex-row">
+                <input className={input} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Örnek: @alkanka" value={testChat} onChange={(e) => setTestChat(e.target.value)} />
+                <button type="button" className={`${btnGhost} shrink-0`} disabled={blocked || test.pending || !testChat.trim()} onClick={() => test.run(() => testBroadcastAction({ ...draft, sendAt: null }, testChat))}>
+                  {test.pending ? 'Gönderiliyor…' : 'Önce bana gönder'}
+                </button>
+              </span>
+              <span>Mesaj sadece bu hesaba gider, listeye yazılmaz. Canlı Sohbet botuna daha önce /start yazmış olman gerekir. Denemedeki “Bildirimleri kapat” butonu bir şey yapmaz.</span>
+            </label>
+            {test.note}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className={btn} disabled={blocked || send.pending || (scheduled && !at)} onClick={submit}>
+              {send.pending ? 'Kaydediliyor…' : scheduled ? 'Duyuruyu zamanla' : `Duyuruyu gönder (${reach} kişi)`}
+            </button>
+            <span className="text-xs text-muted-foreground">
+              {audienceLabel(audience)}
+              {scheduled && at ? ` · ${at.replace('T', ' ')}` : ' · hemen'}
+            </span>
+            {send.note}
+          </div>
+          </Step>
         </div>
 
         <div className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
@@ -401,27 +448,6 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
             <DmPreview text={text} media={media} buttons={filled} />
           </div>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
-        <label className={fieldLabel}>
-          Önce bana gönder: Telegram kullanıcı adın (@ad)
-          <span className="flex flex-col gap-2 sm:flex-row">
-            <input className={input} autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Örnek: @alkanka" value={testChat} onChange={(e) => setTestChat(e.target.value)} />
-            <button type="button" className={`${btnGhost} shrink-0`} disabled={blocked || test.pending || !testChat.trim()} onClick={() => test.run(() => testBroadcastAction({ ...draft, sendAt: null }, testChat))}>
-              {test.pending ? 'Gönderiliyor…' : 'Önce bana gönder'}
-            </button>
-          </span>
-          <span>Mesaj sadece bu hesaba gider, listeye yazılmaz. Canlı Sohbet botuna daha önce /start yazmış olman gerekir. Denemedeki “Bildirimleri kapat” butonu bir şey yapmaz.</span>
-        </label>
-        {test.note}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={btn} disabled={blocked || send.pending || (scheduled && !at)} onClick={submit}>
-          {send.pending ? 'Kaydediliyor…' : scheduled ? 'Duyuruyu zamanla' : `Duyuruyu gönder (${reach} kişi)`}
-        </button>
-        {send.note}
       </div>
     </Card>
   )
@@ -519,7 +545,7 @@ export function DmPanel({ data, bots = [] }: { data: DmPanelData; bots?: Bot[] }
   return (
     <div className="flex flex-col gap-4">
       <Composer data={data} bots={bots} />
-      <Card title="Duyurular ve sonuçları" hint="“Botu engellemiş” sayılan üyeler bir sonraki duyuruda listeden düşer; bota yeniden yazarlarsa geri gelirler. “Başarısız” Telegram’ın başka bir nedenle kabul etmediği gönderimlerdir.">
+      <Card title={`Duyurular ve sonuçları (${data.broadcasts.length})`} hint="“Botu engellemiş” sayılan üyeler bir sonraki duyuruda listeden düşer; bota yeniden yazarlarsa geri gelirler. “Başarısız” Telegram’ın başka bir nedenle kabul etmediği gönderimlerdir.">
         {data.broadcasts.length ? (
           <ul className="flex flex-col gap-2">
             {data.broadcasts.map((b) => (

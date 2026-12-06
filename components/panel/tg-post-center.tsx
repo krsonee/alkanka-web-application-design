@@ -2,11 +2,11 @@
 
 import { useState, useTransition } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { CalendarClock, Copy, ExternalLink, FilePlus2, Pencil, Pin, PinOff, Send, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarClock, Copy, ExternalLink, FilePlus2, Pencil, Pin, PinOff, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { KnownChatField } from '@/components/panel/tg-chat-field'
-import { Card, btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
+import { Card, SubTabs, btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
 import { PostEditor } from '@/components/panel/tg-post-editor'
 import { ButtonsField, CheckList, MediaField, OptionsField, TargetField, type Update } from '@/components/panel/tg-post-fields'
 import { NO_TIMING, PlanShelf, ScheduleField, TemplateFill, type Timing } from '@/components/panel/tg-post-plans'
@@ -51,6 +51,8 @@ import {
   type PostSendRow,
   type TargetCheck,
 } from '@/lib/tg-posts-shared'
+
+type ComposeStep = 'content' | 'where' | 'send'
 
 const LISTEN_REASON = 'açılır yazı, üyeye özel, oy ve çekiliş butonları bu botla çalışmaz.'
 
@@ -110,6 +112,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
   const [checks, setChecks] = useState<TargetCheck[] | null>(null)
   const [testChat, setTestChat] = useState(data.testChat)
   const [newChat, setNewChat] = useState('')
+  const [step, setStep] = useState<ComposeStep>('content')
   const { pending, msg, run } = useRun()
   const set = partsOf(setContent)
 
@@ -206,10 +209,23 @@ export function PostComposer({ data }: { data: PostCenterData }) {
   }
 
   const listenHelp = <ListenHelp bot={bot} reason={LISTEN_REASON} pending={pending} run={run} />
+  const steps: { id: ComposeStep; label: string; hint: string; badge?: string }[] = [
+    { id: 'content', label: '1. İçerik', hint: 'Yazı, medya ve butonlar.', badge: empty ? undefined : 'hazır' },
+    { id: 'where', label: '2. Hedef', hint: 'Gönderecek bot, kanal ve gruplar, post seçenekleri.', badge: chosen.length ? String(chosen.length) : undefined },
+    { id: 'send', label: '3. Gönder', hint: 'Deneme, şimdi ya da ileri bir zamanda gönderme, taslak ve şablon.', badge: problems.length || deaf ? '!' : undefined },
+  ]
+  const next = (to: ComposeStep, label: string) => (
+    <button type="button" className={cn(btnGhost, 'gap-1.5 self-end')} onClick={() => setStep(to)}>
+      {label}
+      <ArrowRight className="size-4" aria-hidden="true" />
+    </button>
+  )
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
       <div className="flex min-w-0 flex-col gap-4">
+        <SubTabs label="Post adımları" views={steps} view={step} onChange={setStep} />
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'content' && 'hidden')}>
         <PlanShelf plans={data.plans} openId={current?.id ?? null} pending={pending} onOpen={openPlan} run={run} />
         {current && openRow && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
@@ -235,15 +251,10 @@ export function PostComposer({ data }: { data: PostCenterData }) {
         <Card title="Butonlar" hint="Postun altına basılabilir butonlar ekle: link, kod, üyeye özel içerik, oylama, çekiliş ya da bota yönlendirme.">
           <ButtonsField key={form.key} rows={content.buttons} update={set.buttons} listens={listens} listenHelp={listenHelp} bots={data.bots} />
         </Card>
-      </div>
+        {next('where', 'Sonraki adım: hedef seç')}
+        </div>
 
-      <div className="min-w-0 xl:sticky xl:top-4 xl:row-span-2">
-        <Card title="Önizleme">
-          <PostPreview content={content} text={text} sender={chosen[0]?.title || bot.name} />
-        </Card>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-4">
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'where' && 'hidden')}>
         <Card title="Nereye gidecek" hint="Postu gönderecek botu ve gideceği kanal ya da grupları seç.">
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Gönderecek bot
@@ -304,7 +315,15 @@ export function PostComposer({ data }: { data: PostCenterData }) {
             sponsors={data.sponsors}
           />
         </Card>
+        {next('send', 'Sonraki adım: gönder')}
+        </div>
 
+        <div className={cn('flex min-w-0 flex-col gap-4', step !== 'send' && 'hidden')}>
+        {(empty || !chosen.length) && (
+          <p role="status" className="rounded-xl border border-border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">
+            {empty ? 'Post boş: önce “1. İçerik” adımında yazı ya da medya ekle.' : 'Hedef seçilmedi: “2. Hedef” adımında en az bir kanal ya da grup seç.'}
+          </p>
+        )}
         <Card title="Gönder" hint="Göndermeden önce postu kendine ya da bir deneme grubuna atıp Telegram’da nasıl göründüğüne bak.">
           <div className="flex flex-wrap items-end gap-2">
             <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted-foreground">
@@ -370,6 +389,13 @@ export function PostComposer({ data }: { data: PostCenterData }) {
               {current?.kind === 'template' ? 'Şablonu güncelle' : 'Şablon olarak kaydet'}
             </button>
           </div>
+        </Card>
+        </div>
+      </div>
+
+      <div className="min-w-0 xl:sticky xl:top-4">
+        <Card title="Önizleme">
+          <PostPreview content={content} text={text} sender={chosen[0]?.title || bot.name} />
         </Card>
       </div>
     </div>
@@ -574,6 +600,7 @@ function PostCard({ post, data, onChanged }: { post: PostRow; data: PostCenterDa
     })
 
   const live = post.sends.filter((s) => s.status === 'sent')
+  const failed = post.sends.filter((s) => s.status === 'failed').length
   const snippet = plainText(post.content.text).trim()
   const telegramMedia = post.content.media.length ? 0 : (post.sends[0]?.mediaCount ?? 0)
   const buttons = post.content.buttons.flat()
@@ -623,11 +650,21 @@ function PostCard({ post, data, onChanged }: { post: PostRow; data: PostCenterDa
       <RafflePanel post={post} pending={pending} run={run} />
 
       {post.sends.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label="Gönderildiği sohbetler">
-          {post.sends.map((s) => (
-            <SendLine key={s.id} send={s} pending={pending} run={run} />
-          ))}
-        </ul>
+        <details className="group rounded-lg border border-border bg-background" open={failed > 0}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs">
+            <span className="text-foreground">
+              {`${post.sends.length} sohbete gönderildi`}
+              {failed > 0 && <span className="text-destructive">{` · ${failed} sorunlu`}</span>}
+            </span>
+            <span className="text-muted-foreground group-open:hidden">Göster</span>
+            <span className="hidden text-muted-foreground group-open:inline">Gizle</span>
+          </summary>
+          <ul className="flex flex-col gap-2 border-t border-border p-3" aria-label="Gönderildiği sohbetler">
+            {post.sends.map((s) => (
+              <SendLine key={s.id} send={s} pending={pending} run={run} />
+            ))}
+          </ul>
+        </details>
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -637,7 +674,7 @@ function PostCard({ post, data, onChanged }: { post: PostRow; data: PostCenterDa
         </button>
         <button type="button" className={cn(btnGhost, 'gap-1.5')} aria-expanded={mode === 'copy'} disabled={pending || post.botId == null} onClick={() => toggle('copy')}>
           <Copy className="size-4" aria-hidden="true" />
-          Başka hedefe ya da tekrar gönder
+          Tekrar gönder
         </button>
         {post.origin === 'panel' && (
           <button type="button" className={cn(btnGhost, 'gap-1.5')} disabled={pending} onClick={() => run(() => draftFromPostAction(post.id))}>
@@ -659,6 +696,9 @@ export function PostList({ data }: { data: PostCenterData }) {
   const [older, setOlder] = useState<PostRow[]>([])
   const [olderMore, setOlderMore] = useState<boolean | null>(null)
   const [loading, startLoading] = useTransition()
+  const [query, setQuery] = useState('')
+  const [origin, setOrigin] = useState('all')
+  const [bot, setBot] = useState('all')
 
   const firstIds = new Set(data.posts.map((p) => p.id))
   const posts = [...data.posts, ...older.filter((p) => !firstIds.has(p.id))]
@@ -693,20 +733,77 @@ export function PostList({ data }: { data: PostCenterData }) {
     })
   }
 
+  const origins = [...new Set(posts.map((p) => p.origin))]
+  const bots = [...new Set(posts.map((p) => p.botName).filter(Boolean))]
+  const needle = query.trim().toLocaleLowerCase('tr')
+  const shown = posts.filter(
+    (p) =>
+      (origin === 'all' || p.origin === origin) &&
+      (bot === 'all' || p.botName === bot) &&
+      (!needle ||
+        plainText(p.content.text).toLocaleLowerCase('tr').includes(needle) ||
+        p.sends.some((s) => (s.chatTitle ?? '').toLocaleLowerCase('tr').includes(needle))),
+  )
+  const filtering = origin !== 'all' || bot !== 'all' || needle !== ''
+  const field = 'h-9 rounded-lg border border-border bg-background px-3 text-sm text-foreground'
+
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Panelden ve otomasyonlardan (kanal aktarımı, post paylaşım) çıkan postlar burada. Botun dinlediği kanallara telefondan ya da başka araçla atılan postlar da “Panel dışı”
-        etiketiyle düşer; bot dinlemeye başlamadan önce atılanlar görünmez. Buton tıklamaları, oylar ve çekiliş katılımı postun altında yazar. Telegram görüntülenme sayısını botlara
-        vermez. Bot 48 saatten eski mesajı silemez ama düzenleyebilir.
-      </p>
+      <details className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+        <summary className="cursor-pointer font-medium text-foreground">Bu listede neler var?</summary>
+        <p className="mt-2 leading-relaxed">
+          Panelden ve otomasyonlardan (kanal aktarımı, post paylaşım) çıkan postlar burada. Botun dinlediği kanallara telefondan ya da başka araçla atılan postlar da “Panel dışı”
+          etiketiyle düşer; bot dinlemeye başlamadan önce atılanlar görünmez. Buton tıklamaları, oylar ve çekiliş katılımı postun altında yazar. Telegram görüntülenme sayısını
+          botlara vermez. Bot 48 saatten eski mesajı silemez ama düzenleyebilir.
+        </p>
+      </details>
+
+      {posts.length > 0 && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_minmax(0,11rem)]">
+          <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+            Ara
+            <input type="search" className={field} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Yazıda ya da sohbet adında ara" />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+            Kaynak
+            <select className={field} value={origin} onChange={(e) => setOrigin(e.target.value)}>
+              <option value="all">Hepsi</option>
+              {origins.map((o) => (
+                <option key={o} value={o}>
+                  {ORIGIN_LABEL[o]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+            Bot
+            <select className={field} value={bot} onChange={(e) => setBot(e.target.value)}>
+              <option value="all">Hepsi</option>
+              {bots.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {filtering && posts.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {`Yüklenen ${posts.length} posttan ${shown.length} tanesi gösteriliyor.`}
+          {hasMore && ' Daha eskiler için alttan yükle.'}
+        </p>
+      )}
+
       {posts.length === 0 ? (
         <Card title="Henüz post yok">
           <p className="text-sm leading-relaxed text-muted-foreground">“Yeni post” sekmesinden ilk postunu gönderince burada görünür.</p>
         </Card>
+      ) : shown.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Bu süzgece uyan post yok.</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {posts.map((p) => (
+          {shown.map((p) => (
             <PostCard key={p.id} post={p} data={data} onChanged={reloadOlder} />
           ))}
         </ul>
