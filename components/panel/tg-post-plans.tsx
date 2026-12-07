@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { CalendarClock, ChevronLeft, ChevronRight, FileText, LayoutTemplate, Send, Trash2 } from 'lucide-react'
+import { CalendarClock, ChevronLeft, ChevronRight, FileText, LayoutTemplate, PencilLine, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
 import { Card, btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
@@ -324,6 +324,14 @@ function ScheduledCard({ plan, data, pending, run }: { plan: PlanRow; data: Post
           <Send className="size-4" aria-hidden="true" />
           Şimdi gönder
         </button>
+        <a
+          href={`/panel?b=telegram&s=post-new&zamanli=${plan.id}`}
+          className={cn(btnGhost, 'gap-1.5', busy && 'pointer-events-none opacity-50')}
+          aria-disabled={busy}
+        >
+          <PencilLine className="size-4" aria-hidden="true" />
+          Düzenle
+        </a>
         <button type="button" className={cn(btnGhost, 'gap-1.5')} disabled={busy} aria-expanded={editing} onClick={() => setEditing((open) => !open)}>
           <CalendarClock className="size-4" aria-hidden="true" />
           Zamanı değiştir

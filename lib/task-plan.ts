@@ -194,7 +194,7 @@ const ONCE_DETAIL: Partial<Record<TaskKind, string>> = {
 }
 
 /** Kinds that read the account as it stands; every other kind counts from the day the calendar starts. */
-const STATE_KINDS: TaskKind[] = ['telegram_link', 'social_link', 'social_follow', 'social_like', 'secret_code', 'manual', 'profile', 'sponsor_link']
+const STATE_KINDS: TaskKind[] = ['telegram_link', 'social_link', 'social_follow', 'social_like', 'secret_code', 'manual', 'profile', 'sponsor_link', 'aff_transfer']
 
 const SOCIAL_GROUPS = ['Hesap bağlama', 'Hesap doğrulama', 'Takip ve abonelik', 'Gönderi beğenisi', 'Gönderi yorumu', 'Telegram']
 

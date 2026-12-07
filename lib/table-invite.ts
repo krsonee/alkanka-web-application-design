@@ -135,11 +135,12 @@ export async function sendTableInvite(user: { id: string; name: string }, tableI
     const { getChatConfig } = await import('@/lib/telegram-chat')
     const chat = await getChatConfig()
     if (chat) {
-      const plain = `Oyuncu aranıyor! ${user.name} bir ${gameTitle} masası açtı${mode}. Bahis: ${table.stake} KC · Boş koltuk: ${Math.max(1, freeSeats)}. Katıl: ${link}`
+      const plain = `Oyuncu aranıyor! ${user.name} bir ${gameTitle} masası açtı${mode}. Bahis: ${table.stake} KC · Boş koltuk: ${Math.max(1, freeSeats)}.`
+      const buttons = JSON.stringify([{ text: 'KATIL', url: link }])
       await pool.query(
-        `INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin)
-         VALUES ($1, $2, NULL, $3, 'Jako', $4, 'site') ON CONFLICT DO NOTHING`,
-        [chat.chatId, chat.chatId === config.chatId ? sentId : null, user.id, plain],
+        `INSERT INTO tg_chat_messages (chat_id, tg_message_id, from_tg_id, user_id, author, text, origin, buttons)
+         VALUES ($1, $2, NULL, $3, 'Jako', $4, 'site', $5) ON CONFLICT DO NOTHING`,
+        [chat.chatId, chat.chatId === config.chatId ? sentId : null, user.id, plain, buttons],
       )
     }
   } catch (e) {

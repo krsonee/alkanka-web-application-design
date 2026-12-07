@@ -37,6 +37,7 @@ import {
   fillTemplate,
   finalText,
   hasButtons,
+  isoToLocal,
   localToIso,
   needsListener,
   plainText,
@@ -89,8 +90,16 @@ function partsOf(setContent: (fn: (prev: PostContent) => PostContent) => void) {
 
 /** A draft handed over by address (`?taslak=<no>`, e.g. a tournament announcement) opens in the form right away. */
 function useHandedDraft(data: PostCenterData) {
-  const asked = Number(useSearchParams().get('taslak'))
-  const [plan] = useState(() => (asked ? data.plans.find((p) => p.id === asked && p.kind === 'draft') : undefined))
+  const params = useSearchParams()
+  const draft = Number(params.get('taslak'))
+  const timed = Number(params.get('zamanli'))
+  const [plan] = useState(() =>
+    timed
+      ? data.plans.find((p) => p.id === timed && p.kind === 'scheduled')
+      : draft
+        ? data.plans.find((p) => p.id === draft && p.kind === 'draft')
+        : undefined,
+  )
   if (!plan) return undefined
   const bot = plan.botId && data.bots.some((b) => b.id === plan.botId) ? plan.botId : undefined
   // The channel may be saved as @name while the target list knows it by number; match either.
@@ -103,10 +112,16 @@ export function PostComposer({ data }: { data: PostCenterData }) {
   const handed = useHandedDraft(data)
   const [content, setContent] = useState<PostContent>(() => handed?.plan.content ?? EMPTY_POST)
   const [form, setForm] = useState(() => ({ key: 0, text: handed?.plan.content.text ?? '' }))
-  const [opened, setOpened] = useState<{ id: number; kind: 'draft' | 'template' } | null>(() => (handed ? { id: handed.plan.id, kind: 'draft' } : null))
+  const [opened, setOpened] = useState<{ id: number; kind: 'draft' | 'template' | 'scheduled' } | null>(() =>
+    handed ? { id: handed.plan.id, kind: handed.plan.kind === 'scheduled' ? 'scheduled' : 'draft' } : null,
+  )
   const [name, setName] = useState(() => handed?.plan.name ?? '')
-  const [later, setLater] = useState(false)
-  const [timing, setTiming] = useState<Timing>(NO_TIMING)
+  const [later, setLater] = useState(() => handed?.plan.kind === 'scheduled')
+  const [timing, setTiming] = useState<Timing>(() =>
+    handed?.plan.kind === 'scheduled'
+      ? { at: handed.plan.sendAt ? isoToLocal(handed.plan.sendAt) : '', repeat: handed.plan.repeat, graceMin: handed.plan.graceMin }
+      : NO_TIMING,
+  )
   const [botId, setBotId] = useState(() => handed?.bot ?? (data.bots.find((b) => data.targets.some((t) => t.botId === b.id)) ?? data.bots[0])?.id ?? 0)
   const [chatIds, setChatIds] = useState<string[]>(() => handed?.chats ?? [])
   const [checks, setChecks] = useState<TargetCheck[] | null>(null)
@@ -183,7 +198,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
       () => savePlanAction({ id: current?.kind === kind ? current.id : null, kind, name, botId: bot.id, chatIds: chosenIds, content }),
       (result) => result.ok && result.id && setOpened({ id: result.id, kind }),
     )
-  const draftId = current?.kind === 'draft' ? current.id : null
+  const draftId = current && current.kind !== 'template' ? current.id : null
   const send = async () => {
     if (!(await askConfirm(`Post şu ${chosen.length} hedefe gönderilsin mi: ${names}`))) return
     run(
@@ -232,7 +247,9 @@ export function PostComposer({ data }: { data: PostCenterData }) {
             <p className="min-w-0 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">
               {current.kind === 'template'
                 ? `“${openRow.name}” şablonu açık. Alanlarını doldurup gönder ya da şablonun kendisini değiştirip güncelle.`
-                : `“${openRow.name}” taslağı açık. Gönderince ya da zamanlayınca taslaklardan çıkar.`}
+                : current.kind === 'scheduled'
+                  ? `“${openRow.name}” zamanlı postu açık. Yazıyı, medyayı, butonları, hedefleri ya da zamanı değiştirip “3. Gönder” adımında yeniden zamanla; aynı post güncellenir, yenisi açılmaz.`
+                  : `“${openRow.name}” taslağı açık. Gönderince ya da zamanlayınca taslaklardan çıkar.`}
             </p>
             <button type="button" className={cn(btnGhost, 'gap-1.5')} disabled={pending} onClick={reset}>
               <FilePlus2 className="size-4" aria-hidden="true" />
