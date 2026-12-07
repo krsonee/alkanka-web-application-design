@@ -24,6 +24,8 @@ export type OkeyState = {
   okey: Okey
   hands: Tile[][]
   discards: Tile[][]
+  /** Tiles the player took from the floor: public, so the bot before the player can avoid feeding the same shape. */
+  taken?: Tile[]
 }
 
 /** Upper bound on player turns in one hand: 106 tiles cannot last longer, this only stops a hostile log. */
@@ -102,7 +104,8 @@ export function botStep(state: OkeyState, bot: number, rand: () => number): BotS
     h.push(deck.pop()!)
   }
   const win = findWinningDiscard(h, state.okey)
-  const out = win ? win.tile : chooseDiscard(h, state.okey, { seen: discards.flat(), rand })
+  const guard = bot === 3 ? { avoid: state.taken ?? [], safe: discards[0] } : {}
+  const out = win ? win.tile : chooseDiscard(h, state.okey, { seen: discards.flat(), rand, ...guard })
   const rest = h.filter((t) => t.id !== out.id)
   const next: OkeyState = {
     ...state,
@@ -147,7 +150,11 @@ export function replayOkey(seed: string, log: unknown): OkeyReplay {
       const pile = state.discards[3]
       if (!pile.length) return { outcome: 'invalid', turn }
       hand = [...hand, pile[pile.length - 1]]
-      state = { ...state, discards: state.discards.map((d, i) => (i === 3 ? d.slice(0, -1) : d)) }
+      state = {
+        ...state,
+        taken: [...(state.taken ?? []), pile[pile.length - 1]],
+        discards: state.discards.map((d, i) => (i === 3 ? d.slice(0, -1) : d)),
+      }
     }
     const tile = hand.find((t) => t.id === move.t)
     if (!tile) return { outcome: 'invalid', turn }

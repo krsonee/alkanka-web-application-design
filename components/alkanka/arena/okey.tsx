@@ -409,7 +409,13 @@ function OkeyTable({ finish, saveKey, bet, win: winPayout, leave, saved, seed }:
     const tile = pile[pile.length - 1]
     const nextDiscards = discards.map((d, i) => (i === 3 ? d.slice(0, -1) : d))
     playSound('tile')
-    setGame({ ...game, discards: nextDiscards, hands: [[...hand, tile], ...hands.slice(1)], drew: 'pile' })
+    setGame({
+      ...game,
+      discards: nextDiscards,
+      hands: [[...hand, tile], ...hands.slice(1)],
+      taken: [...(game.taken ?? []), tile],
+      drew: 'pile',
+    })
     if (slot != null) rack.placeAt(tile.id, slot)
     setSelected(tile.id)
     setFresh(tile.id)
