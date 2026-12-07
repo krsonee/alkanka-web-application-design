@@ -83,7 +83,6 @@ function DmPreview({ text, media, buttons }: { text: string; media: { path: stri
           ))}
         </div>
       ))}
-      <span className="truncate rounded-lg bg-foreground/10 px-2 py-2 text-center text-sm font-medium text-foreground">Bildirimleri kapat</span>
     </div>
   )
 }
@@ -281,7 +280,7 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
   return (
     <Card
       title="DM duyuru hazırla"
-      hint={'Duyuru, Telegram hesabını siteye bağlamış ve botu engellememiş bütün üyelere Canlı Sohbet botundan özel mesaj olarak gider. Her mesajın altına "Bildirimleri kapat" butonu kendiliğinden eklenir. Haftada 1-2 duyurudan fazlası şikâyete ve botun engellenmesine yol açar.'}
+      hint={'Duyuru, Telegram hesabını siteye bağlamış ve botu engellememiş bütün üyelere Canlı Sohbet botundan özel mesaj olarak gider. Haftada 1-2 duyurudan fazlası şikâyete ve botun engellenmesine yol açar.'}
     >
       {!data.botReady && (
         <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -424,7 +423,7 @@ function Composer({ data, bots }: { data: DmPanelData; bots: Bot[] }) {
                   {test.pending ? 'Gönderiliyor…' : 'Önce bana gönder'}
                 </button>
               </span>
-              <span>Mesaj sadece bu hesaba gider, listeye yazılmaz. Canlı Sohbet botuna daha önce /start yazmış olman gerekir. Denemedeki “Bildirimleri kapat” butonu bir şey yapmaz.</span>
+              <span>Mesaj sadece bu hesaba gider, listeye yazılmaz. Canlı Sohbet botuna daha önce /start yazmış olman gerekir.</span>
             </label>
             {test.note}
           </div>
