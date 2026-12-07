@@ -41,6 +41,24 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'dort-istek-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Telegram → Postlar → Zamanlı postlar · Görevler · Site hesap menüsü · Site sohbeti',
+    title: 'Zamanlı postu düzenleme, "Affiliate bağlantını Alkanka\'ya taşı" görevi, hesap menüsünde taşıma düğmesi, sohbette KATIL butonu',
+    summary: 'Zamanlı postlar sonradan düzenlenebiliyor. Görevlere sponsor seçilerek affiliate taşıma görevi eklenebiliyor. "İlk yardım" düğmesi "Affiliate\'ini taşı" adıyla hesap menüsüne taşındı. Sohbetteki masa davetlerinde uzun link yerine KATIL butonu çıkıyor.',
+    facts: [
+      { label: 'Taşıma görevinin sayılması', value: 'Seçilen sponsorda taşıma talebi panelde "Taşındı" olarak işaretlenince (Telegram → Destek → Affiliate taşıma)' },
+      { label: 'Görevin sponsoru', value: 'Görev formundaki "Sponsor" alanından seçilir; sponsor seçilmezse herhangi bir sponsorda tamamlanan taşıma sayılır' },
+    ],
+    body: [
+      'Zamanlı postlar: her kartta "Düzenle" düğmesi var. Post, Yeni post ekranında açılır. Yazıyı, medyayı, butonları, hedefleri ve zamanı değiştirip "3. Gönder" adımında yeniden zamanla. Aynı kayıt güncellenir, ikinci bir post açılmaz. "Şimdi gönder" dersen zamanlı kayıt listeden kalkar.',
+      'Görevler: görev türlerine "Affiliate bağlantını Alkanka\'ya taşı" eklendi. Görev eklerken "Sponsor" alanında sponsor adları listelenir.',
+      'Sitede sol alttaki "İlk yardım" düğmesi kaldırıldı. Aynı işlem artık kullanıcı adına basınca açılan menüde, "Mesajlarım" satırının hemen üstünde, el sıkışma simgesiyle "Affiliate\'ini taşı" adıyla duruyor.',
+      'Site sohbetinde "Oyuncu aranıyor" mesajında masa linki yazı olarak değil, kalın ve altı çizili "KATIL" butonu olarak gösterilir. Telegram\'a giden mesaj değişmedi.',
+    ],
+  },
+  {
     id: 'oto-cevap-kural-duzeni-2026-12-07',
     date: '2026-12-07',
     kind: 'gelistirme',

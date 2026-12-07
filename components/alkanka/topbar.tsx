@@ -17,6 +17,7 @@ import { MemberRank } from './kp/member-rank'
 import { SiteSearch, type SearchSponsor } from './site-search'
 import { RadioPlayer } from './radio-player'
 import { CemberButton } from './cember/cember-pill'
+import { AffTransferMenuItem } from './aff-transfer-button'
 import type { SocialLinks } from '@/lib/social-shared'
 import type { TelegramLinks } from './data'
 
@@ -178,7 +179,8 @@ function AccountMenu() {
               </div>
             )}
           </div>
-          <div className="p-1.5 pb-0">
+          <div className="flex flex-col p-1.5 pb-0">
+            <AffTransferMenuItem onPick={() => setOpen(false)} />
             <Link
               role="menuitem"
               href="/profil?sekme=mesajlar"

@@ -29,7 +29,7 @@ export function ChatButtons({ buttons }: { buttons: ChatButton[] }) {
           {...OUTSIDE}
           className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-border bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground transition-colors hover:border-primary hover:text-primary"
         >
-          <span className="truncate">{b.text}</span>
+          <span className="truncate font-bold underline underline-offset-2">{b.text}</span>
           <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
         </a>
       ))}

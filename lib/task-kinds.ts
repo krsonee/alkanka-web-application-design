@@ -7,6 +7,7 @@ export type TaskKind =
   | 'games_distinct'
   | 'sponsor_visit'
   | 'sponsor_link'
+  | 'aff_transfer'
   | 'invite'
   | 'invite_active'
   | 'social_link'
@@ -54,6 +55,7 @@ export const TASK_KINDS: { value: TaskKind; label: string; param: KindParam; cou
   { value: 'games_distinct', label: 'Farklı oyun oyna', param: 'games', counted: true, hint: 'Dönem içinde oynanan farklı oyun sayısı. Oyun grubu seçersen sadece o gruptaki oyunlar sayılır.' },
   { value: 'sponsor_visit', label: 'Sponsor siteye git', param: 'site', counted: true, hint: 'Üye sitedeki "Git" butonuyla (affiliate linkin) siteye gidince sayılır.' },
   { value: 'sponsor_link', label: 'Sponsor hesabı bağla', param: 'site', counted: true, hint: 'Üyenin sponsor hesabı panelde onaylanınca sayılır. Hedef 3 = 3 farklı sponsor.' },
+  { value: 'aff_transfer', label: 'Affiliate bağlantını Alkanka’ya taşı', param: 'site', counted: true, hint: 'Üyenin affiliate taşıma talebi panelde (Telegram → Destek → Affiliate taşıma) "Taşındı" yapılınca sayılır. Sponsor seçersen sadece o sponsordaki taşıma sayılır. Hedef 3 = 3 farklı sponsor.' },
   { value: 'invite', label: 'Arkadaş davet et', param: null, counted: true, hint: 'Davet linkiyle kayıt olan üyeler sayılır.' },
   { value: 'invite_active', label: 'Aktif davet', param: null, counted: true, hint: 'Davet ettiği ve en az bir oyun oynamış üyeler sayılır.' },
   { value: 'social_link', label: 'Sosyal hesap doğrula', param: 'platform', counted: false, hint: 'Üyenin sosyal hesabı doğrulanınca tamamlanır.' },

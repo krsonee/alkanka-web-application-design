@@ -1,31 +1,52 @@
 'use client'
 
-import { useState, useTransition } from 'react'
-import { usePathname } from 'next/navigation'
+import { useEffect, useState, useTransition } from 'react'
 import useSWR from 'swr'
-import { LifeBuoy, Send, X } from 'lucide-react'
+import { Handshake, Send, X } from 'lucide-react'
 import { startTransfer, transferOptions } from '@/app/actions/aff-transfer'
 import { useEscape } from '@/lib/use-escape'
 
+const OPEN_EVENT = 'alk:aff-transfer-open'
+
+function useTransferOptions() {
+  return useSWR('aff-transfer-options', () => transferOptions(), { revalidateOnFocus: false })
+}
+
+/** Row in the account menu, right above "Mesajlarım". Opens the dialog mounted in the site layout. */
+export function AffTransferMenuItem({ onPick }: { onPick: () => void }) {
+  const { data } = useTransferOptions()
+  if (!data?.enabled) return null
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onPick()
+        window.dispatchEvent(new Event(OPEN_EVENT))
+      }}
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+    >
+      <Handshake className="size-4 text-primary" aria-hidden="true" />
+      <span className="flex-1">Affiliate&apos;ini taşı</span>
+    </button>
+  )
+}
+
 export function AffTransferButton() {
-  const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  const { data } = useSWR('aff-transfer-options', () => transferOptions(), { revalidateOnFocus: false })
+  const { data } = useTransferOptions()
   useEscape(open, () => setOpen(false))
 
-  if (!data?.enabled || pathname?.startsWith('/oyunlar/') || pathname?.startsWith('/oyna/')) return null
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener(OPEN_EVENT, show)
+    return () => window.removeEventListener(OPEN_EVENT, show)
+  }, [])
+
+  if (!data?.enabled) return null
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        className="fixed left-3 z-40 inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground shadow-lg bottom-[calc(6.5rem+var(--safe-bottom)+var(--app-banner-h,0px)+var(--guest-gate-h,0px))] lg:bottom-6"
-      >
-        <LifeBuoy className="size-5 text-primary" aria-hidden="true" />
-        İlk yardım
-      </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 p-3 sm:items-center" onClick={() => setOpen(false)}>
           <div
