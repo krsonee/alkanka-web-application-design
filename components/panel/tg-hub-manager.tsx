@@ -3,7 +3,7 @@
 
 import { useState, useTransition } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import { Check, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { MirrorBot } from '@/lib/telegram-mirror'
 import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MINUTES_RANGE, CAPTCHA_MODES, RAID_BAN_MINUTES, RAID_BAN_MINUTES_RANGE, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
 import type { HubConfig, HubGroup, HubStats, KnownChat, LeaderRow, LockRow, LogPage, QuietRow, ReplyRule, SponsorSupportStat, TicketRow } from '@/lib/tg-hub-shared'
@@ -20,7 +20,11 @@ import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/t
 import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
 import { ButtonRows } from '@/components/panel/tg-button-rows'
 import { ImageField } from '@/components/panel/image-field'
-import { withPresets } from '@/lib/tg-hub-shared'
+import { PRESET_RULES, withPresets } from '@/lib/tg-hub-shared'
+
+function blankRule(): ReplyRule {
+  return { id: Math.random().toString(36).slice(2, 10).padEnd(6, '0'), enabled: true, words: [], text: '', buttons: [], rich: [] }
+}
 import { SponsorReplyList } from '@/components/panel/tg-sponsor-reply'
 import { StartMessagesCard } from '@/components/panel/tg-start-panel'
 import { ShieldSection } from '@/components/panel/tg-shield-panel'
@@ -577,19 +581,58 @@ const SUPPORT_VIEWS: { id: SupportView; label: string; hint: string; setup?: boo
 const replyArea = 'min-h-20 rounded-lg border border-border bg-background p-3 text-sm text-foreground'
 
 /** Keeps the trigger words as typed text, so a comma or a space can be entered before the next word exists. */
-function ReplyRuleEditor({ rule, index, onChange, onRemove }: { rule: ReplyRule; index: number; onChange: (patch: Partial<ReplyRule>) => void; onRemove: () => void }) {
+function ReplyRuleEditor({
+  rule,
+  index,
+  total,
+  canCopy,
+  onChange,
+  onRemove,
+  onMove,
+  onCopy,
+}: {
+  rule: ReplyRule
+  index: number
+  total: number
+  canCopy: boolean
+  onChange: (patch: Partial<ReplyRule>) => void
+  onRemove: () => void
+  onMove: (step: -1 | 1) => void
+  onCopy: () => void
+}) {
   const [words, setWords] = useState(rule.words.join(', '))
+  const tool = 'inline-flex size-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40'
+  const title = rule.words.length ? rule.words.slice(0, 3).join(', ') : 'yeni kural'
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
           <input type="checkbox" className="size-4 accent-primary" checked={rule.enabled} onChange={(e) => onChange({ enabled: e.target.checked })} />
-          {index + 1}. kural açık
+          <span className="truncate">
+            {index + 1}. kural açık <span className="font-normal text-muted-foreground">({title})</span>
+          </span>
         </label>
-        <button type="button" className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive hover:underline" onClick={onRemove}>
-          <Trash2 className="size-3.5" aria-hidden="true" />
-          Kuralı sil
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={tool} disabled={index === 0} onClick={() => onMove(-1)} aria-label={`${index + 1}. kuralı yukarı taşı`} title="Yukarı taşı">
+            <ArrowUp className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" className={tool} disabled={index === total - 1} onClick={() => onMove(1)} aria-label={`${index + 1}. kuralı aşağı taşı`} title="Aşağı taşı">
+            <ArrowDown className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" className={tool} disabled={!canCopy} onClick={onCopy} aria-label={`${index + 1}. kuralın kopyasını oluştur`} title="Kopyala">
+            <Copy className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs font-medium text-destructive hover:bg-destructive/10"
+            onClick={() => {
+              if (window.confirm(`${index + 1}. kural (${title}) silinsin mi? Kaydet'e basınca kalıcı olur.`)) onRemove()
+            }}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            Sil
+          </button>
+        </div>
       </div>
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Tetikleyici kelimeler (virgülle ayır, en fazla {REPLY_WORD_MAX})
@@ -631,6 +674,7 @@ function AutoReplySection({ d }: { d: TgHubData }) {
   const r = cfg.autoReply
   const set = (patch: Partial<HubConfig['autoReply']>) => setCfg((c) => ({ ...c, autoReply: { ...c.autoReply, ...patch } }))
   const setRule = (id: string, patch: Partial<ReplyRule>) => set({ rules: r.rules.map((rule) => (rule.id === id ? { ...rule, ...patch } : rule)) })
+  const missingPresets = PRESET_RULES.filter((p) => !r.rules.some((x) => x.id === p.id))
   const setWelcome = (patch: Partial<HubConfig['autoReply']['welcome']>) => set({ welcome: { ...r.welcome, ...patch } })
   const area = replyArea
   const [view, setView] = useState<'site' | 'sponsor' | 'rules' | 'welcome'>('site')
@@ -723,21 +767,58 @@ function AutoReplySection({ d }: { d: TgHubData }) {
         title={`Kendi kuralların (${r.rules.length}/${REPLY_RULE_MAX})`}
         hint="Kelime, mesajdaki bir kelimenin başında geçerse cevap gider: 'bonus' yazarsan 'bonuslar' da tetikler, 'abonus' tetiklemez. Büyük-küçük harf ve Türkçe karakter fark etmez. Birden çok kural uyarsa listede üstteki kazanır. Kendi kuralların, yukarıdaki 'site' ve 'sponsor' cevaplarından önce bakılır. Bu cevaplar da 10 dakika sonra silinir."
       >
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={`${btnGhost} gap-1.5`} disabled={r.rules.length >= REPLY_RULE_MAX} onClick={() => set({ rules: [blankRule(), ...r.rules] })}>
+            <Plus className="size-4" aria-hidden="true" />
+            Yeni kural (en üste)
+          </button>
+          {missingPresets.length > 0 && (
+            <button
+              type="button"
+              className={`${btnGhost} gap-1.5`}
+              disabled={r.rules.length >= REPLY_RULE_MAX}
+              onClick={() => set({ rules: [...r.rules, ...missingPresets.slice(0, REPLY_RULE_MAX - r.rules.length)] })}
+            >
+              <RotateCcw className="size-4" aria-hidden="true" />
+              Silinen hazır kuralları geri getir ({missingPresets.map((p) => p.words[0]).join(', ')})
+            </button>
+          )}
+          <span className="text-xs text-muted-foreground">
+            {r.rules.length >= REPLY_RULE_MAX ? `Sınır doldu: en fazla ${REPLY_RULE_MAX} kural. Yeni kural için birini sil.` : 'Ekleme, silme ve sıra değişikliği Kaydet’e basınca geçerli olur. Kelimesi ve cevabı boş kalan kural kaydedilmez.'}
+          </span>
+        </div>
+        {r.rules.length === 0 && <p className="text-sm text-muted-foreground">Henüz kural yok. Yukarıdaki düğmeyle ilk kuralını ekle.</p>}
         {r.rules.length > 0 && (
           <ul className="flex flex-col gap-3">
             {r.rules.map((rule, i) => (
-              <ReplyRuleEditor key={rule.id} rule={rule} index={i} onChange={(patch) => setRule(rule.id, patch)} onRemove={() => set({ rules: r.rules.filter((x) => x.id !== rule.id) })} />
+              <ReplyRuleEditor
+                key={rule.id}
+                rule={rule}
+                index={i}
+                total={r.rules.length}
+                canCopy={r.rules.length < REPLY_RULE_MAX}
+                onChange={(patch) => setRule(rule.id, patch)}
+                onRemove={() => set({ rules: r.rules.filter((x) => x.id !== rule.id) })}
+                onMove={(step) => {
+                  const next = [...r.rules]
+                  const to = i + step
+                  if (to < 0 || to >= next.length) return
+                  ;[next[i], next[to]] = [next[to], next[i]]
+                  set({ rules: next })
+                }}
+                onCopy={() => {
+                  const next = [...r.rules]
+                  next.splice(i + 1, 0, { ...rule, id: blankRule().id, enabled: false, rich: rule.rich ? [...rule.rich] : [], buttons: [...rule.buttons], words: [...rule.words] })
+                  set({ rules: next })
+                }}
+              />
             ))}
           </ul>
         )}
-        {r.rules.length < REPLY_RULE_MAX && (
-          <button
-            type="button"
-            className={`${btnGhost} gap-1.5 self-start`}
-            onClick={() => set({ rules: [...r.rules, { id: Math.random().toString(36).slice(2, 10).padEnd(6, '0'), enabled: true, words: [], text: '', buttons: [], rich: [] }] })}
-          >
+        {r.rules.length > 0 && r.rules.length < REPLY_RULE_MAX && (
+          <button type="button" className={`${btnGhost} gap-1.5 self-start`} onClick={() => set({ rules: [...r.rules, blankRule()] })}>
             <Plus className="size-4" aria-hidden="true" />
-            Kural ekle
+            Kural ekle (en alta)
           </button>
         )}
       </Card>

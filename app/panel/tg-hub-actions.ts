@@ -193,9 +193,20 @@ function sponsorItems(raw: unknown): SponsorReplyItem[] {
 
 const RULE_ID = /^[a-z0-9]{4,16}$/i
 
+/** A rule added in the panel but never filled in: dropped on save instead of blocking the whole form. */
+function untouchedRule(rule: Partial<ReplyRule> | undefined): boolean {
+  return (
+    !list(rule?.words, REPLY_WORD_MAX + 1).length &&
+    !String(rule?.text ?? '').trim() &&
+    !String(rule?.photo ?? '').trim() &&
+    !(Array.isArray(rule?.rich) && rule.rich.some((row) => String(row?.text ?? '').trim() || String(row?.url ?? '').trim())) &&
+    !(Array.isArray(rule?.buttons) && rule.buttons.some((b) => String(b?.text ?? '').trim() || String(b?.url ?? '').trim()))
+  )
+}
+
 function replyRules(raw: unknown): ReplyRule[] {
   const seen = new Set<string>()
-  return (Array.isArray(raw) ? (raw as Partial<ReplyRule>[]) : []).slice(0, REPLY_RULE_MAX).map((rule) => {
+  return (Array.isArray(raw) ? (raw as Partial<ReplyRule>[]) : []).filter((rule) => !untouchedRule(rule)).slice(0, REPLY_RULE_MAX).map((rule) => {
     // The id names the rule's cooldown slot, so two rules must never share one.
     let id = RULE_ID.test(String(rule?.id ?? '')) ? String(rule.id) : ''
     if (!id || seen.has(id)) id = crypto.randomUUID().replace(/-/g, '').slice(0, 10)
@@ -221,7 +232,7 @@ function replyPhoto(value: unknown) {
 
 /** What would be lost or left unusable on save, in words; null when the form can be stored as it is. */
 function autoReplyProblem(r: HubConfig['autoReply'] | undefined): string | null {
-  const rules = Array.isArray(r?.rules) ? r.rules : []
+  const rules = (Array.isArray(r?.rules) ? r.rules : []).filter((rule) => !untouchedRule(rule))
   if (rules.length > REPLY_RULE_MAX) return `En fazla ${REPLY_RULE_MAX} oto cevap kuralı olabilir.`
   for (const [i, rule] of rules.entries()) {
     const label = `${i + 1}. oto cevap kuralı`
