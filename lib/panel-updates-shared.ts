@@ -70,7 +70,7 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       'Onaylayanlar: o sponsorun destek grubundaki yetkililer ya da panelde Telegram moderasyon yetkisi olan personel.',
       'Kapalıyken sitede "İlk yardım" düğmesi ve botta "Affiliate taşıma" butonu görünmez.',
     ],
-    where: { label: 'Affiliate taşıma', href: '/panel?b=telegram&s=support' },
+    where: { label: 'Affiliate taşıma', href: '/panel?b=telegram' },
   },
   {
     id: '2026-12-07-bot-gucu-ayari',
