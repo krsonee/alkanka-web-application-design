@@ -1160,6 +1160,79 @@ function OverviewSection({ d }: { d: TgHubData }) {
   )
 }
 
+// --- Attack protection -----------------------------------------------------------
+
+const RAID_DEFAULT_JOINS = 10
+
+/** Every protection against bot attacks in one place, with one switch that turns them all on or off. */
+function AttackSection({ d }: { d: TgHubData }) {
+  const [cfg, setCfg] = useState(d.hub)
+  const a = useAction()
+  const g = cfg.guard
+  const set = (patch: Partial<HubConfig['guard']>) => setCfg((c) => ({ ...c, guard: { ...c.guard, ...patch } }))
+  const parts = [g.captcha, g.casCheck, g.impersonation, g.raidJoins > 0]
+  const onCount = parts.filter(Boolean).length
+  const allOn = g.enabled && onCount === parts.length
+  const switchAll = (on: boolean) =>
+    set(
+      on
+        ? { enabled: true, captcha: true, casCheck: true, impersonation: true, raidJoins: g.raidJoins > 0 ? g.raidJoins : RAID_DEFAULT_JOINS }
+        : { captcha: false, casCheck: false, impersonation: false, raidJoins: 0 },
+    )
+  const ready = Boolean(d.hub.guardBotId && d.hub.groups.length)
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h3 className="text-base font-semibold text-foreground">Saldırı botlarına karşı koruma</h3>
+          <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+            {`Şu an ${g.enabled ? `${onCount}/${parts.length} koruma açık` : 'bekçi kapalı, hiçbir koruma çalışmıyor'}. Tek düğmeyle hepsini aç ya da kapat, aşağıdan tek tek de ayarlayabilirsin. Kaydetmeden gruba yansımaz.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-pressed={allOn}
+          onClick={() => switchAll(!allOn)}
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl px-5 text-sm font-semibold ${allOn ? 'border border-border bg-background text-foreground' : 'bg-primary text-primary-foreground'}`}
+        >
+          {allOn ? 'Hepsini kapat' : 'Hepsini aç'}
+        </button>
+      </div>
+      {!ready && (
+        <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm leading-relaxed text-foreground">
+          Bekçi botu ya da korunan grup seçilmemiş: korumalar açık olsa da çalışmaz. Grup ayarları &rarr; Kurulum sekmesinden bekçi botunu ve grupları seç.
+        </p>
+      )}
+      <Card title="Korumalar">
+        <div className="grid gap-2 md:grid-cols-2">
+          <Toggle label="Bekçi açık" hint="Kapalıyken bot gruplarda hiçbir şeye dokunmaz (küfür ve link süzgeçleri de durur)." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
+          <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${CAPTCHA_MINUTES} dakika içinde doğrulamazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
+          <Toggle label="Bilinen spam hesap kontrolü" hint="Dünya çapındaki spam listesindeki hesaplar girer girmez banlanır." checked={g.casCheck} onChange={(v) => set({ casCheck: v })} />
+          <Toggle label="Sahte yönetici koruması" hint="Adında Alkanka, admin, destek geçen yönetici taklitçileri engellenir." checked={g.impersonation} onChange={(v) => set({ impersonation: v })} />
+        </div>
+        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          Doğrulama türü
+          <select className={input} value={g.captchaMode} disabled={!g.captcha} onChange={(e) => set({ captchaMode: e.target.value as HubConfig['guard']['captchaMode'] })}>
+            {CAPTCHA_MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <NumberField label={`Baskın koruması: 1 dakikada bu sayıdan fazla kişi girerse sonraki gelenler ${RAID_BAN_MINUTES} dakikalığına çıkarılır (0 = kapalı)`} value={g.raidJoins} onChange={(v) => set({ raidJoins: v })} suffix="kişi" />
+        <p className="text-xs leading-relaxed text-muted-foreground">Grup kilidi, toplu üye ekleme, yorum kalkanı, sessiz saatler ve tepki seli Grup ayarları &rarr; Koruma sekmesinde.</p>
+      </Card>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <button type="button" className={btn} disabled={a.pending} onClick={() => a.run(() => saveHubSettings(cfg))}>
+          {a.pending ? 'Kaydediliyor…' : 'Saldırı korumasını kaydet'}
+        </button>
+        {a.note}
+      </div>
+    </div>
+  )
+}
+
 export function TgHubManager({ data }: { data: TgHubData }) {
   const openTickets = data.tickets.filter((t) => t.status === 'open' || t.status === 'claimed').length
   const { setup } = useTgAccess()
@@ -1179,6 +1252,13 @@ export function TgHubManager({ data }: { data: TgHubData }) {
     },
     { id: 'hub-log', group: HUB_DAILY, label: 'Kayıtlar', content: <LogSection initial={data.log} groups={groups} /> },
     { id: 'hub-clean', group: HUB_DAILY, label: 'Temizlik', content: <CleanupSection d={data} /> },
+    setup && {
+      id: 'hub-attack',
+      group: HUB_SETTINGS,
+      label: 'Saldırı koruması',
+      status: data.hub.guard.enabled && (data.hub.guard.captcha || data.hub.guard.raidJoins > 0) ? ('on' as const) : ('idle' as const),
+      content: <AttackSection key={rev} d={data} />,
+    },
     setup && {
       id: 'hub-setup',
       group: HUB_SETTINGS,

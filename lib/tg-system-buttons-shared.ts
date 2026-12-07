@@ -58,6 +58,33 @@ export type SupportMenu = {
   sponsorOrder?: string[]
   /** The topic step's buttons; empty means the Support settings' categories. */
   topics?: string[]
+  /** Hides the general (non-sponsor) button. */
+  generalHidden?: boolean
+  /** Look of the affiliate transfer button (shown only while transfers are switched on). */
+  affText?: string
+  affStyle?: ButtonStyle
+  affEmoji?: string
+  /** Extra link buttons the team adds under the site step. */
+  links?: MenuLink[]
+  linkPerRow?: number
+}
+
+export type MenuLink = { text: string; url: string; style?: ButtonStyle; emoji?: string }
+
+export const MENU_LINKS_MAX = 20
+export const MENU_PER_ROW_MAX = 8
+export const DEFAULT_AFF_TEXT = 'Affiliate taşıma (Alkanka güvencesi)'
+
+/** A link the bot can put on a button: web addresses and Telegram links only. */
+export function cleanMenuUrl(value: unknown) {
+  const url = String(value ?? '').trim().slice(0, 500)
+  if (/^tg:\/\/\S+$/i.test(url)) return url
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : ''
+  } catch {
+    return ''
+  }
 }
 
 export type SponsorButton = { text?: string; style?: ButtonStyle; emoji?: string; hidden?: boolean }
@@ -102,7 +129,7 @@ export const DEFAULT_MENU: SupportMenu = {
 
 const perRow = (value: unknown, fallback: number) => {
   const n = Math.round(Number(value))
-  return n >= 1 && n <= 3 ? n : fallback
+  return n >= 1 && n <= MENU_PER_ROW_MAX ? n : fallback
 }
 
 export function cleanMenu(input: unknown): SupportMenu {
@@ -146,6 +173,31 @@ export function cleanMenu(input: unknown): SupportMenu {
     const topics = [...new Set(r.topics.map((t) => String(t).trim().slice(0, BUTTON_TEXT_MAX)).filter(Boolean))].slice(0, MENU_TOPICS_MAX)
     if (topics.length) menu.topics = topics
   }
+  if (r.generalHidden === true) menu.generalHidden = true
+  const affText = String(r.affText ?? '').trim().slice(0, BUTTON_TEXT_MAX)
+  const affStyle = cleanStyle(r.affStyle)
+  const affEmoji = cleanEmojiId(r.affEmoji)
+  if (affText) menu.affText = affText
+  if (affStyle) menu.affStyle = affStyle
+  if (affEmoji) menu.affEmoji = affEmoji
+  if (Array.isArray(r.links)) {
+    const links: MenuLink[] = []
+    for (const raw of r.links.slice(0, MENU_LINKS_MAX)) {
+      const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+      const text = String(b.text ?? '').trim().slice(0, BUTTON_TEXT_MAX)
+      const url = cleanMenuUrl(b.url)
+      if (!text || !url) continue
+      const link: MenuLink = { text, url }
+      const style = cleanStyle(b.style)
+      const emoji = cleanEmojiId(b.emoji)
+      if (style) link.style = style
+      if (emoji) link.emoji = emoji
+      links.push(link)
+    }
+    if (links.length) menu.links = links
+  }
+  const linkPerRow = Math.round(Number(r.linkPerRow))
+  if (linkPerRow >= 1 && linkPerRow <= MENU_PER_ROW_MAX && linkPerRow !== 1) menu.linkPerRow = linkPerRow
   return menu
 }
 

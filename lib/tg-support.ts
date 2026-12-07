@@ -3,7 +3,7 @@ import { generateText } from 'ai'
 import { rows, sql } from '@/lib/db'
 import { botToken, callBot } from '@/lib/telegram-mirror'
 import { getSupportMenu, systemButton } from '@/lib/tg-system-buttons'
-import { DEFAULT_MENU, inRows, menuSponsors, menuTopics } from '@/lib/tg-system-buttons-shared'
+import { DEFAULT_AFF_TEXT, DEFAULT_MENU, inRows, menuSponsors, menuTopics } from '@/lib/tg-system-buttons-shared'
 import { decor } from '@/lib/tg-buttons'
 import type { TgMessage } from '@/lib/telegram-chat'
 import { ensureHubTables, getHub, modLog, saveHub, who, type TgCallback, type TgUser } from '@/lib/tg-hub'
@@ -127,9 +127,12 @@ async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: num
     })),
     menu.sponsorPerRow,
   )
-  buttons.push([{ text: menu.generalText, callback_data: 'sp:-1', ...decor({ style: menu.generalStyle, emoji: menu.generalEmoji }) }])
+  if (!menu.generalHidden) buttons.push([{ text: menu.generalText, callback_data: 'sp:-1', ...decor({ style: menu.generalStyle, emoji: menu.generalEmoji }) }])
   const { getTransferSettings } = await import('@/lib/aff-transfer')
-  if ((await getTransferSettings().catch(() => null))?.enabled) buttons.push([{ text: 'Affiliate taşıma (Alkanka güvencesi)', callback_data: 'af:go' }])
+  if ((await getTransferSettings().catch(() => null))?.enabled)
+    buttons.push([{ text: menu.affText || DEFAULT_AFF_TEXT, callback_data: 'af:go', ...decor({ style: menu.affStyle, emoji: menu.affEmoji }) }])
+  for (const row of inRows(menu.links ?? [], menu.linkPerRow ?? 1))
+    buttons.push(row.map((l) => ({ text: l.text, url: l.url, ...decor({ style: l.style, emoji: l.emoji }) })) as unknown as (typeof buttons)[number])
   await setState(tgId, { step: 'sponsor' })
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
