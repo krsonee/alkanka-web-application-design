@@ -255,6 +255,25 @@ function liveOuts(rest: Tile[], ok: Okey, seen: Tile[]) {
   return outs
 }
 
+const WIN_WEIGHT = 3
+const NEAR_WIN = 11
+
+/** Unseen copies of tiles that would finish a 14-tile hand outright; only worth counting once the hand is close. */
+function winningOuts(rest: Tile[], ok: Okey, seen: Tile[]) {
+  if (meldTiles(rest, ok) < NEAR_WIN && pairShape(rest, ok) < 6) return 0
+  const gone = Array.from({ length: 4 }, () => Array(14).fill(0))
+  for (const t of [...rest, ...seen]) if (!t.fake) gone[t.color][t.num]++
+  let outs = 0
+  for (let c = 0; c < 4; c++)
+    for (let n = 1; n <= 13; n++) {
+      if (c === ok.color && n === ok.num) continue
+      const left = 2 - gone[c][n]
+      if (left <= 0) continue
+      if (findWinningDiscard([...rest, { id: -1, color: c, num: n }], ok, -1)) outs += left
+    }
+  return outs
+}
+
 function bestAfterDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts) {
   const pool = hand.filter((t) => t.id !== opts.exclude && !isJoker(t, ok))
   const options = pool.length ? pool : hand.filter((t) => t.id !== opts.exclude)
@@ -266,7 +285,8 @@ function bestAfterDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts) {
     })
     .sort((a, b) => b.v - a.v)
   if (ranked.length && ranked[0].rest.length === 14)
-    for (const r of ranked.slice(0, 4)) r.v += liveOuts(r.rest, ok, opts.seen ?? []) * OUT_WEIGHT
+    for (const r of ranked.slice(0, 4))
+      r.v += liveOuts(r.rest, ok, opts.seen ?? []) * OUT_WEIGHT + winningOuts(r.rest, ok, opts.seen ?? []) * WIN_WEIGHT
   let tile = options[0] ?? hand[0]
   let value = -Infinity
   for (const { t, v } of ranked) {
@@ -320,7 +340,8 @@ export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey, seen: Tile[] = 
   if (findWinningDiscard(grown, ok, tile.id)) return true
   if (hand.length !== 14) return tileScore(tile, grown, ok) >= 5.5
   const taken = bestAfterDiscard(grown, ok, { exclude: tile.id, seen, rand }).value
-  const kept = handValue(hand, ok) + liveOuts(hand, ok, [...seen, tile]) * OUT_WEIGHT
+  const kept =
+    handValue(hand, ok) + liveOuts(hand, ok, [...seen, tile]) * OUT_WEIGHT + winningOuts(hand, ok, [...seen, tile]) * WIN_WEIGHT
   return taken > kept + 2.5
 }
 
