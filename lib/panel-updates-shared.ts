@@ -41,6 +41,20 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-okey-bot-savunma',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Oyunlar → Okey (bota karşı masa)',
+    title: 'Okey botları zorlaştı: oyuncudan önceki bot artık oyuncuya işine yarayacak taşı vermiyor',
+    summary:
+      'Oyuncu sadece kendisinden önceki botun attığı taşı yerden alabilir. Bu bot artık oyuncunun yerden topladığı taşları takip eder; o taşlara uyan (aynı renkte yakın sayı ya da aynı sayı) taşı atmaktan kaçınır, oyuncunun kendi attığı taşlara benzeyen güvenli taşları tercih eder. Bot oyuncunun eline bakmaz, sadece masada herkesin gördüğü taşları kullanır. Deste, dağıtım ve ödeme değişmedi.',
+    facts: [
+      { label: 'Ölçüm', value: 'Aynı 80 elde aynı oyuncu modeli: eski botlara karşı %28,7, yeni botlara karşı %25,0 kazandı' },
+      { label: 'Ayar', value: 'Kodda sabit; panelde bot gücü ayarı yok' },
+      { label: 'Kazanç çarpanı ve ödeme', value: 'Değişmedi' },
+    ],
+  },
+  {
     id: '2026-12-07-sponsor-hesap-ve-aff-zorunlu',
     date: '2026-12-07',
     kind: 'yeni',

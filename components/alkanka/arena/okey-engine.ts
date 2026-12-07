@@ -225,7 +225,7 @@ function handValue(hand: Tile[], ok: Okey) {
 }
 
 /** `rand` makes the small tie-breaking noise reproducible, so the server can replay a bot table exactly. */
-type DiscardOpts = { exclude?: number | null; avoid?: Tile[]; seen?: Tile[]; rand?: () => number }
+type DiscardOpts = { exclude?: number | null; avoid?: Tile[]; safe?: Tile[]; seen?: Tile[]; rand?: () => number }
 
 const OUT_WEIGHT = 0.5
 
@@ -262,7 +262,7 @@ function bestAfterDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts) {
   const ranked = options
     .map((t) => {
       const rest = hand.filter((x) => x.id !== t.id)
-      return { t, rest, v: handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + rand() * 0.05 }
+      return { t, rest, v: handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + safeBonus(t, opts.safe, ok) + rand() * 0.05 }
     })
     .sort((a, b) => b.v - a.v)
   if (ranked.length && ranked[0].rest.length === 14)
@@ -285,10 +285,28 @@ function feedRisk(t: Tile, taken: Tile[], ok: Okey) {
   for (const o of taken) {
     if (isJoker(o, ok)) continue
     const w = valueOf(o, ok)
-    if (w.color === v.color && Math.abs(w.num - v.num) <= 2) risk += 2.5
-    else if (w.num === v.num && w.color !== v.color) risk += 2.5
+    const d = Math.abs(w.num - v.num)
+    if (w.color === v.color && d === 1) risk += 4.5
+    else if (w.color === v.color && d === 2) risk += 3
+    else if (w.color === v.color && d === 0) risk += 3
+    else if (w.num === v.num) risk += 4
   }
-  return Math.min(risk, 6)
+  return Math.min(risk, 11)
+}
+
+/** A tile the player already threw away (same tile, or its neighbours in that colour) is unlikely to be picked up. */
+function safeBonus(t: Tile, thrown: Tile[] | undefined, ok: Okey) {
+  if (!thrown?.length) return 0
+  const v = valueOf(t, ok)
+  let bonus = 0
+  for (const o of thrown) {
+    if (isJoker(o, ok)) continue
+    const w = valueOf(o, ok)
+    if (w.color === v.color && w.num === v.num) bonus += 2
+    else if (w.color === v.color && Math.abs(w.num - v.num) === 1) bonus += 0.8
+    else if (w.num === v.num) bonus += 0.8
+  }
+  return Math.min(bonus, 3)
 }
 
 export function chooseDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts = {}): Tile {
