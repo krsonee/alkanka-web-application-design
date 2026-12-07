@@ -41,6 +41,38 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-aff-tasima-onarim',
+    date: '2026-12-07',
+    kind: 'duzeltme',
+    area: 'Telegram → Destek → Affiliate taşıma',
+    title: 'Affiliate taşıma düzeltildi: bot butonları çalışıyor, girişsiz talep, açma ayarı en üstte',
+    summary:
+      'Destek botundaki taşıma butonları basınca hiçbir şey yapmıyordu, sitedeki "İlk yardım" düğmesi sürekli giriş istiyordu ve aç/kapa ayarı listenin altında kalıyordu. Üçü de düzeltildi.',
+    facts: [
+      { label: 'Açma / kapama', value: 'Telegram → Destek → Affiliate taşıma → en üstteki "Affiliate taşımayı aç / kapat" kartı (sadece ana yönetici)' },
+      { label: 'Taşıma hediyesi', value: `Sponsor başına 0-${MAX_TRANSFER_GIFT_TEXT} KC, isteğe bağlı; aynı kartta "Taşıma hediyesi"` },
+      { label: 'Üye başına açık talep', value: '3 (kodda sabit)' },
+      { label: 'Siteden açılan talep bağlantısı', value: '2 saat geçerli (kodda sabit)' },
+    ],
+    body: [
+      'Destek botunda "Affiliate taşıma", sponsor seçimi ve "Vazgeç" butonları artık çalışıyor. Önceden bot bu butonlara gelen basışları destek bölümüne iletmiyordu.',
+      'Destek botu sohbet botuyla aynıysa, siteden gelen taşıma bağlantısı yanlışlıkla hesap bağlama sanılıp yok sayılıyordu. Bu da düzeltildi.',
+      'Sitedeki "İlk yardım" düğmesi giriş yapmamış ziyaretçiyi artık doğrudan destek botuna götürüyor. Giriş zorunlu değil; KC hediyesi sadece Alkanka üyeliğiyle açılan talepte verilir.',
+      'Panel ekranının en üstünde aç/kapa kartı ve "Nasıl işler, kim onaylar?" adımları var.',
+    ],
+    steps: [
+      'Telegram → Destek → Affiliate taşıma ekranını aç.',
+      'En üstteki kartta "Affiliate taşıma açık" kutusunu işaretle, istersen sponsor başına hediye gir, Kaydet\'e bas.',
+      'Gelen talepte "Kopyala" ile satırı sponsora gönder, "Sponsora ilettim"e bas.',
+      'Sponsor taşıdığını söyleyince "Taşındı" de (Telegram\'daki bilette "Çözüldü" de aynı işi yapar). Taşınmadıysa "Reddet" ile neden yaz.',
+    ],
+    notes: [
+      'Onaylayanlar: o sponsorun destek grubundaki yetkililer ya da panelde Telegram moderasyon yetkisi olan personel.',
+      'Kapalıyken sitede "İlk yardım" düğmesi ve botta "Affiliate taşıma" butonu görünmez.',
+    ],
+    where: { label: 'Affiliate taşıma', href: '/panel?b=telegram&s=support' },
+  },
+  {
     id: '2026-12-07-bot-gucu-ayari',
     date: '2026-12-07',
     kind: 'gelistirme',

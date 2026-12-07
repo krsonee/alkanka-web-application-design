@@ -53,15 +53,23 @@ export function AffTransferButton() {
 function GuestNote({ botLink }: { botLink: string | null }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm leading-relaxed text-foreground">Taşıma hediyesini alabilmek için önce giriş yap. Üyeliğin yoksa destek botundan da talep gönderebilirsin.</p>
-      <div className="flex flex-wrap gap-2">
-        <a href="#giris" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Giriş yap</a>
-        {botLink && (
-          <a href={botLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-foreground">
-            Destek botunu aç
-          </a>
-        )}
-      </div>
+      <ol className="flex flex-col gap-1.5 text-sm leading-relaxed text-foreground">
+        <li>1. Destek botunu aç, <strong>Başlat</strong>&apos;a bas.</li>
+        <li>2. Sponsor siteyi seç, oradaki kullanıcı adını yaz.</li>
+        <li>3. Ekibimiz sponsora iletir; taşıma bitince bot sana haber verir.</li>
+      </ol>
+      {botLink ? (
+        <a href={botLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+          <Send className="size-4" aria-hidden="true" />
+          Destek botunda başlat
+        </a>
+      ) : (
+        <p className="text-sm text-muted-foreground">Destek botu şu an kapalı. Biraz sonra tekrar dene.</p>
+      )}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Giriş yapmadan da talep gönderebilirsin. Taşıma hediyesi KC olarak verildiği için sadece Alkanka üyeliğiyle gönderilen taleplere yüklenir:{' '}
+        <a href="#giris" className="font-semibold text-foreground underline underline-offset-2">giriş yap</a>.
+      </p>
     </div>
   )
 }

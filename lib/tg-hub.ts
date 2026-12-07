@@ -294,7 +294,7 @@ export async function dispatchUpdate(botId: number, update: HubUpdate) {
       const { handleGuardCallback } = await import('@/lib/tg-guard')
       return handleGuardCallback(botId, update.callback_query)
     }
-    if (isSupport && /^(sp|ct|tk|rt|fq):/.test(data)) {
+    if (isSupport && /^(sp|ct|tk|rt|fq|af):/.test(data)) {
       const { handleSupportCallback } = await import('@/lib/tg-support')
       return handleSupportCallback(botId, update.callback_query)
     }
@@ -360,7 +360,7 @@ export async function dispatchUpdate(botId: number, update: HubUpdate) {
 
   if (m && isSupport) {
     const { handleSupportMessage } = await import('@/lib/tg-support')
-    const isLinkStart = m.chat.type === 'private' && isChat && /^\/start\s+[A-Za-z0-9_-]{8,64}$/.test(m.text ?? '')
+    const isLinkStart = m.chat.type === 'private' && isChat && /^\/start\s+(?!aff_)[A-Za-z0-9_-]{8,64}$/i.test(m.text ?? '')
     if (!isLinkStart && (await handleSupportMessage(botId, m))) return
   }
 

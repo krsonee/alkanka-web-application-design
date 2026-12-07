@@ -43,13 +43,16 @@ export function AffTransfers({ owner }: { owner: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h3 className="text-sm font-semibold text-foreground">Affiliate taşıma talepleri</h3>
-        <p className="mt-1 text-pretty text-xs leading-relaxed text-muted-foreground">
-          Üye sponsor siteyi ve oradaki kullanıcı adını seçer, talep destek botu üzerinden &quot;Affiliate taşımak istiyorum&quot; notuyla gelir ve sponsorun destek grubuna da düşer.
-          Sponsora ilettiğinde &quot;Sponsora ilettim&quot;, sponsor hesabı taşıdığında &quot;Taşındı&quot; de: üyeye bottan haber gider ve ayarlıysa KC hediyesi aynı anda yüklenir.
-          Telegram&apos;daki bilette &quot;Üstlen&quot; ve &quot;Çözüldü&quot; düğmeleri de aynı işi yapar.
-        </p>
+      {data && <SettingsCard key={JSON.stringify(data.settings)} initial={data.settings} sponsors={data.sponsors} owner={owner} onSaved={(n) => { setNotice(n); mutate() }} />}
+
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold text-foreground">Nasıl işler, kim onaylar?</h3>
+        <ol className="flex flex-col gap-2 text-xs leading-relaxed text-muted-foreground">
+          <li><strong className="text-foreground">1. Üye talep açar.</strong> Sitede sol alttaki &quot;İlk yardım&quot; düğmesinden ya da destek botunda /start → &quot;Affiliate taşıma&quot; butonundan sponsor siteyi seçer ve o sitedeki kullanıcı adını yazar. Giriş yapmamış biri de talep açabilir.</li>
+          <li><strong className="text-foreground">2. Talep yetkililere düşer.</strong> &quot;Affiliate taşımak istiyorum&quot; notuyla destek biletine dönüşür ve o sponsorun destek grubuna (yoksa genel yetkili grubuna) gider. Aynı talep aşağıdaki listede de görünür.</li>
+          <li><strong className="text-foreground">3. Yetkili sponsora iletir.</strong> Kim onaylar: o sponsorun destek grubundaki yetkililer (Telegram&apos;da biletteki &quot;Üstlen&quot; düğmesi) ya da panelde Telegram moderasyon yetkisi olan personel (&quot;Kopyala&quot; ile satırı sponsora yapıştırıp &quot;Sponsora ilettim&quot;e basar).</li>
+          <li><strong className="text-foreground">4. Sponsor taşıyınca kapatılır.</strong> Sponsor hesabı Alkanka affiliate&apos;ine geçirdiğini söyleyince &quot;Taşındı&quot; (Telegram&apos;da &quot;Çözüldü&quot;) denir. Üyeye bottan haber gider; talep Alkanka üyeliğiyle açıldıysa yukarıdaki hediye bir kez yüklenir. Olmadıysa &quot;Reddet&quot; ile neden yazılır, neden üyeye gider.</li>
+        </ol>
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -117,8 +120,6 @@ export function AffTransfers({ owner }: { owner: boolean }) {
       ) : (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Bu listede talep yok.</p>
       )}
-
-      {data && <SettingsCard key={JSON.stringify(data.settings)} initial={data.settings} sponsors={data.sponsors} owner={owner} onSaved={(n) => { setNotice(n); mutate() }} />}
     </div>
   )
 }
@@ -214,17 +215,23 @@ function SettingsCard({ initial, sponsors, owner, onSaved }: { initial: Transfer
 
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">Taşıma ayarları</h3>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Kapalıyken sitedeki &quot;İlk yardım&quot; düğmesinde form görünmez ve destek botu menüsünde &quot;Affiliate taşıma&quot; butonu çıkmaz.
-          Hediye sadece Alkanka üyeliği bağlı talepte ve &quot;Taşındı&quot; denince bir kez yüklenir. Sponsor başına en fazla {MAX_TRANSFER_GIFT.toLocaleString('tr-TR')} KC; 0 = hediye yok.
-          {owner ? '' : ' Bu ayarları sadece ana yönetici değiştirebilir.'}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-foreground">Affiliate taşımayı aç / kapat</h3>
+          <p className="mt-1 text-pretty text-xs leading-relaxed text-muted-foreground">
+            {initial.enabled
+              ? 'Şu an AÇIK: sitede sol altta "İlk yardım" düğmesi ve destek botunun /start menüsünde "Affiliate taşıma" butonu görünüyor.'
+              : 'Şu an KAPALI: sitede "İlk yardım" düğmesi ve botta "Affiliate taşıma" butonu görünmüyor. Açmak için kutuyu işaretleyip Kaydet\'e bas.'}
+            {owner ? '' : ' Bu ayarları sadece ana yönetici değiştirebilir.'}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold ${initial.enabled ? 'border-success/40 bg-success/10 text-success' : 'border-border text-muted-foreground'}`}>
+          {initial.enabled ? 'Açık' : 'Kapalı'}
+        </span>
       </div>
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input type="checkbox" disabled={!owner} checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} className="size-4" />
-        Affiliate taşıma açık
+      <label className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 text-sm font-semibold text-foreground">
+        <input type="checkbox" disabled={!owner} checked={cfg.enabled} onChange={(e) => setCfg({ ...cfg, enabled: e.target.checked })} className="size-5" />
+        Affiliate taşıma açık (sitede düğme + botta buton)
       </label>
       <label className="flex flex-col gap-1 text-xs font-semibold text-foreground">
         Üyeye gösterilen açıklama
@@ -236,7 +243,12 @@ function SettingsCard({ initial, sponsors, owner, onSaved }: { initial: Transfer
         />
       </label>
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold text-foreground">Taşıma hediyesi (KC)</p>
+        <div>
+          <p className="text-xs font-semibold text-foreground">Taşıma hediyesi (KC, isteğe bağlı)</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Sponsor taşımayı yapınca üyeye verilecek coin. Taşımanın çalışması için şart değil; 0 = hediye yok. Sponsor başına en fazla {MAX_TRANSFER_GIFT.toLocaleString('tr-TR')} KC, sadece Alkanka üyeliğiyle açılan talepte ve &quot;Taşındı&quot; denince bir kez yüklenir.
+          </p>
+        </div>
         {sponsors.length ? (
           <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
             {sponsors.map((name) => (
