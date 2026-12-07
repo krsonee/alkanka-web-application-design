@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { Check, Plus, Trash2 } from 'lucide-react'
 import type { MirrorBot } from '@/lib/telegram-mirror'
-import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MODES, RAID_BAN_MINUTES, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
+import { CANNED_MAX, CAPTCHA_MINUTES, CAPTCHA_MINUTES_RANGE, CAPTCHA_MODES, RAID_BAN_MINUTES, RAID_BAN_MINUTES_RANGE, REPLY_BUTTON_MAX, REPLY_RULE_MAX, REPLY_WORD_MAX, SPONSOR_BIND_COMMAND, TG_GUIDE_URL } from '@/lib/tg-hub-shared'
 import type { HubConfig, HubGroup, HubStats, KnownChat, LeaderRow, LockRow, LogPage, QuietRow, ReplyRule, SponsorSupportStat, TicketRow } from '@/lib/tg-hub-shared'
 import { TelegramTabs } from '@/components/panel/telegram-tabs'
 import { TG_TAB_HINTS } from '@/lib/tg-panel-map'
@@ -311,7 +311,7 @@ function GuardSection({ d }: { d: TgHubData }) {
       {view === 'join' && (
       <Card title="Güvenlik (saldırı koruması)">
         <div className="grid gap-2 md:grid-cols-2">
-          <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${CAPTCHA_MINUTES} dakika içinde butona basmazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
+          <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${g.captchaMinutes} dakika içinde butona basmazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
           <Toggle label="Bilinen spam hesap kontrolü" hint="Dünya çapındaki spam listesindeki hesaplar girer girmez banlanır." checked={g.casCheck} onChange={(v) => set({ casCheck: v })} />
           <Toggle label="Sahte yönetici koruması" hint="Adında Alkanka, admin, destek geçen ve yönetici taklidi yapan hesaplar engellenir." checked={g.impersonation} onChange={(v) => set({ impersonation: v })} />
           <Toggle label="Katıldı/ayrıldı yazılarını sil" checked={g.cleanService} onChange={(v) => set({ cleanService: v })} />
@@ -327,7 +327,11 @@ function GuardSection({ d }: { d: TgHubData }) {
           </select>
           <span className="leading-relaxed">{CAPTCHA_MODES.find((m) => m.value === g.captchaMode)?.hint}</span>
         </label>
-        <NumberField label={`Baskın koruması: 1 dakikada bu sayıdan fazla kişi girerse sonraki gelenler ${RAID_BAN_MINUTES} dakikalığına gruptan çıkarılır, kalıcı banlanmaz (0 = kapalı)`} value={g.raidJoins} onChange={(v) => set({ raidJoins: v })} suffix="kişi" />
+        <NumberField label={`Baskın koruması: 1 dakikada bu sayıdan fazla kişi girerse sonraki gelenler ${g.raidBanMinutes} dakikalığına gruptan çıkarılır, kalıcı banlanmaz (0 = kapalı)`} value={g.raidJoins} onChange={(v) => set({ raidJoins: v })} suffix="kişi" />
+        <div className="grid gap-2 md:grid-cols-2">
+          <NumberField label={`Doğrulama süresi: yeni gelen bu kadar dakika içinde doğrulamazsa atılır (${CAPTCHA_MINUTES_RANGE.min}-${CAPTCHA_MINUTES_RANGE.max} dk, önerilen ${CAPTCHA_MINUTES})`} value={g.captchaMinutes} onChange={(v) => set({ captchaMinutes: v })} suffix="dk" />
+          <NumberField label={`Çıkarma süresi: baskında, toplu eklemede ve "son girenleri çıkar"da çıkarılanlar bu kadar dakika giremez, kalıcı ban değil (${RAID_BAN_MINUTES_RANGE.min}-${RAID_BAN_MINUTES_RANGE.max} dk, önerilen ${RAID_BAN_MINUTES})`} value={g.raidBanMinutes} onChange={(v) => set({ raidBanMinutes: v })} suffix="dk" />
+        </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {d.hub.shield.raidMode
             ? `Baskın modu açık: bu sayı aşılınca grup ${d.hub.shield.raidMinutes} dakikalığına baskın moduna girer. Ayarı Koruma sekmesinde.`
@@ -1206,7 +1210,7 @@ function AttackSection({ d }: { d: TgHubData }) {
       <Card title="Korumalar">
         <div className="grid gap-2 md:grid-cols-2">
           <Toggle label="Bekçi açık" hint="Kapalıyken bot gruplarda hiçbir şeye dokunmaz (küfür ve link süzgeçleri de durur)." checked={g.enabled} onChange={(v) => set({ enabled: v })} />
-          <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${CAPTCHA_MINUTES} dakika içinde doğrulamazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
+          <Toggle label="Yeni gelene doğrulama (captcha)" hint={`Katılan kişi ${g.captchaMinutes} dakika içinde doğrulamazsa atılır. Botları durdurur.`} checked={g.captcha} onChange={(v) => set({ captcha: v })} />
           <Toggle label="Bilinen spam hesap kontrolü" hint="Dünya çapındaki spam listesindeki hesaplar girer girmez banlanır." checked={g.casCheck} onChange={(v) => set({ casCheck: v })} />
           <Toggle label="Sahte yönetici koruması" hint="Adında Alkanka, admin, destek geçen yönetici taklitçileri engellenir." checked={g.impersonation} onChange={(v) => set({ impersonation: v })} />
         </div>
@@ -1220,7 +1224,11 @@ function AttackSection({ d }: { d: TgHubData }) {
             ))}
           </select>
         </label>
-        <NumberField label={`Baskın koruması: 1 dakikada bu sayıdan fazla kişi girerse sonraki gelenler ${RAID_BAN_MINUTES} dakikalığına çıkarılır (0 = kapalı)`} value={g.raidJoins} onChange={(v) => set({ raidJoins: v })} suffix="kişi" />
+        <NumberField label={`Baskın koruması: 1 dakikada bu sayıdan fazla kişi girerse sonraki gelenler ${g.raidBanMinutes} dakikalığına çıkarılır (0 = kapalı)`} value={g.raidJoins} onChange={(v) => set({ raidJoins: v })} suffix="kişi" />
+        <div className="grid gap-2 md:grid-cols-2">
+          <NumberField label={`Doğrulama süresi: yeni gelen bu kadar dakika içinde doğrulamazsa atılır (${CAPTCHA_MINUTES_RANGE.min}-${CAPTCHA_MINUTES_RANGE.max} dk, önerilen ${CAPTCHA_MINUTES})`} value={g.captchaMinutes} onChange={(v) => set({ captchaMinutes: v })} suffix="dk" />
+          <NumberField label={`Çıkarma süresi: baskında, toplu eklemede ve "son girenleri çıkar"da çıkarılanlar bu kadar dakika giremez, kalıcı ban değil (${RAID_BAN_MINUTES_RANGE.min}-${RAID_BAN_MINUTES_RANGE.max} dk, önerilen ${RAID_BAN_MINUTES})`} value={g.raidBanMinutes} onChange={(v) => set({ raidBanMinutes: v })} suffix="dk" />
+        </div>
         <p className="text-xs leading-relaxed text-muted-foreground">Grup kilidi, toplu üye ekleme, yorum kalkanı, sessiz saatler ve tepki seli Grup ayarları &rarr; Koruma sekmesinde.</p>
       </Card>
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">

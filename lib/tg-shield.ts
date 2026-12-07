@@ -353,10 +353,10 @@ export async function waveMembers(chatId: string, limit = 300) {
 }
 
 /** Removes everyone who joined in the last wave. The ban lifts by itself, so a real member can come back. */
-export async function sweepWave(token: string, chatId: string, budgetMs = 40_000) {
+export async function sweepWave(token: string, chatId: string, minutes = RAID_BAN_MINUTES, budgetMs = 40_000) {
   const ids = await waveMembers(chatId)
   const started = Date.now()
-  const until = Math.floor(Date.now() / 1000) + RAID_BAN_MINUTES * 60
+  const until = Math.floor(Date.now() / 1000) + minutes * 60
   const done: number[] = []
   for (const id of ids) {
     if (Date.now() - started > budgetMs) break

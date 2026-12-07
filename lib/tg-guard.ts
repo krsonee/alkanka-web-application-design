@@ -8,7 +8,7 @@ import {
   adjustTrust,
   chatLeaderboard,
   dailyTrustBump,
-  getHub,
+  getHub as loadHub,
   meetMember,
   modLog,
   setNeedsCheck,
@@ -84,7 +84,17 @@ type GuardMsg = ShieldMsg & {
 
 const AI_MODEL = 'google/gemini-3.5-flash'
 const RAID_WINDOW_SEC = 60
-const RAID_REASON = `Baskın koruması: ${RAID_BAN_MINUTES} dakikalığına çıkarıldı (kalıcı ban değil)`
+const RAID_REASON = "Baskın koruması: geçici olarak çıkarıldı (kalıcı ban değil)"
+
+// The two panel times, refreshed on every settings read; getHub is cached, so this costs nothing extra.
+let captchaMinutes = CAPTCHA_MINUTES
+let raidBanMinutes = RAID_BAN_MINUTES
+async function getHub() {
+  const hub = await loadHub()
+  captchaMinutes = hub.guard.captchaMinutes || CAPTCHA_MINUTES
+  raidBanMinutes = hub.guard.raidBanMinutes || RAID_BAN_MINUTES
+  return hub
+}
 const PURGE_MAX = 300
 const SWARM_MIN_LENGTH = 20
 const ADMIN_CACHE_MS = 10 * 60 * 1000
@@ -473,7 +483,7 @@ async function beginRaid(r: GroupRules, token: string, chatId: number | string, 
     chatId,
     chatTitle,
     action: 'Baskın modu açıldı',
-    reason: `${why}. ${lockNote}Bu sürede yeni gelenler ${RAID_BAN_MINUTES} dakikalığına çıkarılır, kalıcı ban yok. Çıkarılanlar tek tek bildirilmez.`,
+    reason: `${why}. ${lockNote}Bu sürede yeni gelenler ${raidBanMinutes} dakikalığına çıkarılır, kalıcı ban yok. Çıkarılanlar tek tek bildirilmez.`,
     buttons: [
       { text: 'Baskın modunu kapat', data: `gd:unlock:${chatId}` },
       { text: `Son ${WAVE_MINUTES} dk girenleri çıkar`, data: `gd:wave:${chatId}` },
@@ -533,7 +543,7 @@ async function screenNewcomer(hub: HubConfig, r: GroupRules, token: string, chat
         chatId,
         chatTitle,
         action: 'Baskın algılandı',
-        reason: `1 dakikada ${n} giriş. Girişler yavaşlayana kadar yeni gelenler ${RAID_BAN_MINUTES} dakikalığına çıkarılıyor, kalıcı ban yok. Çıkarılanlar tek tek bildirilmez, panelde "Son işlemler"de görünür.`,
+        reason: `1 dakikada ${n} giriş. Girişler yavaşlayana kadar yeni gelenler ${raidBanMinutes} dakikalığına çıkarılıyor, kalıcı ban yok. Çıkarılanlar tek tek bildirilmez, panelde "Son işlemler"de görünür.`,
       })
     }
     return RAID_REASON
@@ -569,6 +579,7 @@ function emojiChallenge(prefix: string) {
 
 /** Asks the applicant in private. False when the bot could not write to them, so the caller falls back to the check inside the group. */
 async function askInPrivate(token: string, r: TgJoinRequest) {
+  await getHub()
   const chatId = String(r.chat.id)
   const [old] = await rows<{ msg_id: string | null }>(sql`SELECT msg_id FROM tg_captcha WHERE chat_id = ${chatId} AND tg_id = ${r.from.id} AND kind = 'request'`)
   if (old?.msg_id) await del(token, r.from.id, Number(old.msg_id))
@@ -576,12 +587,12 @@ async function askInPrivate(token: string, r: TgJoinRequest) {
   const sent = await callBot<{ message_id: number }>(token, 'sendMessage', {
     // Telegram lets a bot write here for five minutes after the request, even if the person never started the bot.
     chat_id: r.user_chat_id ?? r.from.id,
-    text: `"${r.chat.title ?? 'Grup'}" grubuna katılma isteğin alındı. Onaylanması için ${CAPTCHA_MINUTES} dakika içinde aşağıdan "${ask.name}" olanı seç.`,
+    text: `"${r.chat.title ?? 'Grup'}" grubuna katılma isteğin alındı. Onaylanması için ${captchaMinutes} dakika içinde aşağıdan "${ask.name}" olanı seç.`,
     reply_markup: { inline_keyboard: ask.keyboard },
   }).catch(() => null)
   if (!sent) return false
   await rows(sql`INSERT INTO tg_captcha (chat_id, tg_id, expires_at, msg_id, kind, answer, tries)
-    VALUES (${chatId}, ${r.from.id}, now() + make_interval(mins => ${CAPTCHA_MINUTES}), ${sent.message_id}, 'request', ${ask.answer}, 0)
+    VALUES (${chatId}, ${r.from.id}, now() + make_interval(mins => ${captchaMinutes}), ${sent.message_id}, 'request', ${ask.answer}, 0)
     ON CONFLICT (chat_id, tg_id) DO UPDATE SET expires_at = EXCLUDED.expires_at, msg_id = EXCLUDED.msg_id, kind = 'request', answer = EXCLUDED.answer, tries = 0`)
   return true
 }
@@ -647,10 +658,10 @@ async function stopInviter(r: GroupRules, token: string, m: GuardMsg, adder: TgU
   const chatTitle = m.chat.title ?? chatId
   for (const u of m.new_chat_members ?? []) if (u.is_bot) await ban(token, chatId, u.id).catch(() => null)
   for (const u of invited) {
-    await tempBan(token, chatId, u.id, RAID_BAN_MINUTES).catch(() => null)
+    await tempBan(token, chatId, u.id, raidBanMinutes).catch(() => null)
     await logJoin({ chatId, user: u, inviter: adder.id, removed: true }).catch(() => null)
   }
-  for (const id of earlier) await tempBan(token, chatId, id, RAID_BAN_MINUTES).catch(() => null)
+  for (const id of earlier) await tempBan(token, chatId, id, raidBanMinutes).catch(() => null)
   await markRemoved(chatId, earlier)
   if (earlier.length) {
     const prompts = await rows<{ msg_id: string | null }>(sql`DELETE FROM tg_captcha
@@ -665,7 +676,7 @@ async function stopInviter(r: GroupRules, token: string, m: GuardMsg, adder: TgU
     chatTitle,
     user: adder,
     action: 'Banlandı',
-    reason: `Toplu üye ekleme: 10 dakikada ${earlier.length + invited.length} kişi ekledi (sınır ${r.inviteLimit}). Eklenenler ${RAID_BAN_MINUTES} dakikalığına çıkarıldı.${
+    reason: `Toplu üye ekleme: 10 dakikada ${earlier.length + invited.length} kişi ekledi (sınır ${r.inviteLimit}). Eklenenler ${raidBanMinutes} dakikalığına çıkarıldı.${
       closed ? ' Üyelerin başkasını ekleme izni kapatıldı; grup izinlerinden tekrar açabilirsin.' : ''
     }`,
     undo: { kind: 'ban', chatId, tgIds: [adder.id], trust: 50, warns: 0 },
@@ -701,7 +712,7 @@ async function handleNewMembers(hub: HubConfig, r: GroupRules, token: string, m:
     const reason = await screenNewcomer(hub, r, token, m.chat.id, chatTitle, u)
     if (reason === RAID_REASON) {
       // Real members join in bursts too (right after an announcement), so a raid never bans for good.
-      await tempBan(token, m.chat.id, u.id, RAID_BAN_MINUTES).catch(() => null)
+      await tempBan(token, m.chat.id, u.id, raidBanMinutes).catch(() => null)
       await logJoin({ chatId, user: u, inviter, raid: true, removed: true }).catch(() => null)
       await modLog({ chatId: m.chat.id, chatTitle, user: u, action: 'Giriş reddedildi', reason, notify: false })
       continue
@@ -724,12 +735,12 @@ async function handleNewMembers(hub: HubConfig, r: GroupRules, token: string, m:
     const sent = await callBot<{ message_id: number }>(token, 'sendMessage', {
       chat_id: m.chat.id,
       text: ask
-        ? `Hoş geldin ${short(u)}! Yazabilmek için ${CAPTCHA_MINUTES} dakika içinde aşağıdan "${ask.name}" olanı seç.`
-        : `Hoş geldin ${short(u)}! Yazabilmek için ${CAPTCHA_MINUTES} dakika içinde aşağıdaki butona bas.`,
+        ? `Hoş geldin ${short(u)}! Yazabilmek için ${captchaMinutes} dakika içinde aşağıdan "${ask.name}" olanı seç.`
+        : `Hoş geldin ${short(u)}! Yazabilmek için ${captchaMinutes} dakika içinde aşağıdaki butona bas.`,
       reply_markup: { inline_keyboard: ask ? ask.keyboard : [[await systemButton('captcha', { callback_data: `cap:${u.id}` })]] },
     }).catch(() => null)
     await rows(sql`INSERT INTO tg_captcha (chat_id, tg_id, expires_at, msg_id, answer, tries)
-      VALUES (${String(m.chat.id)}, ${u.id}, now() + make_interval(mins => ${CAPTCHA_MINUTES}), ${sent?.message_id ?? null}, ${ask?.answer ?? null}, 0)
+      VALUES (${String(m.chat.id)}, ${u.id}, now() + make_interval(mins => ${captchaMinutes}), ${sent?.message_id ?? null}, ${ask?.answer ?? null}, 0)
       ON CONFLICT (chat_id, tg_id) DO UPDATE SET expires_at = EXCLUDED.expires_at, msg_id = EXCLUDED.msg_id, kind = 'join', answer = EXCLUDED.answer, tries = 0`)
   }
 }
@@ -767,19 +778,20 @@ export async function expireCaptchas() {
 
 /** First comment from an account that is not a member of the group: removed, and the account must press a button before writing. */
 async function challengeComment(token: string, m: GuardMsg) {
+  await getHub()
   const u = m.from!
   const chatId = String(m.chat.id)
   await del(token, chatId, m.message_id)
   // One prompt at a time per person; further comments are removed silently until it is answered or expires.
   const claimed = await rows(sql`INSERT INTO tg_captcha (chat_id, tg_id, expires_at, kind)
-    VALUES (${chatId}, ${u.id}, now() + make_interval(mins => ${CAPTCHA_MINUTES}), 'comment')
+    VALUES (${chatId}, ${u.id}, now() + make_interval(mins => ${captchaMinutes}), 'comment')
     ON CONFLICT (chat_id, tg_id) DO UPDATE SET expires_at = EXCLUDED.expires_at, kind = 'comment', msg_id = NULL
     WHERE tg_captcha.expires_at < now() RETURNING tg_id`)
   if (!claimed.length) return
   const thread = m.message_thread_id ?? m.reply_to_message?.message_id
   const sent = await callBot<{ message_id: number }>(token, 'sendMessage', {
     chat_id: chatId,
-    text: `${short(u)} yorumun silindi. Burada ilk kez yazıyorsun; ${CAPTCHA_MINUTES} dakika içinde butona bas, sonra yorumunu tekrar gönder.`,
+    text: `${short(u)} yorumun silindi. Burada ilk kez yazıyorsun; ${captchaMinutes} dakika içinde butona bas, sonra yorumunu tekrar gönder.`,
     reply_parameters: thread ? { message_id: thread, allow_sending_without_reply: true } : undefined,
     reply_markup: { inline_keyboard: [[await systemButton('captcha', { callback_data: `cap:${u.id}` })]] },
   }).catch(() => null)
@@ -893,15 +905,15 @@ export async function handleGuardCallback(botId: number, q: TgCallback) {
       const waiting = (await waveMembers(target)).length
       if (!waiting) return answer(`Son ${WAVE_MINUTES} dakikada girip hâlâ içeride olan kimse yok.`, true)
       if (!(await confirmTwice(`wave_confirm_${target}`, 30))) {
-        return answer(`Son ${WAVE_MINUTES} dakikada giren ${waiting} kişi ${RAID_BAN_MINUTES} dakikalığına çıkarılacak. Onaylamak için 30 saniye içinde butona tekrar bas.`, true)
+        return answer(`Son ${WAVE_MINUTES} dakikada giren ${waiting} kişi ${raidBanMinutes} dakikalığına çıkarılacak. Onaylamak için 30 saniye içinde butona tekrar bas.`, true)
       }
       await answer('Çıkarılıyor…')
-      const res = await sweepWave(token, target)
+      const res = await sweepWave(token, target, raidBanMinutes)
       await modLog({
         chatId: target,
         chatTitle: titleOf(target),
         action: 'Giriş dalgası çıkarıldı',
-        reason: `${res.removed} kişi ${RAID_BAN_MINUTES} dakikalığına çıkarıldı${res.left ? `, ${res.left} kişi kaldı (butona tekrar bas)` : ''}. Yapan: ${short(q.from)}`,
+        reason: `${res.removed} kişi ${raidBanMinutes} dakikalığına çıkarıldı${res.left ? `, ${res.left} kişi kaldı (butona tekrar bas)` : ''}. Yapan: ${short(q.from)}`,
       })
       return
     }
@@ -1782,12 +1794,12 @@ export async function panelSweepWave(chatId: string) {
   await ensureGuardTables()
   const { hub, token } = await guardToken()
   if (!(await isProtectedChat(hub, chatId))) throw new Error('Bu sohbet korunan listede değil')
-  const res = await sweepWave(token, chatId)
+  const res = await sweepWave(token, chatId, raidBanMinutes)
   await modLog({
     chatId,
     chatTitle: hub.groups.find((g) => g.chatId === chatId)?.title,
     action: 'Giriş dalgası çıkarıldı',
-    reason: `${res.removed} kişi ${RAID_BAN_MINUTES} dakikalığına çıkarıldı${res.left ? `, ${res.left} kişi kaldı` : ''} (panelden)`,
+    reason: `${res.removed} kişi ${raidBanMinutes} dakikalığına çıkarıldı${res.left ? `, ${res.left} kişi kaldı` : ''} (panelden)`,
     notify: false,
   })
   return res

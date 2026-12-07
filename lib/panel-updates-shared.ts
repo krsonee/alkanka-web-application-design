@@ -41,6 +41,32 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-saldiri-sureleri',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Telegram Merkezi → Grup ayarları → Saldırı koruması (ve Bekçi)',
+    title: 'Doğrulama süresi ve çıkarma süresi artık panelden ayarlanıyor',
+    summary:
+      'Yeni gelenin doğrulama için kaç dakikası olduğu ve baskında çıkarılanların kaç dakika gruba giremeyeceği eskiden kodda sabitti (3 ve 10 dakika). Artık iki sayı kutusundan değiştirilir; bütün gruplara aynı süre uygulanır.',
+    facts: [
+      { label: 'Doğrulama süresi', value: '1-60 dk, varsayılan 3; Saldırı koruması → "Doğrulama süresi"' },
+      { label: 'Çıkarma süresi', value: '1-1440 dk, varsayılan 10; Saldırı koruması → "Çıkarma süresi"' },
+      { label: 'Geçerli olduğu yer', value: 'Çıkarma süresi baskın koruması, baskın modu, toplu üye ekleme ve "son girenleri çıkar" düğmesinde aynı' },
+    ],
+    body: [
+      'Doğrulama süresi doğrulamanın üç türünde de (tek buton, emoji, özelden) ve gruba üye olmadan yorum yazan hesaba sorulan doğrulamada kullanılır. Bot mesajlarında yazan dakika da bu sayıdır.',
+      'Çıkarma kalıcı ban değildir; süre bitince Telegram yasağı kendisi kaldırır ve kişi yeniden katılabilir.',
+      'Değişiklik kaydedildikten sonra en geç 15 saniye içinde bota geçer. Önceden başlamış doğrulamalar eski süreyle biter.',
+    ],
+    steps: [
+      'Telegram Merkezi → Grup ayarları → Saldırı koruması sekmesini aç.',
+      '"Doğrulama süresi" ve "Çıkarma süresi" kutularına dakikayı yaz.',
+      '"Saldırı korumasını kaydet"e bas.',
+    ],
+    notes: ['Sınır dışındaki bir sayı kaydedilirken en yakın sınıra çekilir.'],
+    where: { label: 'Telegram', href: '/panel?b=telegram' },
+  },
+  {
     id: '2026-12-07-start-menu-saldiri-emoji',
     date: '2026-12-07',
     kind: 'gelistirme',

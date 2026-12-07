@@ -129,6 +129,8 @@ const FIELD: Record<string, string> = {
   'guard.casCheck': 'CAS kontrolü',
   'guard.impersonation': 'Taklit koruması',
   'guard.raidJoins': 'Baskın eşiği',
+  'guard.captchaMinutes': 'Doğrulama süresi (dk)',
+  'guard.raidBanMinutes': 'Çıkarma süresi (dk)',
   'guard.aiModeration': 'Yapay zekâ denetimi',
   'guard.rules': 'Kurallar metni',
   'shield.raidMode': 'Baskın modu',
