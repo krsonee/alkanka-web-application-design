@@ -41,6 +41,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'oto-cevap-kural-duzeni-2026-12-07',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Telegram → Telegram Merkezi → Grup ayarları → Oto Cevap → Kendi kuralların',
+    title: 'Oto cevap kurallarında ekleme, silme, sıralama ve kopyalama',
+    summary: 'Kural listesinin üstüne "Yeni kural" ve "Silinen hazır kuralları geri getir" düğmeleri eklendi. Her kuralda yukarı/aşağı taşıma, kopyalama ve onaylı silme var.',
+    facts: [
+      { label: 'En fazla kural', value: '30 (kodda sabit)' },
+      { label: 'Kural başına tetikleyici kelime', value: 'En fazla 10 (kodda sabit)' },
+      { label: 'Sıra', value: 'Listede üstteki kural önce eşleşir; kuralın sağındaki yukarı/aşağı oklarıyla değiştirilir' },
+    ],
+    body: [
+      '"Yeni kural (en üste)" düğmesi boş bir kuralı listenin başına ekler. Listenin altındaki "Kural ekle (en alta)" düğmesi de duruyor.',
+      'Her kuralın başlığında kuralın ilk kelimeleri yazar. Sağdaki düğmeler: yukarı taşı, aşağı taşı, kopyala, sil. Silmeden önce onay sorulur. Kopya kapalı gelir, düzenleyip açarsın.',
+      'Turnuvalar, market ya da görevler hazır kuralını sildiysen "Silinen hazır kuralları geri getir" düğmesi çıkar ve onları listenin sonuna geri ekler.',
+      'Daha önce boş bırakılan yeni bir kural bütün kaydı "en az bir tetikleyici kelime yaz" hatasıyla engelliyordu. Artık kelimesi, cevabı, görseli ve butonu tamamen boş kalan kural kaydedilmez, diğerleri kaydedilir. Yarım doldurulmuş kural (örneğin kelimesi var, cevabı yok) hâlâ uyarı verir.',
+      'Ekleme, silme ve sıra değişikliği "Kaydet"e basınca geçerli olur.',
+    ],
+  },
+  {
     id: '2026-12-07-oto-cevap-sayfalar-sponsor-adi',
     date: '2026-12-07',
     kind: 'yeni',
