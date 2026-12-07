@@ -81,7 +81,7 @@ export function announceNotice(t: Tournament, kind: AnnounceKind, note = ''): Tg
 }
 
 /** Our main (announcement) channel as registered in the Telegram section. */
-async function mainChannel() {
+export async function mainChannel() {
   const r = await rows<{ key: string; value: string }>(sql`SELECT key, value FROM tg_settings WHERE key IN ('channel_duyuru', 'channel_duyuru_id')`)
   const username = r.find((s) => s.key === 'channel_duyuru')?.value?.replace(/^@/, '').trim()
   const id = r.find((s) => s.key === 'channel_duyuru_id')?.value?.trim()

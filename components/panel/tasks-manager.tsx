@@ -5,6 +5,7 @@ import { HideButton } from '@/components/panel/hide-button'
 import { askConfirm, askReason } from '@/components/panel/confirm-dialog'
 import { useState, useTransition } from 'react'
 import { Archive, ArchiveRestore, Copy, Pencil, Plus } from 'lucide-react'
+import { TaskAnnounce } from '@/components/panel/task-announce'
 import { approveClaimAction, archiveTaskAction, rejectClaimAction, saveTaskAction } from '@/app/panel/task-actions'
 import type { PendingClaim, TaskInput, TaskRecord } from '@/lib/tasks'
 import { PERIODS, type TaskPeriod } from '@/lib/task-period'
@@ -237,6 +238,7 @@ export function TasksManager({
               <button type="button" aria-label={`${task.title} düzenle`} onClick={() => setEditing(toInput(task))} className="flex shrink-0 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:text-foreground max-sm:min-h-9 max-sm:px-3">
                 <Pencil className="size-4" aria-hidden="true" />
               </button>
+              <TaskAnnounce id={task.id} title={task.title} />
               <button type="button" aria-label={`${task.title} kopyala`} title="Kopyala" onClick={() => copy(task)} className={iconButton}>
                 <Copy className="size-4" aria-hidden="true" />
               </button>

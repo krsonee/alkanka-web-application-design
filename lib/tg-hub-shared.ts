@@ -524,9 +524,10 @@ export type SponsorSupportStat = { sponsor: string; total: number; resolved: num
 
 export type LeaderRow = { key: string; name: string; count: number }
 
-export type DmAudience = 'all' | 'linked7' | 'chat7' | 'site7' | 'away30'
+export type DmAudience = 'all' | 'allbots' | 'linked7' | 'chat7' | 'site7' | 'away30'
 export const DM_AUDIENCES: { value: DmAudience; label: string; hint: string }[] = [
   { value: 'all', label: 'Herkes', hint: 'Telegram hesabını siteye bağlamış ve duyuruları kapatmamış tüm üyeler.' },
+  { value: 'allbots', label: 'Bütün botların üyeleri', hint: 'Botlarımızdan herhangi birine /start basmış ya da yazmış herkes (siteye bağlı olmasa da). Her kişiye kendi yazdığı bot gönderir; birden çok bota yazmış kişiye tek mesaj gider.' },
   { value: 'linked7', label: 'Yeni bağlananlar', hint: 'Telegram hesabını son 7 günde bağlayanlar.' },
   { value: 'chat7', label: 'Grupta yazanlar', hint: 'Son 7 günde korunan gruplardan birinde mesaj yazanlar.' },
   { value: 'site7', label: 'Sitede aktif olanlar', hint: 'Son 7 günde siteye giriş yapmış ya da oturumu açık olanlar.' },
@@ -551,6 +552,7 @@ export type DmButton = { text: string; url: string; style?: 'primary' | 'success
 /** Records a ready DM draft can be started from. */
 export const DM_SOURCE_KINDS = [
   { value: 'turnuva', label: 'Turnuva' },
+  { value: 'gorev', label: 'Görev' },
   { value: 'kampanya', label: 'Kampanya' },
   { value: 'bonus', label: 'Bonus' },
   { value: 'market', label: 'Market ürünü' },

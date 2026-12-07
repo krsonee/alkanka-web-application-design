@@ -16,6 +16,7 @@ import {
 } from '@/lib/tg-hub-shared'
 import { MEDIA_PATH, cleanTgHtml, decodeText, localToIso, mediaKindOf } from '@/lib/tg-posts-shared'
 import { buttonError, buttonLayout, cleanButtons, decor } from '@/lib/tg-buttons'
+import { botUserSlice, countBotUsers, markBotUser, seedFromLinks } from '@/lib/tg-bot-users'
 
 const PER_RUN = 900
 const DELAY_MS = 40
@@ -74,6 +75,7 @@ function audienceWhere(audience: DmAudience) {
 }
 
 async function countAudience(audience: DmAudience) {
+  if (audience === 'allbots') return countBotUsers()
   const [row] = await rows<{ n: string }>(sql`SELECT count(*) AS n FROM tg_links l WHERE NOT l.dm_off AND NOT l.dm_blocked ${audienceWhere(audience)}`)
   return Number(row?.n ?? 0)
 }
@@ -147,6 +149,11 @@ async function sendOne(token: string, chatId: number | string, msg: Outgoing, ke
   return null
 }
 
+async function chatBotId() {
+  const { getChatConfig } = await import('@/lib/telegram-chat')
+  return (await getChatConfig().catch(() => null))?.botId ?? null
+}
+
 async function chatBotToken() {
   const { getChatConfig } = await import('@/lib/telegram-chat')
   const chat = await getChatConfig()
@@ -156,6 +163,7 @@ async function chatBotToken() {
 export async function queueBroadcast(input: DmDraft, author: string) {
   await ready()
   const d = check(input)
+  if (d.audience === 'allbots') await seedFromLinks((await chatBotId()) ?? null)
   const total = await countAudience(d.audience)
   // Left in the queue it would wait for the next pass and reach whoever joins the audience in between, after the panel said nobody would get it.
   if (!total && !d.sendAt) return { total, sendAt: null, queued: false }
@@ -254,10 +262,11 @@ export async function processBroadcasts() {
   if (!job) return
   const id = Number(job.id)
   const free = () => rows(sql`UPDATE tg_broadcasts SET lease_until = NULL WHERE id = ${id}`).catch(() => null)
+  const audience = audienceOf(job.audience)
+  if (audience === 'allbots') return sendAllBots(job, id, free)
   const token = await chatBotToken().catch(() => null)
   if (!token) return free()
 
-  const audience = audienceOf(job.audience)
   if (job.status === 'queued') {
     const total = await countAudience(audience)
     const begun = await rows(sql`UPDATE tg_broadcasts SET status = 'sending', total = ${total} WHERE id = ${id} AND status = 'queued' RETURNING id`)
@@ -322,6 +331,76 @@ export async function processBroadcasts() {
     WHERE id = ${id}`)
 }
 
+/**
+ * "All bots": each person hears from the bot they wrote to. A picture's file_id belongs to the bot that
+ * uploaded it, so every bot uploads the file once per run for itself.
+ */
+async function sendAllBots(job: Record<string, unknown>, id: number, free: () => Promise<unknown>) {
+  if (job.status === 'queued') {
+    const total = await countBotUsers()
+    const begun = await rows(sql`UPDATE tg_broadcasts SET status = 'sending', total = ${total} WHERE id = ${id} AND status = 'queued' RETURNING id`)
+    if (!begun.length) return free()
+  }
+  let picture: Photo | null = null
+  if (job.photo_path) {
+    try {
+      picture = await readPhoto(String(job.photo_path))
+    } catch (error) {
+      await rows(sql`UPDATE tg_broadcasts SET status = 'cancelled', finished_at = now(), lease_until = NULL,
+        note = ${`Görsel okunamadı, duyuru durduruldu: ${String((error as Error).message).slice(0, 200)}`} WHERE id = ${id}`)
+      return
+    }
+  }
+  const kind = dmKindOf((job.photo_path as string | null) ?? null)
+  const people = await botUserSlice(Number(job.cursor), PER_RUN)
+  const keyboard = keyboardOf(buttonsOf(job), 'dm:off')
+  const tokens = new Map<number, string | null>()
+  const files = new Map<number, string>()
+  let sent = 0
+  let failed = 0
+  let blocked = 0
+  let cursor = Number(job.cursor)
+  let reached = 0
+  const started = Date.now()
+  for (const [i, p] of people.entries()) {
+    if (Date.now() - started > RUN_MS) break
+    if (i > 0 && i % STOP_CHECK_EVERY === 0) {
+      const [now] = await rows<{ status: string }>(sql`SELECT status FROM tg_broadcasts WHERE id = ${id}`)
+      if (now?.status !== 'sending') break
+    }
+    const botId = Number(p.bot_id)
+    const tgId = Number(p.tg_id)
+    if (!tokens.has(botId)) tokens.set(botId, await botToken(botId).catch(() => null))
+    const token = tokens.get(botId)
+    if (!token) {
+      // A removed bot cannot reach its people; they are skipped, not retried forever.
+      failed++
+    } else {
+      try {
+        const fileId = files.get(botId) ?? null
+        const got = await sendOne(token, tgId, { text: String(job.text), html: job.html === true, kind, fileId, photo: fileId ? null : picture }, keyboard)
+        if (got) files.set(botId, got)
+        sent++
+      } catch (error) {
+        const tg = error instanceof TelegramError ? error : null
+        if (tg?.code === 429) break
+        if (tg && (tg.code === 403 || /chat not found|user is deactivated/i.test(tg.description))) {
+          blocked++
+          await markBotUser(botId, tgId, 'blocked').catch(() => null)
+        } else failed++
+      }
+    }
+    cursor = Number(p.id)
+    reached++
+    await new Promise((r) => setTimeout(r, DELAY_MS))
+  }
+  const done = people.length < PER_RUN && reached === people.length
+  await rows(sql`UPDATE tg_broadcasts SET sent = sent + ${sent}, failed = failed + ${failed}, blocked = blocked + ${blocked}, cursor = ${cursor}, lease_until = NULL,
+    finished_at = CASE WHEN status = 'sending' AND ${done} THEN now() ELSE finished_at END,
+    status = CASE WHEN status = 'sending' AND ${done} THEN 'done' ELSE status END
+    WHERE id = ${id}`)
+}
+
 export async function loadDmPanel(): Promise<DmPanelData> {
   await ensureHubTables()
   const [broadcasts, [counts], testChat, token] = await Promise.all([
@@ -335,6 +414,8 @@ export async function loadDmPanel(): Promise<DmPanelData> {
     getSetting(TEST_CHAT_KEY).catch(() => null),
     chatBotToken().catch(() => null),
   ])
-  const audiences = Object.fromEntries(DM_AUDIENCES.map((a) => [a.value, Number(counts?.[a.value] ?? 0)])) as Record<DmAudience, number>
+  await seedFromLinks(await chatBotId()).catch(() => null)
+  const allBots = await countBotUsers().catch(() => 0)
+  const audiences = Object.fromEntries(DM_AUDIENCES.map((a) => [a.value, a.value === 'allbots' ? allBots : Number(counts?.[a.value] ?? 0)])) as Record<DmAudience, number>
   return { broadcasts, audiences, testChat: testChat ?? '', botReady: Boolean(token) }
 }

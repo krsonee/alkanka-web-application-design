@@ -41,6 +41,33 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-gorev-duyuru-tum-botlar',
+    date: '2026-12-07',
+    kind: 'yeni',
+    area: 'Görevler ve Telegram → Postlar → DM duyuru',
+    title: 'Görevler Telegram’da duyurulabiliyor; DM duyurusu bütün botların üyelerine gidebiliyor',
+    summary:
+      'Her görevin satırında iki yeni düğme var: DM bildirimi hazırla ve ana kanalda duyur. DM duyurusunda yeni "Bütün botların üyeleri" kitlesi var: her bot, kendisine /start basmış ya da yazmış kişilere kendi gönderir.',
+    facts: [
+      { label: 'Görev DM taslağı', value: 'Görevler → görev satırı → kâğıt uçak simgesi; DM duyuru ekranında taslak hazır açılır' },
+      { label: 'Görev kanal postu', value: 'Görevler → görev satırı → megafon simgesi; Post Merkezi’nde ana kanal seçili taslak açılır' },
+      { label: 'Ana kanal', value: 'Kayıtlı Duyuru kanalı; kayıtlı değilse taslak açılmaz' },
+      { label: 'Bütün botların üyeleri', value: 'Bir kişiye en fazla 1 mesaj; birden çok bota yazdıysa ilk yazdığı bot gönderir' },
+      { label: 'Gönderim hızı', value: 'Turda en fazla 900 kişi, mesajlar arası 40 ms (kodda sabit, diğer DM duyurularıyla aynı)' },
+      { label: 'Bildirimleri kapatan', value: 'Hiçbir bottan duyuru almaz' },
+    ],
+    body: [
+      'Taslaklar kendiliğinden gönderilmez: metni, görseli ve düğmeleri düzenleyip sen gönderirsin. Hazır metinde görevin adı, açıklaması, KP ödülü, kişi sınırı ve son günü yazar; "Görevi yap" düğmesi görevin sayfasına gider.',
+      'Bot listesi bugünden itibaren dolar: botlara özel mesajla yazan ya da düğmeye basan herkes kaydedilir. Sohbet botuna Telegram hesabını bağlamış eski üyeler listeye kendiliğinden eklenir. Daha önce başka botlara yazmış ama o günden beri yazmamış kişiler Telegram bunları bota bildirmediği için listede yoktur; tekrar yazınca eklenir.',
+      'Botu engelleyen kişi sadece o botun listesinde engelli sayılır; botla yeniden yazışınca açılır.',
+    ],
+    steps: [
+      'Görevler bölümünde duyuracağın görevin satırındaki kâğıt uçak (DM) ya da megafon (ana kanal) simgesine bas.',
+      'Açılan taslağı düzenle.',
+      'DM için kitleden "Bütün botların üyeleri"ni seç ve gönder; kanal postunu Post Merkezi’nden gönder.',
+    ],
+  },
+  {
     id: '2026-12-07-tasima-dugmeleri',
     date: '2026-12-07',
     kind: 'gelistirme',

@@ -34,6 +34,11 @@ export async function dmSources(kind: DmSourceKind): Promise<DmSourceOption[]> {
     const all = await listTournaments()
     return all.slice(0, 60).map((t) => ({ id: String(t.id), label: `#${t.id} ${t.title}` }))
   }
+  if (kind === 'gorev') {
+    const { listTasks } = await import('@/lib/tasks')
+    const all = await listTasks()
+    return all.filter((t) => !t.archived).slice(0, 200).map((t) => ({ id: String(t.id), label: `#${t.id} ${t.title}` }))
+  }
   if (kind === 'market') {
     const { listProducts } = await import('@/lib/market')
     const all = await listProducts({ includeInactive: false })
@@ -65,6 +70,11 @@ export async function dmSeed(kind: DmSourceKind, id: string): Promise<DmSeed | n
     if (t.prizeNote) lines.push(esc(t.prizeNote))
     lines.push('', 'Yerini kapmak için hemen kayıt ol 👇')
     return { text: lines.join('\n'), buttons: [{ text: 'Turnuvaya katıl', url, style: 'success' }] }
+  }
+
+  if (kind === 'gorev') {
+    const { taskSeed } = await import('@/lib/task-announce')
+    return taskSeed(Number(id))
   }
 
   if (kind === 'market') {
