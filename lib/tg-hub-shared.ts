@@ -5,6 +5,9 @@ export type SupportSponsor = { name: string; chatId: string; title: string }
 export const TG_GUIDE_URL = '/panel/telegram-kilavuz'
 export const CAPTCHA_MINUTES = 3
 export const RAID_BAN_MINUTES = 10
+/** Panel bounds for the two times above. Under a minute Telegram cannot time a ban, and over a day a real member waits too long. */
+export const CAPTCHA_MINUTES_RANGE = { min: 1, max: 60 } as const
+export const RAID_BAN_MINUTES_RANGE = { min: 1, max: 1440 } as const
 
 /** How long a newcomer counts as "new" for per-type content rules when no quarantine is set. */
 export const NEW_MEMBER_HOURS = 24
@@ -199,6 +202,10 @@ export type HubConfig = {
     casCheck: boolean
     impersonation: boolean
     raidJoins: number
+    /** Minutes a newcomer has to pass the check before being removed. */
+    captchaMinutes: number
+    /** Minutes a person removed by the raid, invite or wave guards stays out; Telegram lifts it by itself. */
+    raidBanMinutes: number
     aiModeration: boolean
     rules: string
   }
@@ -337,6 +344,8 @@ export const DEFAULT_HUB: HubConfig = {
     casCheck: true,
     impersonation: true,
     raidJoins: 20,
+    captchaMinutes: CAPTCHA_MINUTES,
+    raidBanMinutes: RAID_BAN_MINUTES,
     aiModeration: false,
     rules: '1. Küfür, hakaret yasak.\n2. Reklam ve yabancı link yasak.\n3. Spam ve flood yasak.\n4. Yöneticiler asla özelden ödül için yazmaz.',
   },
