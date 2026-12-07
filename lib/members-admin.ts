@@ -28,6 +28,7 @@ export type MemberRow = {
 }
 
 export type MemberDetail = MemberRow & {
+  birthday: string | null
   ipBlocked: boolean
   sessions: number
   lastIp: string | null
@@ -304,8 +305,12 @@ export async function memberDetail(userId: string): Promise<MemberDetail | null>
       u.id IN (SELECT o2.user_id FROM member_origin o1 JOIN member_origin o2 ON o2.ip_hash = o1.ip_hash WHERE o1.user_id = ${userId} AND o1.ip_hash IS NOT NULL)
       OR u.id IN (SELECT s2."userId" FROM session s1 JOIN session s2 ON s2."ipAddress" = s1."ipAddress" WHERE s1."userId" = ${userId} AND coalesce(s1."ipAddress", '') <> '')
     ) LIMIT 20`)
+  const birthday = await rows<{ b: string }>(
+    sql`SELECT birth::text AS b FROM member_birthdays WHERE user_id = ${userId}`,
+  ).then((r) => r[0]?.b ?? null, () => null)
   return {
     ...toRow(raw),
+    birthday,
     sharedIp: Math.max(toRow(raw).sharedIp, same.length),
     ipBlocked: !!extra?.ip_block,
     sessions: Number(extra?.sessions ?? 0),

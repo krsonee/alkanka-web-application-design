@@ -662,10 +662,16 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   settings: Settings,
 }
 
-function NavButton({ active, onClick, label, pending, icon: Icon }: { active: boolean; onClick: () => void; label: string; pending: number; icon?: LucideIcon }) {
+function NavButton({ active, onClick, label, pending, icon: Icon, href }: { active: boolean; onClick: () => void; label: string; pending: number; icon?: LucideIcon; href?: string }) {
+  const Tag = href ? 'a' : 'button'
   return (
-    <button
-      onClick={onClick}
+    <Tag
+      href={href}
+      onClick={(e: React.MouseEvent) => {
+        if (href && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) return
+        e.preventDefault()
+        onClick()
+      }}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium transition-colors max-lg:min-h-9',
@@ -687,7 +693,7 @@ function NavButton({ active, onClick, label, pending, icon: Icon }: { active: bo
           <span className="sr-only"> bekleyen</span>
         </span>
       )}
-    </button>
+    </Tag>
   )
 }
 
@@ -711,7 +717,7 @@ function readPrefs(): NavPrefs {
 function NavRow({ item, active, pinned, onPick, onPin }: { item: NavItem; active: boolean; pinned: boolean; onPick: () => void; onPin: () => void }) {
   return (
     <div className="group/row relative flex flex-col" title={item.hint}>
-      <NavButton active={active} onClick={onPick} label={item.label} pending={item.pending} />
+      <NavButton active={active} onClick={onPick} label={item.label} pending={item.pending} href={item.id === 'dashboard' ? '/panel' : `/panel?b=${item.id}`} />
       <button
         type="button"
         onClick={onPin}

@@ -3,7 +3,6 @@ import { rows, sql } from '@/lib/db'
 import { TelegramError, botToken, callBot } from '@/lib/telegram-mirror'
 import type { EmojiPack } from '@/lib/tg-posts-shared'
 
-const MAX_PACKS = 20
 const MAX_IMAGE_BYTES = 512 * 1024
 const IMAGE_TYPES: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' }
 
@@ -58,7 +57,6 @@ export async function addEmojiPack(botId: number, input: string) {
   if (!emojis.length) throw new Error('Bu pakette emoji yok.')
 
   const known = await rows<{ name: string }>(sql`SELECT name FROM tg_emoji_packs`)
-  if (!known.some((p) => p.name === set.name) && known.length >= MAX_PACKS) throw new Error(`En fazla ${MAX_PACKS} paket eklenebilir. Önce kullanmadığın bir paketi kaldır.`)
 
   const list = JSON.stringify(emojis)
   await rows(sql`INSERT INTO tg_emoji_packs (name, title, bot_id) VALUES (${set.name}, ${set.title}, ${botId})
