@@ -395,8 +395,8 @@ export const BOT_LEVELS: { id: BotLevel; label: string }[] = [
   { id: 'orta', label: 'Orta' },
   { id: 'zor', label: 'Zor' },
 ]
-const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.014, orta: 0.006, zor: 0.0008 }
-const SIM_BUDGET: Record<BotLevel, number> = { kolay: 24, orta: 60, zor: 200 }
+const AIM_NOISE: Record<BotLevel, number> = { kolay: 0.014, orta: 0.006, zor: 0.0003 }
+const SIM_BUDGET: Record<BotLevel, number> = { kolay: 24, orta: 60, zor: 300 }
 /** Zor re-plays its best pots with this aim error and keeps the one that still drops. */
 const ROBUST_DRIFT = 0.004
 const ROBUST_PICKS = 6

@@ -41,6 +41,27 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-bot-gucu-ayari',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Oyunlar → Tavla, Bilardo, Kafa Topu (bota karşı)',
+    title: 'Bot gücü yeniden ayarlandı (hedef: bot %65 kazansın)',
+    summary:
+      'Tavla ve Bilardo botları güçlendi, Kafa Topu botu bir tık yumuşadı. Sonuç gizlice değiştirilmez: zar, deste ve vuruşlar adil kalır, sadece botun oyun gücü değişti.',
+    body: [
+      'Ayardan önceki canlı oranlar (bota karşı, beraberlik hariç): Okey bot %66, Tavla %37, Bilardo %43, Kafa Topu %91, Kafa Basketbolu (hile sonrası) yetersiz veri.',
+      'Tavla: bot rakip taşını vurmaya ve açık taş bırakmamaya daha çok önem verir. Yeni bot eski botu 800 deneme maçında %54 yendi. Okey ve Kafa Basketbolu değişmedi.',
+      'Bilardo (Zor): daha isabetli nişan, her vuruşta daha çok deneme. Kafa Topu (Zor): daha geç tepki ve biraz daha sapma. Kafa Basketbolu Zor seviyesi aynı.',
+      'Oran oyuncunun becerisine bağlıdır, tam %65 garanti edilemez. Bir hafta sonra oranlara yeniden bakılacak.',
+    ],
+    facts: [
+      { label: 'Bilardo Zor nişan sapması', value: '0,0008 → 0,0003. Kodda sabit (lib/games/bilardo.ts), panelden değişmez.' },
+      { label: 'Bilardo Zor deneme sayısı', value: '200 → 300 vuruş. Kodda sabit, panelden değişmez.' },
+      { label: 'Kafa Topu Zor', value: 'Tepki 2 → 3 adım, sapma 3 → 12 px, boş durma %18 → %24. Kodda sabit, panelden değişmez.' },
+      { label: 'Günlük bot kârı sınırı', value: 'Değişmedi; Oyunlar → oyun kartı → günlük bot kârı (varsayılan 3.000 KC).' },
+    ],
+  },
+  {
     id: '2026-12-07-okey-bot-sunucu-dogrulama',
     date: '2026-12-07',
     kind: 'duzeltme',
