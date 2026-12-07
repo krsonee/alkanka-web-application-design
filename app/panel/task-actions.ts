@@ -56,3 +56,23 @@ export async function rejectClaimAction(claimId: number, note = ''): Promise<Res
     return { ok: false, error: error instanceof Error ? error.message : 'Talep reddedilemedi.' }
   }
 }
+
+/** Turns a task into a Post Merkezi draft with the main channel chosen; media and buttons are added there. */
+export async function taskPostDraftAction(id: number): Promise<{ ok: boolean; message?: string; id?: number }> {
+  if (!(await canPanel('tasks'))) return { ok: false, message: 'Oturum süresi doldu, tekrar giriş yap.' }
+  try {
+    const { findTask, taskPostDraft } = await import('@/lib/task-announce')
+    const { savePlan } = await import('@/lib/tg-post-plans')
+    const t = await findTask(Number(id))
+    if (!t) return { ok: false, message: 'Görev bulunamadı.' }
+    const draft = await taskPostDraft(t)
+    if (!draft.chatIds.length) return { ok: false, message: 'Ana kanal kayıtlı değil. Telegram → Kanallar bölümünden Duyuru kanalını gir.' }
+    const saved = await savePlan({ kind: 'draft', name: `Görev: ${t.title}`.slice(0, 80), botId: draft.botId, chatIds: draft.chatIds, content: draft.content, author: 'Görev duyurusu' })
+    if (!saved.ok || !saved.id) return { ok: false, message: saved.message || 'Taslak kaydedilemedi.' }
+    await logPanel('tasks', 'Görev duyurusu taslağı', t.title, 'Post Merkezi')
+    return { ok: true, id: saved.id }
+  } catch (e) {
+    console.error('[tasks] post draft', e)
+    return { ok: false, message: 'Taslak hazırlanamadı.' }
+  }
+}

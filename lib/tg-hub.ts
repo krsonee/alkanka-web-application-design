@@ -277,6 +277,13 @@ export async function dispatchUpdate(botId: number, update: HubUpdate) {
   const isSupport = hub.supportBotId === botId && hub.support.enabled
   const isChat = chat?.botId === botId
 
+  // Every bot keeps its own list of people who wrote to it in private: "all bots" DMs go out from there.
+  const privateFrom = update.message?.chat.type === 'private' ? update.message.from : update.callback_query?.message?.chat?.type === 'private' ? update.callback_query.from : undefined
+  if (privateFrom) {
+    const { noteBotUser } = await import('@/lib/tg-bot-users')
+    await noteBotUser(botId, privateFrom).catch((error) => console.error('[tg-hub] bot user', (error as Error).message))
+  }
+
   // Writing to the bot again means the member unblocked it, so DM broadcasts may reach them once more.
   if (isChat && update.message?.chat.type === 'private' && update.message.from) {
     await rows(sql`UPDATE tg_links SET dm_blocked = false WHERE tg_id = ${update.message.from.id} AND dm_blocked`).catch(() => null)
@@ -573,6 +580,8 @@ export async function chatLeaderboard(fromIso: string, toIso: string, limit = 10
 export async function dmOptOut(botId: number, q: TgCallback) {
   await ensureHubTables()
   await rows(sql`UPDATE tg_links SET dm_off = true WHERE tg_id = ${q.from.id}`)
+  const { markBotUser } = await import('@/lib/tg-bot-users')
+  await markBotUser(botId, q.from.id, 'off').catch(() => null)
   await callBot(await botToken(botId), 'answerCallbackQuery', { callback_query_id: q.id, text: 'Duyurular kapatıldı. Kişisel bildirimler gelmeye devam eder.' }).catch(() => null)
 }
 
