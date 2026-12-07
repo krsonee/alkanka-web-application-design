@@ -1,6 +1,7 @@
 'use client'
 
 import { dmDraftHref } from '@/lib/tg-hub-shared'
+import { tournamentDraftAction } from '@/app/panel/arena-actions'
 
 import { useActionState, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight, Loader2, Plus, Save, Trash2 } from 'lucide-react'
@@ -160,6 +161,14 @@ export function TournamentForm({
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, form) => {
     const next = await saveTournament(prev, form)
     if (next.ok) {
+      if (!t && next.created && form.get('announceMedia') === 'on') {
+        const draft = await tournamentDraftAction({ id: Number(next.created), kind: 'acildi', note: '' })
+        if (draft.ok && draft.id) {
+          window.location.assign(`/panel?b=telegram&s=post-new&taslak=${draft.id}`)
+          return next
+        }
+        return { ...next, message: draft.message || 'Turnuva kaydedildi ama duyuru taslağı hazırlanamadı.' }
+      }
       if (!t && next.created && form.get('dmAfter') === 'on') {
         window.location.assign(dmDraftHref('turnuva', next.created))
         return next
@@ -710,6 +719,15 @@ export function TournamentForm({
             <span>
               Açılınca ana kanalda ve sohbet grubunda duyur
               <span className="block text-xs text-muted-foreground">{'"Yeni turnuva" postu, turnuvanın linki ve Turnuvaya katıl butonuyla ikisine de gider.'}</span>
+            </span>
+          </label>
+        )}
+        {!t && step === LAST_STEP && (
+          <label className="flex w-full items-start gap-2 text-sm leading-relaxed">
+            <input type="checkbox" name="announceMedia" className="mt-0.5 size-4 shrink-0 accent-primary" />
+            <span>
+              Duyuruya görsel, video ya da GIF ekleyeceğim
+              <span className="block text-xs text-muted-foreground">Kaydedince Post Merkezi bu turnuvanın duyurusuyla açılır. Ana kanal ve sohbet grubu seçili gelir; medyayı ekleyip önizleyerek sen gönderirsin. Bu işaretliyse yukarıdaki yazılı duyuru kendiliğinden gitmez.</span>
             </span>
           </label>
         )}
