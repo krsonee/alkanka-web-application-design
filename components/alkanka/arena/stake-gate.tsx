@@ -2,7 +2,18 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cancelBotGame, finishBotGame, markBotGameStarted, matchNow, noteBotEnd, playBotsNow, settleNotedBotGames, startBotGame, tavlaRoll } from '@/app/actions/arena'
+import {
+  cancelBotGame,
+  finishBotGame,
+  markBotGameStarted,
+  matchNow,
+  noteBotEnd,
+  okeySeed,
+  playBotsNow,
+  settleNotedBotGames,
+  startBotGame,
+  tavlaRoll,
+} from '@/app/actions/arena'
 import { Bot, Coins, HelpCircle, Loader2, LogOut, Play, RotateCcw, Swords, Undo2, UserPlus, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ARENA_META, botFillSeconds, botWinMultiplier, isFullPotGame, posterCover, quickSeats, tablePot, type ArenaGame, type ArenaGameSettings } from '@/lib/arena'
@@ -45,6 +56,8 @@ export type GameApi = {
   finish: (result: GameResult, note?: string, score?: { for: number; against: number }, proof?: unknown) => void
   /** Dice from the server for a tavla bot match, roll by roll. Missing in a practice hand. */
   serverRoll?: (index: number) => Promise<number[] | null>
+  /** The seed an okey bot hand is dealt from. Missing in a practice hand. */
+  serverDeal?: () => Promise<string | null>
   /** Gives up the hand: it counts as a loss and lands on the result card. */
   leave?: () => void
   /** Leaves before the match kicked off: the stake is refunded. A match that already started counts as a loss instead. */
@@ -355,11 +368,19 @@ export function StakeGate({
             return res.ok ? res.dice : null
           }
         : undefined
+    const serverDeal =
+      game === 'okey' && rollId && rollId !== PRACTICE_SESSION
+        ? async () => {
+            const res = await okeySeed(rollId)
+            return res.ok ? res.seed : null
+          }
+        : undefined
     const api: GameApi = {
       bet: phase.bet,
       win: Math.floor(phase.bet * botWinMultiplier(game, settings)),
       finish: (result, note, score, proof) => void finish(result, note, score, false, proof),
       serverRoll,
+      serverDeal,
       leave,
       again,
       cancel,
