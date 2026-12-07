@@ -817,6 +817,8 @@ async function countProgress(userId: string, task: TaskRecord, since: string, me
       return count(sql`SELECT count(*) AS n FROM sponsor_accounts WHERE user_id = ${userId} AND status = 'approved' AND (${p}::text IS NULL OR site_id = ${p})`)
     case 'aff_transfer':
       return count(sql`SELECT count(DISTINCT lower(sponsor)) AS n FROM aff_transfers WHERE user_id = ${userId} AND status = 'moved'
+        AND updated_at >= ${since}
+        AND updated_at >= COALESCE((SELECT created_at FROM tasks WHERE id = ${task.id}), now())
         AND (${p}::text IS NULL OR lower(sponsor) IN (SELECT lower(name) FROM sites WHERE id::text = ${p}))`).catch(() => 0)
     case 'invite':
       return count(sql`SELECT count(*) AS n FROM referrals WHERE referrer_id = ${userId} AND created_at >= ${since}`)
