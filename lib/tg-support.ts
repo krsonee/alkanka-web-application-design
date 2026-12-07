@@ -18,7 +18,15 @@ import {
   type TicketPage,
   type TicketRow,
 } from '@/lib/tg-hub-shared'
-import { TRANSFER_CATEGORY, TRANSFER_PHRASE, cleanSiteUsername, type TransferRow } from '@/lib/aff-transfer-shared'
+import {
+  DEFAULT_CANCEL_TEXT,
+  TRANSFER_CATEGORY,
+  TRANSFER_PHRASE,
+  cleanSiteUsername,
+  cleanTransferSettings,
+  transferText,
+  type TransferRow,
+} from '@/lib/aff-transfer-shared'
 
 const AI_MODEL = 'google/gemini-3.5-flash'
 const MAX_OPEN_PER_USER = 3
@@ -234,24 +242,40 @@ async function createTicket(token: string, hub: HubConfig, user: TgUser, chatId:
 
 // --- Affiliate transfer ------------------------------------------------------
 
+async function transferSettingsNow() {
+  const { getTransferSettings } = await import('@/lib/aff-transfer')
+  return getTransferSettings().catch(() => cleanTransferSettings(null))
+}
+
 async function askTransferSponsor(token: string, chatId: number, tgId: number) {
   const { getTransferSettings, transferSponsors } = await import('@/lib/aff-transfer')
   const settings = await getTransferSettings()
   if (!settings.enabled) {
-    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Affiliate taşıma şu an kapalı. Başka bir konu için /destek yaz.' })
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: transferText(settings, 'closed') })
     return
   }
   const names = await transferSponsors()
-  if (!names.length) {
-    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Şu an taşıma yapılabilecek sponsor site yok. Başka bir konu için /destek yaz.' })
+  const shown = names.map((name, i) => ({ name, i, look: settings.sponsors[name] ?? {} })).filter((s) => !s.look.hidden)
+  if (!shown.length) {
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: transferText(settings, 'noSponsor') })
     return
   }
   await setState(tgId, { step: 'aff_sponsor' })
-  const buttons = inRows(names.map((name, i) => ({ text: name, callback_data: `af:sp:${i}` })), 2)
-  buttons.push([{ text: 'Vazgeç', callback_data: 'af:no' }])
+  const buttons = inRows(
+    shown.map((s) => ({
+      text: s.look.text || s.name,
+      callback_data: `af:sp:${s.i}`,
+      ...decor({ style: s.look.style ?? settings.sponsorStyle, emoji: s.look.emoji }),
+    })),
+    settings.perRow,
+  )
+  if (!settings.cancel.hidden) {
+    buttons.push([{ text: settings.cancel.text || DEFAULT_CANCEL_TEXT, callback_data: 'af:no', ...decor({ style: settings.cancel.style, emoji: settings.cancel.emoji }) }])
+  }
+  const title = transferText(settings, 'title')
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
-    text: `<b>Affiliate taşıma</b>\n\n${esc(settings.intro)}\n\nHangi sponsor sitedeki hesabını taşımak istiyorsun?`,
+    text: `${title ? `<b>${esc(title)}</b>\n\n` : ''}${esc(settings.intro)}\n\n${esc(transferText(settings, 'ask'))}`,
     parse_mode: 'HTML',
     reply_markup: { inline_keyboard: buttons },
   })
@@ -273,7 +297,7 @@ async function fileTransferTicket(token: string, hub: HubConfig, user: TgUser, c
   await attachTransferTicket(t.id, ticketId)
   await callBot(token, 'sendMessage', {
     chat_id: chatId,
-    text: `${t.sponsor} için "${t.siteUsername}" kullanıcı adıyla taşıma talebin ekibimize iletildi. Sponsor hesabını taşıyınca sana buradan haber vereceğim.`,
+    text: transferText(await transferSettingsNow(), 'sent', { sponsor: t.sponsor, kullanici: t.siteUsername, no: ticketId }),
   })
 }
 
@@ -281,11 +305,11 @@ async function confirmSiteTransfer(token: string, hub: HubConfig, user: TgUser, 
   const { claimTransferDraft } = await import('@/lib/aff-transfer')
   const t = await claimTransferDraft(code, user)
   if (t === 'duplicate') {
-    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Bu kullanıcı adı için açık bir taşıma talebi zaten var. Ekibimiz sonuçlandırınca haber verecek.' })
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: transferText(await transferSettingsNow(), 'duplicate') })
     return
   }
   if (t === 'missing') {
-    await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Bu bağlantının süresi dolmuş ya da zaten kullanılmış. Talebi buradan yeniden başlatabilirsin.' })
+    await callBot(token, 'sendMessage', { chat_id: chatId, text: transferText(await transferSettingsNow(), 'expired') })
     return askTransferSponsor(token, chatId, user.id)
   }
   await clearState(user.id)
@@ -492,15 +516,16 @@ export async function handleSupportMessage(botId: number, m: TgMessage): Promise
   const state = await getState(m.from.id)
   if (state?.step === 'aff_user' && state.sponsor) {
     const username = cleanSiteUsername(text)
+    const affSettings = await transferSettingsNow()
     if (!username) {
-      await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Sadece sponsor sitedeki kullanıcı adını yaz (2-40 karakter; harf, rakam, . _ - @). Şifre ya da e-posta yazma.' })
+      await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: transferText(affSettings, 'badUser', { sponsor: state.sponsor }) })
       return true
     }
     const { fileTransferFromBot } = await import('@/lib/aff-transfer')
     const t = await fileTransferFromBot(m.from, state.sponsor, username)
     await clearState(m.from.id)
-    if (t === 'limit') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Zaten 3 açık taşıma talebin var. Sonuçlanmalarını bekle.' })
-    else if (t === 'duplicate') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: 'Bu kullanıcı adı için açık bir taşıma talebi zaten var. Ekibimiz sonuçlandırınca haber verecek.' })
+    if (t === 'limit') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: transferText(affSettings, 'limit') })
+    else if (t === 'duplicate') await callBot(token, 'sendMessage', { chat_id: m.chat.id, text: transferText(affSettings, 'duplicate', { sponsor: state.sponsor, kullanici: username }) })
     else await fileTransferTicket(token, hub, m.from, m.chat.id, t)
     return true
   }
@@ -557,7 +582,7 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
     if (parts[1] === 'go') return askTransferSponsor(token, chatId, q.from.id)
     if (parts[1] === 'no') {
       await clearState(q.from.id)
-      await callBot(token, 'sendMessage', { chat_id: chatId, text: 'Tamam, vazgeçildi. Başka bir konu için /destek yaz.' })
+      await callBot(token, 'sendMessage', { chat_id: chatId, text: transferText(await transferSettingsNow(), 'cancelled') })
       return
     }
     if (parts[1] === 'sp') {
@@ -567,7 +592,7 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
       await setState(q.from.id, { step: 'aff_user', sponsor })
       await callBot(token, 'sendMessage', {
         chat_id: chatId,
-        text: `Sponsor site: ${sponsor}\n\nŞimdi ${sponsor} sitesindeki kullanıcı adını yaz. Sadece kullanıcı adı yeterli; şifreni ya da e-postanı asla yazma.`,
+        text: transferText(await transferSettingsNow(), 'askUser', { sponsor }),
       })
       return
     }

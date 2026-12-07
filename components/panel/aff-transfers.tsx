@@ -4,7 +4,22 @@ import { useState, useTransition } from 'react'
 import useSWR from 'swr'
 import { Check, Copy, Search, Send, X } from 'lucide-react'
 import { transferBoardAction, transferSettingsAction, transferStatusAction } from '@/app/panel/aff-transfer-actions'
-import { MAX_TRANSFER_GIFT, TRANSFER_STATUS_TR, sponsorLine, type TransferFilter, type TransferRow, type TransferSettings } from '@/lib/aff-transfer-shared'
+import {
+  DEFAULT_CANCEL_TEXT,
+  MAX_TRANSFER_GIFT,
+  TRANSFER_PER_ROW_MAX,
+  TRANSFER_STATUS_TR,
+  TRANSFER_TEXTS,
+  sponsorLine,
+  type TransferButton,
+  type TransferFilter,
+  type TransferRow,
+  type TransferSettings,
+  type TransferTextKey,
+} from '@/lib/aff-transfer-shared'
+import { EmojiPicker } from '@/components/panel/emoji-picker'
+import { StylePicker } from '@/components/panel/tg-button-rows'
+import { ButtonText } from '@/components/panel/tg-support-menu'
 import { TR_TZ } from '@/lib/tr-time'
 
 const FILTERS: { id: TransferFilter; label: string }[] = [
@@ -208,6 +223,129 @@ function TransferItem({ row, gifts, onDone }: { row: TransferRow; gifts: Record<
   )
 }
 
+function BotLook({
+  cfg,
+  setCfg,
+  sponsors,
+  owner,
+}: {
+  cfg: TransferSettings
+  setCfg: (c: TransferSettings) => void
+  sponsors: string[]
+  owner: boolean
+}) {
+  const editSponsor = (name: string, patch: Partial<TransferButton>) => {
+    const next = { ...(cfg.sponsors[name] ?? {}), ...patch }
+    setCfg({ ...cfg, sponsors: { ...cfg.sponsors, [name]: next } })
+  }
+  const setText = (key: TransferTextKey, value: string) => setCfg({ ...cfg, texts: { ...cfg.texts, [key]: value } })
+
+  return (
+    <fieldset disabled={!owner} className="flex flex-col gap-4 rounded-lg border border-border p-3">
+      <legend className="px-1 text-xs font-semibold text-foreground">Botta üyenin gördüğü düğmeler ve mesajlar</legend>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Üye /start menüsünde &quot;Affiliate taşıma&quot;ya basınca bot önce sponsor düğmelerini, sonra bu mesajları gönderir. Her düğmenin yazısını, rengini ve premium emojisini değiştirebilir, düğmeyi gizleyebilirsin. /start menüsündeki &quot;Affiliate taşıma&quot; düğmesinin kendisi Botlar → Destek menüsü bölümünden düzenlenir.
+      </p>
+
+      <div className="flex flex-col gap-3">
+        <p className="text-xs font-semibold text-foreground">Sponsor düğmeleri</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs text-foreground">
+            Bir satırda kaç düğme
+            <select
+              value={cfg.perRow}
+              onChange={(e) => setCfg({ ...cfg, perRow: Number(e.target.value) })}
+              className="h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+            >
+              {Array.from({ length: TRANSFER_PER_ROW_MAX }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <StylePicker label="Sponsor düğmelerinin genel rengi" value={cfg.sponsorStyle} onChange={(sponsorStyle) => setCfg({ ...cfg, sponsorStyle })} />
+        </div>
+        {sponsors.length ? (
+          <ul className="flex flex-col gap-2">
+            {sponsors.map((name) => {
+              const own = cfg.sponsors[name] ?? {}
+              return (
+                <li key={name} className="flex flex-col gap-2 rounded-lg border border-border bg-background p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold text-foreground">{name}</span>
+                    <label className="flex items-center gap-2 text-xs text-foreground">
+                      <input type="checkbox" checked={!own.hidden} onChange={(e) => editSponsor(name, { hidden: !e.target.checked })} className="size-4" />
+                      Göster
+                    </label>
+                  </div>
+                  <ButtonText
+                    label={`${name} düğmesinin yazısı`}
+                    value={own.text ?? ''}
+                    placeholder={name}
+                    onChange={(text) => editSponsor(name, { text: text || undefined })}
+                    emoji={own.emoji}
+                    onEmoji={(emoji) => editSponsor(name, { emoji })}
+                  />
+                  <StylePicker label="Bu düğmenin rengi (boşsa genel renk)" value={own.style} onChange={(style) => editSponsor(name, { style })} />
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">Sponsor yok. Sponsorlar listesinden ya da sponsor destek grubundan eklenir.</p>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 rounded-lg border border-border bg-background p-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-foreground">Vazgeç düğmesi</span>
+          <label className="flex items-center gap-2 text-xs text-foreground">
+            <input type="checkbox" checked={!cfg.cancel.hidden} onChange={(e) => setCfg({ ...cfg, cancel: { ...cfg.cancel, hidden: !e.target.checked } })} className="size-4" />
+            Göster
+          </label>
+        </div>
+        <ButtonText
+          label="Vazgeç düğmesinin yazısı"
+          value={cfg.cancel.text ?? ''}
+          placeholder={DEFAULT_CANCEL_TEXT}
+          onChange={(text) => setCfg({ ...cfg, cancel: { ...cfg.cancel, text: text || undefined } })}
+          emoji={cfg.cancel.emoji}
+          onEmoji={(emoji) => setCfg({ ...cfg, cancel: { ...cfg.cancel, emoji } })}
+        />
+        <StylePicker label="Rengi" value={cfg.cancel.style} onChange={(style) => setCfg({ ...cfg, cancel: { ...cfg.cancel, style } })} />
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div>
+          <p className="text-xs font-semibold text-foreground">Bot mesajları</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            Boş bırakılan mesaj hazır metinle gider. Yazıya {'{sponsor}'} (seçilen site), {'{kullanici}'} (yazılan kullanıcı adı) ve {'{no}'} (talep numarası) koyabilirsin.
+          </p>
+        </div>
+        {TRANSFER_TEXTS.map((t) => {
+          const value = cfg.texts[t.key] ?? ''
+          return (
+            <label key={t.key} className="flex flex-col gap-1 text-xs font-semibold text-foreground">
+              <span className="flex items-center justify-between gap-2">
+                {t.label}
+                <EmojiPicker label={`${t.label}: emoji ekle`} onPick={(e) => setText(t.key, `${value || t.text}${e}`.slice(0, t.max))} />
+              </span>
+              <textarea
+                value={value}
+                placeholder={t.text}
+                maxLength={t.max}
+                onChange={(e) => setText(t.key, e.target.value)}
+                className="min-h-14 rounded-lg border border-border bg-card p-2 text-sm font-normal text-foreground"
+              />
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 function SettingsCard({ initial, sponsors, owner, onSaved }: { initial: TransferSettings; sponsors: string[]; owner: boolean; onSaved: (n: { ok: boolean; message: string }) => void }) {
   const [cfg, setCfg] = useState(initial)
   const [pending, start] = useTransition()
@@ -242,6 +380,7 @@ function SettingsCard({ initial, sponsors, owner, onSaved }: { initial: Transfer
           className="min-h-16 rounded-lg border border-border bg-background p-2 text-sm font-normal text-foreground"
         />
       </label>
+      <BotLook cfg={cfg} setCfg={setCfg} sponsors={sponsors} owner={owner} />
       <div className="flex flex-col gap-2">
         <div>
           <p className="text-xs font-semibold text-foreground">Taşıma hediyesi (KC, isteğe bağlı)</p>

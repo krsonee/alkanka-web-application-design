@@ -50,7 +50,7 @@ function PerRow({ label, value, onChange }: { label: string; value: number; onCh
 }
 
 /** A button's text with the emoji search next to it; a premium pick becomes the button's premium icon. */
-function ButtonText({
+export function ButtonText({
   label,
   value,
   placeholder,
