@@ -408,7 +408,9 @@ const SETUP_STEPS: GuideStep[] = [
         <li>
           <b>Oto Cevap</b>: grupta “site” ya da “sponsor” yazılınca bot butonlu cevap verir. “turnuvalar”, “market” ve “görevler” için hazır kurallar listede gelir; yazısını, butonunu
           değiştirebilir ya da silebilirsin. Bir sponsorun adı yazılınca o sponsorun sitesine giden buton çıkar (“Sponsor adı yazılınca o sponsorun butonu gitsin” kutusu). Kendi kurallarını da
-          ekleyebilirsin (en fazla 30, kural başına 10 kelime); her kurala görsel, renkli ve premium emojili buton eklenir. Cevaplar 10 dakika sonra kendiliğinden silinir.
+          ekleyebilirsin (en fazla 30, kural başına 10 kelime); her kurala görsel, renkli ve premium emojili buton eklenir. “Yeni kural (en üste)” boş kural açar; her kuralda yukarı/aşağı
+          taşı, kopyala ve sil (onay ister) düğmeleri var. Sildiğin hazır kuralı “Silinen hazır kuralları geri getir” ile geri alırsın. Değişiklikler Kaydet’e basınca geçer; kelimesi ve cevabı
+          boş kalan kural kaydedilmez. Cevaplar 10 dakika sonra kendiliğinden silinir.
         </li>
         <li>
           <b>Karşılama mesajı</b>: yeni üyeye atılır; <span className={code}>{'{isim}'}</span> yazdığın yere üyenin adı gelir.
