@@ -41,6 +41,32 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-tasima-dugmeleri',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Telegram → Destek → Affiliate taşıma',
+    title: 'Affiliate taşımada botun gösterdiği düğmeler ve mesajlar artık panelden düzenleniyor',
+    summary:
+      'Üye botta "Affiliate taşıma"ya basınca çıkan sponsor düğmeleri, Vazgeç düğmesi ve botun gönderdiği bütün mesajlar eskiden kodda sabitti. Artık Affiliate taşıma ayar kartındaki "Botta üyenin gördüğü düğmeler ve mesajlar" bölümünden değiştirilir.',
+    facts: [
+      { label: 'Bir satırdaki sponsor düğmesi', value: '1-8, varsayılan 2; "Bir satırda kaç düğme"' },
+      { label: 'Düğme yazısı', value: 'En fazla 40 karakter; her sponsor ve Vazgeç için ayrı kutu' },
+      { label: 'Düğme rengi', value: 'Varsayılan / Mavi / Yeşil / Kırmızı; genel renk + sponsor başına ayrı renk' },
+      { label: 'Bot mesajları', value: '11 mesaj; her biri 80-600 karakter; boş bırakılan hazır metinle gider' },
+      { label: 'Kim değiştirir', value: 'Sadece ana yönetici' },
+    ],
+    body: [
+      'Her sponsor düğmesinin yazısı, rengi ve premium emojisi ayrı ayarlanır; "Göster" kutusu kaldırılan sponsor botta çıkmaz. Vazgeç düğmesi de gizlenebilir.',
+      'Mesajlara {sponsor} (seçilen site), {kullanici} (yazılan kullanıcı adı) ve {no} (talep numarası) yazılabilir; bot gönderirken bunları doldurur. Mesaj kutularının yanında aramalı emoji seçici var.',
+      '/start menüsündeki "Affiliate taşıma" düğmesinin kendisi önceki gibi Botlar → Destek menüsü bölümünden düzenlenir.',
+    ],
+    steps: [
+      'Telegram → Destek → Affiliate taşıma sekmesini aç.',
+      'Ayar kartında "Botta üyenin gördüğü düğmeler ve mesajlar" bölümünde düğmeleri ve mesajları düzenle.',
+      'Kartın altındaki "Kaydet"e bas.',
+    ],
+  },
+  {
     id: '2026-12-07-saldiri-sureleri',
     date: '2026-12-07',
     kind: 'gelistirme',
