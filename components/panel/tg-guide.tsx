@@ -227,6 +227,11 @@ const MOD_STEPS: GuideStep[] = [
           yenileme bağlantısını kendisi gönderir, sana iş düşmez. Bağlı değilse talep “Şifre talebi” türünde bilet olarak gelir: kullanıcı adını ve kayıtlı e-postasını
           karşılaştır, sonra <b>Üyeler → üye → Şifre → Bağlantı üret</b> ile bağlantıyı kopyalayıp bilete cevap olarak gönder.
         </li>
+        <li>
+          <b>Affiliate taşıma</b>: üye sitede hesap menüsündeki <b>Affiliate&apos;ini taşı</b> satırından ya da botun /start menüsünden talep açar. Talepler{' '}
+          <b>Destek → Affiliate taşıma</b>da durur: <b>Sponsora ilettim</b>, <b>Taşındı</b> ya da <b>Reddet</b>. &quot;Affiliate bağlantını Alkanka&apos;ya taşı&quot;
+          görevi sadece görev açıldıktan sonra &quot;Taşındı&quot; yapılan talepleri sayar; görevden önce taşınmış hesaplar puan almaz.
+        </li>
       </ul>
     ),
   },
