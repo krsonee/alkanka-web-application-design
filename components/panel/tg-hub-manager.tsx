@@ -19,6 +19,8 @@ import { LogSection } from '@/components/panel/tg-log-panel'
 import { MemberCardHost, MemberName, openMemberCard } from '@/components/panel/tg-member-card'
 import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
 import { ButtonRows } from '@/components/panel/tg-button-rows'
+import { ImageField } from '@/components/panel/image-field'
+import { withPresets } from '@/lib/tg-hub-shared'
 import { SponsorReplyList } from '@/components/panel/tg-sponsor-reply'
 import { StartMessagesCard } from '@/components/panel/tg-start-panel'
 import { ShieldSection } from '@/components/panel/tg-shield-panel'
@@ -604,14 +606,27 @@ function ReplyRuleEditor({ rule, index, onChange, onRemove }: { rule: ReplyRule;
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Botun cevabı
         <textarea className={replyArea} maxLength={1000} value={rule.text} onChange={(e) => onChange({ text: e.target.value })} />
+        <span>Emoji doğrudan yazıya eklenir. Görsel eklersen yazı görselin altında gider (en fazla 1024 karakter).</span>
       </label>
-      <ReplyButtonsEditor value={rule.buttons} onChange={(buttons) => onChange({ buttons })} max={REPLY_BUTTON_MAX} />
+      <ImageField
+        label="Görsel (isteğe bağlı)"
+        value={rule.photo ?? ''}
+        onChange={(photo) => onChange({ photo })}
+        uploadId={`tg-rule-${rule.id}`}
+        compact
+      />
+      <ButtonRows
+        name={`rule-${rule.id}`}
+        legend="Butonlar (renk, premium emoji, yan yana)"
+        initial={rule.rich?.length ? rule.rich : rule.buttons.map((b) => ({ text: b.text, url: b.url }))}
+        onChange={(rich) => onChange({ rich, buttons: [] })}
+      />
     </li>
   )
 }
 
 function AutoReplySection({ d }: { d: TgHubData }) {
-  const [cfg, setCfg] = useState(d.hub)
+  const [cfg, setCfg] = useState(() => ({ ...d.hub, autoReply: withPresets(d.hub.autoReply) }))
   const a = useAction()
   const r = cfg.autoReply
   const set = (patch: Partial<HubConfig['autoReply']>) => setCfg((c) => ({ ...c, autoReply: { ...c.autoReply, ...patch } }))
@@ -657,6 +672,12 @@ function AutoReplySection({ d }: { d: TgHubData }) {
       )}
       {view === 'sponsor' && (
       <Card title="Sponsor listesi" hint="Biri 'sponsor' yazınca giden cevap. Sıra, buton yazısı, linki ve görseli buradan değişir. Kapattığın sponsor cevapta çıkmaz. Sitede yeni açılan sponsor listenin sonuna açık olarak eklenir. Link boşsa sitedeki takipli link gider ve tıklamalar sayılır.">
+        <Toggle
+          label="Sponsor adı yazılınca o sponsorun butonu gitsin"
+          hint="Biri sohbette 'Makrobet' gibi bir sponsorun adını yazınca bot o sponsorun görseli ve giriş butonuyla cevap verir. Görsel, buton yazısı, renk, emoji ve link aşağıdaki listede o sponsorun satırından değişir; satırı kapattığın sponsor adıyla da cevap almaz."
+          checked={r.sponsorNames !== false}
+          onChange={(v) => set({ sponsorNames: v })}
+        />
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {"'sponsor' yazılınca gidecek mesaj"}
           <textarea className={area} value={r.sponsorText} onChange={(e) => set({ sponsorText: e.target.value })} />
@@ -713,7 +734,7 @@ function AutoReplySection({ d }: { d: TgHubData }) {
           <button
             type="button"
             className={`${btnGhost} gap-1.5 self-start`}
-            onClick={() => set({ rules: [...r.rules, { id: Math.random().toString(36).slice(2, 10).padEnd(6, '0'), enabled: true, words: [], text: '', buttons: [] }] })}
+            onClick={() => set({ rules: [...r.rules, { id: Math.random().toString(36).slice(2, 10).padEnd(6, '0'), enabled: true, words: [], text: '', buttons: [], rich: [] }] })}
           >
             <Plus className="size-4" aria-hidden="true" />
             Kural ekle

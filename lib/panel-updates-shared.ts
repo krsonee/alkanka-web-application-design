@@ -41,6 +41,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-oto-cevap-sayfalar-sponsor-adi',
+    date: '2026-12-07',
+    kind: 'yeni',
+    area: 'Telegram → Telegram Merkezi → Grup ayarları → Oto Cevap',
+    title: 'Sohbette "turnuvalar", "market", "görevler" ve sponsor adı yazılınca bot butonlu cevap veriyor',
+    summary:
+      'Oto cevaba üç hazır kural eklendi: turnuva / turnuvalar, market, görev / görevler yazılınca ilgili sayfaya giden butonlu mesaj gider. Bir sponsorun adı (örneğin Makrobet) yazılınca o sponsorun görseli ve giriş butonu gider. Her kurala görsel, emoji, renkli ve premium emojili buton eklenebilir; kendi kurallarını da aynı şekilde ekleyebilirsin.',
+    facts: [
+      { label: 'Hazır kurallar', value: 'Oto Cevap → Kendi kuralların listesinde; yazısı, kelimeleri, görseli ve butonları değiştirilir ya da silinir. İlk kayıttan sonra silinen hazır kural geri gelmez' },
+      { label: 'Sponsor adı cevabı', value: 'Oto Cevap → "Sponsor adı yazılınca o sponsorun butonu gitsin" (varsayılan açık); görsel, buton yazısı, renk ve link sponsor listesindeki satırından' },
+      { label: 'Görselli cevapta yazı', value: 'En fazla 1024 karakter (Telegram sınırı); görsel açılamazsa cevap yazı olarak gider' },
+      { label: 'Tekrar süresi', value: 'Aynı kural aynı grupta, Oto Cevap ayarındaki bekleme süresi dolmadan tekrar cevap vermez' },
+    ],
+    body: [
+      'Kurmak için: Telegram → Telegram Merkezi → Grup ayarları → Oto Cevap sekmesini aç.',
+      'Hazır kurallar listede görünür. Yazıyı, kelimeleri, görseli ve butonları istediğin gibi değiştir, sonra Kaydet.',
+      'Yeni kural için "Kural ekle"ye bas, tetikleyici kelimeleri, mesajı, isteğe bağlı görseli ve butonları gir.',
+    ],
+  },
+  {
     id: '2026-12-07-okey-bot-savunma',
     date: '2026-12-07',
     kind: 'gelistirme',

@@ -146,6 +146,8 @@ function sanitizeAutoReply(r: HubConfig['autoReply']): HubConfig['autoReply'] {
     },
     sponsorExtra: cleanButtons(r.sponsorExtra),
     rules: replyRules(r.rules),
+    sponsorNames: r.sponsorNames !== false,
+    presetsSeeded: true,
     welcome: {
       enabled: Boolean(w.enabled),
       text: String(w.text ?? '').trim().slice(0, 1000) || DEFAULT_HUB.autoReply.welcome.text,
@@ -203,9 +205,18 @@ function replyRules(raw: unknown): ReplyRule[] {
       enabled: Boolean(rule?.enabled),
       words: list(rule?.words, REPLY_WORD_MAX).map((word) => word.slice(0, 40)),
       text: String(rule?.text ?? '').trim().slice(0, 1000),
-      buttons: readReplyButtons(rule?.buttons, REPLY_BUTTON_MAX).buttons,
+      buttons: rule?.rich?.length ? [] : readReplyButtons(rule?.buttons, REPLY_BUTTON_MAX).buttons,
+      rich: cleanButtons(rule?.rich),
+      photo: replyPhoto(rule?.photo),
     }
   })
+}
+
+/** A site path (uploaded picture) or an http(s) address; Telegram fetches it, so nothing else is kept. */
+function replyPhoto(value: unknown) {
+  const raw = String(value ?? '').trim().slice(0, 500)
+  if (raw.startsWith('/') && !raw.startsWith('//')) return raw
+  return webAddress(raw)
 }
 
 /** What would be lost or left unusable on save, in words; null when the form can be stored as it is. */
@@ -217,8 +228,9 @@ function autoReplyProblem(r: HubConfig['autoReply'] | undefined): string | null 
     if (!list(rule?.words, REPLY_WORD_MAX + 1).length) return `${label}: en az bir tetikleyici kelime yaz.`
     if (list(rule?.words, REPLY_WORD_MAX + 1).length > REPLY_WORD_MAX) return `${label}: en fazla ${REPLY_WORD_MAX} tetikleyici kelime olabilir.`
     if (!String(rule?.text ?? '').trim()) return `${label}: cevap yazısı boş.`
-    const { problem } = readReplyButtons(rule?.buttons, REPLY_BUTTON_MAX)
+    const { problem } = rule?.rich?.length ? { problem: null } : readReplyButtons(rule?.buttons, REPLY_BUTTON_MAX)
     if (problem) return `${label}: ${problem}`
+    if (String(rule?.photo ?? '').trim() && !replyPhoto(rule?.photo)) return `${label}: görsel adresi https:// ile ya da / ile başlamalı.`
   }
   const welcome = readReplyButtons(r?.welcome?.buttons, REPLY_BUTTON_MAX).problem
   return welcome ? `Karşılama mesajı: ${welcome}` : null

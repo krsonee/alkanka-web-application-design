@@ -4,7 +4,7 @@ import { SITE_URL } from '@/lib/seo'
 import { listPublicSponsors } from '@/lib/sites'
 import { callBot } from '@/lib/telegram-mirror'
 import type { TgMessage } from '@/lib/telegram-chat'
-import type { HubConfig, ReplyRule } from '@/lib/tg-hub-shared'
+import { withPresets, type HubConfig, type ReplyRule } from '@/lib/tg-hub-shared'
 import { MAX_PER_ROW, type ButtonStyle, type PostButton } from '@/lib/tg-buttons'
 
 type Kind = 'site' | 'sponsor'
@@ -76,20 +76,43 @@ export async function autoReply(hub: HubConfig, token: string, m: TgMessage, tex
   const cfg = hub.autoReply
   if (!cfg?.enabled || !text || text.startsWith('/')) return
   // The admin's own rules come first: they are more specific than the two built-in words.
-  const rule = matchRule(cfg.rules, text)
-  const kind = rule ? null : detectKind(text)
-  if (!rule && !kind) return
+  const rule = matchRule(withPresets(cfg).rules, text)
+  // A sponsor's own name is more specific than the word 'sponsor', so it is looked at first.
+  const named = rule || cfg.sponsorNames === false ? null : await sponsorByName(cfg, text)
+  const kind = rule || named ? null : detectKind(text)
+  if (!rule && !named && !kind) return
   await ensureTable()
-  if (!(await claimSlot(String(m.chat.id), rule ? `r:${rule.id}` : kind!, cfg.cooldownSeconds))) return
+  const slot = rule ? `r:${rule.id}` : named ? `s:${named.id}` : kind!
+  if (!(await claimSlot(String(m.chat.id), slot, cfg.cooldownSeconds))) return
 
   const siteUrl = cfg.siteUrl || SITE_URL
   const chatId = String(m.chat.id)
   const reply = { message_id: m.message_id, allow_sending_without_reply: true }
+  if (named) {
+    const sent = await sendCard(token, chatId, named.entry, reply)
+    if (sent) await deleteLater(chatId, sent.message_id, REPLY_LIFE_MINUTES)
+    return
+  }
   let body: string
   let keyboard: TgButton[][]
   if (rule) {
     body = rule.text
-    keyboard = pairs(rule.buttons)
+    keyboard = rule.rich?.length ? postRows(rule.rich.map((b) => ({ ...b, url: onSite(b.url, siteUrl) }))) : pairs(rule.buttons)
+    const photo = absolute(rule.photo)
+    if (photo) {
+      const sent = await callBot<{ message_id: number }>(token, 'sendPhoto', {
+        chat_id: m.chat.id,
+        photo,
+        caption: body.slice(0, 1024),
+        reply_parameters: reply,
+        reply_markup: keyboard.length ? { inline_keyboard: keyboard } : undefined,
+      }).catch(() => null)
+      if (sent) {
+        await deleteLater(chatId, sent.message_id, REPLY_LIFE_MINUTES)
+        return
+      }
+      // A picture Telegram cannot fetch must not swallow the answer: it goes out as text below.
+    }
   } else if (kind === 'site') {
     body = cfg.siteText
     const own = cfg.siteButtons ?? []
@@ -166,6 +189,40 @@ async function sponsorEntries(cfg: HubConfig['autoReply']): Promise<SponsorEntry
     if (out.length >= cfg.sponsorLimit) break
   }
   return out
+}
+
+/** Ready rules point at alkanka.com; when the panel's site address changes, the buttons follow it. */
+function onSite(url: string, siteUrl: string) {
+  const base = SITE_URL.replace(/\/$/, '')
+  const own = siteUrl.replace(/\/$/, '')
+  return own !== base && url.startsWith(`${base}/`) ? `${own}${url.slice(base.length)}` : url
+}
+
+/** The sponsor whose whole name is written in the message ("Makrobet", "makro bet" and "makrobet giriş" all match). */
+async function sponsorByName(cfg: HubConfig['autoReply'], text: string): Promise<{ id: string; entry: SponsorEntry } | null> {
+  const hay = ` ${words(text)}`
+  const all = await listPublicSponsors().catch(() => [])
+  const items = new Map((cfg.sponsorItems ?? []).map((i) => [i.id, i]))
+  for (const s of all) {
+    const id = String(s.id)
+    const item = items.get(id)
+    if (item && !item.enabled) continue
+    const name = words(s.name ?? '').replace(/\s+/g, '')
+    if (name.length < 3) continue
+    if (!hay.replace(/\s+/g, '').includes(name)) continue
+    return {
+      id,
+      entry: {
+        label: item?.label || `${s.name} giriş`,
+        url: item?.url || `${SITE_URL}/git/${encodeURIComponent(id)}`,
+        photo: item?.photo ? absolute(item.photo) : absolute(s.logoUrl),
+        caption: item?.caption || `${s.name} güncel giriş adresi aşağıdaki butonda.`,
+        style: item?.style ?? 'primary',
+        emoji: item?.emoji,
+      },
+    }
+  }
+  return null
 }
 
 function sponsorTail(cfg: HubConfig['autoReply'], siteUrl: string): TgButton[][] {
