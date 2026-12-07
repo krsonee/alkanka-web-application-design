@@ -56,7 +56,8 @@ const LEVEL: Record<BotLevel, { react: number; noise: number; kick: number; slac
  * (so contact pushes the ball toward the rival goal), and defends its goal when a shot is coming.
  */
 export function botInput(w: World, seat: 0 | 1, level: BotLevel, m: BotMemory): { keys: Keys; power: boolean } {
-  const L = LEVEL[level]
+  // Kafa Topu's hard bot won 91% of matches; football gets a slightly looser hard level, basketball keeps the full one.
+  const L = level === 'hard' && w.sport !== 'basket' ? { ...LEVEL.hard, react: 3, noise: 12, slack: 0.24 } : LEVEL[level]
   const k = noKeys()
   const me = w.p[seat]
   const rival = w.p[seat === 0 ? 1 : 0]

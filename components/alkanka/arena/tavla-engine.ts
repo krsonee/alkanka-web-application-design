@@ -172,7 +172,7 @@ function evaluate(b: Board): number {
     return pipDiff * 1.6 + b.off.b * 14 - wasted * 0.8
   }
 
-  let score = pipDiff + b.off.b * 12 + b.bar.p * 16 - b.bar.b * 20
+  let score = pipDiff + b.off.b * 12 + b.bar.p * 22 - b.bar.b * 20
   let playerHome = 0
   for (let i = 0; i <= 5; i++) if (b.pts[i] >= 2) playerHome++
   const entryRisk = 1 + playerHome * 0.18
@@ -192,7 +192,7 @@ function evaluate(b: Board): number {
     }
     if (v === -1) {
       const shots = shotsAt(b, i)
-      if (shots) score -= (shots / 36) * (i + 1 + 12) * entryRisk
+      if (shots) score -= (shots / 36) * (i + 1 + 12) * entryRisk * 1.3
     }
   }
   score += [0, 0, 2, 5, 10, 17, 26][Math.min(longest, 6)]
