@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { canPanel } from '@/lib/admin-auth'
-import { linkReport, rangeForDays, saveShortDomain } from '@/lib/links'
+import { linkMembers, linkReport, rangeForDays, saveShortDomain, type LinkMember } from '@/lib/links'
 import type { LinkReport } from '@/lib/links-shared'
 import { logPanel } from '@/lib/panel-log'
 
@@ -35,6 +35,19 @@ export async function saveShortDomainAction(value: string): Promise<{ ok: boolea
         ? `Kaydedildi. Alan adı bu projeye bağlandığında kısa linkler ${host} üzerinden açılır.`
         : 'Kısa link alan adı kaldırıldı. Linkler ana alan adından açılır.',
     }
+  } catch (error) {
+    return { ok: false, message: reason(error) }
+  }
+}
+
+export async function linkMembersAction(
+  key: string,
+  from: string,
+  to: string,
+): Promise<{ ok: true; members: LinkMember[]; guests: number } | { ok: false; message: string }> {
+  if (!(await canPanel('growth'))) return { ok: false, message: DENIED }
+  try {
+    return { ok: true, ...(await linkMembers(String(key ?? ''), from, to)) }
   } catch (error) {
     return { ok: false, message: reason(error) }
   }

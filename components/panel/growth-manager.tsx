@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState, useTransition } from 'react'
-import { Check, Copy, Loader2, ShieldAlert, X } from 'lucide-react'
+import { Check, Copy, Download, Loader2, ShieldAlert, X } from 'lucide-react'
 import {
   importWagersAction,
   saveWagerBoxAction,
@@ -231,6 +231,41 @@ function SiteLinks({ sites, links, followers }: Pick<Props, 'sites' | 'links' | 
 function Accounts({ accounts, names }: { accounts: SponsorAccount[]; names: Record<string, string> }) {
   const { pending, msg, run } = useRunner()
   const pendingList = accounts.filter((a) => a.status === 'pending')
+  const [site, setSite] = useState('')
+  const [status, setStatus] = useState<'all' | SponsorAccount['status']>('all')
+  const [moved, setMoved] = useState<'all' | 'yes' | 'no'>('all')
+  const [q, setQ] = useState('')
+  const siteIds = useMemo(() => [...new Set(accounts.map((a) => a.siteId))].sort((x, y) => (names[x] ?? x).localeCompare(names[y] ?? y, 'tr')), [accounts, names])
+  const shown = useMemo(() => {
+    const needle = q.trim().toLocaleLowerCase('tr')
+    return accounts.filter(
+      (a) =>
+        (!site || a.siteId === site) &&
+        (status === 'all' || a.status === status) &&
+        (moved === 'all' || (moved === 'yes') === a.moved) &&
+        (!needle || a.userName.toLocaleLowerCase('tr').includes(needle) || a.username.toLocaleLowerCase('tr').includes(needle)),
+    )
+  }, [accounts, site, status, moved, q])
+  const download = () => {
+    const cell = (v: string) => `"${v.replace(/"/g, '""')}"`
+    const statusTr = { pending: 'Onay bekliyor', approved: 'Onaylı', rejected: 'Reddedildi' }
+    const lines = [
+      ['Alkanka üyesi', 'Sponsor', 'Sponsor kullanıcı adı', 'Hesap durumu', 'Affiliate taşındı', 'Not', 'Son güncelleme'].map(cell).join(';'),
+      ...shown.map((a) =>
+        [a.userName, names[a.siteId] ?? a.siteId, a.username, statusTr[a.status], a.moved ? 'Evet' : 'Hayır', a.note ?? '', new Date(a.updatedAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })]
+          .map(cell)
+          .join(';'),
+      ),
+    ]
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `alkanka-sponsor-hesaplari${site ? `-${site}` : ''}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  const field = 'h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground'
   return (
     <section className={card}>
       <div className="flex flex-col gap-1">
@@ -241,17 +276,60 @@ function Accounts({ accounts, names }: { accounts: SponsorAccount[]; names: Reco
         </p>
       </div>
       <Note msg={msg} />
+      {accounts.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            Sponsor
+            <select className={field} value={site} onChange={(e) => setSite(e.target.value)}>
+              <option value="">Tüm sponsorlar</option>
+              {siteIds.map((id) => (
+                <option key={id} value={id}>
+                  {names[id] ?? id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            Hesap durumu
+            <select className={field} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+              <option value="all">Hepsi</option>
+              <option value="approved">Onaylı</option>
+              <option value="pending">Onay bekliyor</option>
+              <option value="rejected">Reddedildi</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            Affiliate
+            <select className={field} value={moved} onChange={(e) => setMoved(e.target.value as typeof moved)}>
+              <option value="all">Hepsi</option>
+              <option value="yes">Taşındı</option>
+              <option value="no">Taşınmadı</option>
+            </select>
+          </label>
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-xs text-muted-foreground">
+            Ara
+            <input className={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Üye ya da kullanıcı adı" />
+          </label>
+          <button type="button" onClick={download} disabled={shown.length === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold text-foreground disabled:opacity-50">
+            <Download className="size-4" aria-hidden="true" /> Excel ({shown.length})
+          </button>
+        </div>
+      )}
       {accounts.length === 0 ? (
         <p className="text-sm text-muted-foreground">Henüz bağlanan hesap yok.</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Bu süzgece uyan hesap yok.</p>
       ) : (
-        <ul className="flex max-h-[420px] flex-col overflow-y-auto rounded-xl border border-border">
-          {accounts.map((a) => (
+        <ul className="flex max-h-[520px] flex-col overflow-y-auto rounded-xl border border-border">
+          {shown.map((a) => (
             <li key={`${a.userId}-${a.siteId}`} className="flex flex-wrap items-center gap-3 border-b border-border p-3 last:border-0">
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="font-semibold text-foreground">
                   {a.userName} <span className="font-normal text-muted-foreground">→ {names[a.siteId] ?? a.siteId}</span>
                 </span>
-                <span className="text-xs text-muted-foreground">Kullanıcı adı: {a.username}</span>
+                <span className="text-xs text-muted-foreground">
+                  Kullanıcı adı: {a.username} · Affiliate: {a.moved ? 'taşındı' : 'taşınmadı'}
+                </span>
               </div>
               {a.status === 'pending' ? (
                 <div className="flex gap-2">

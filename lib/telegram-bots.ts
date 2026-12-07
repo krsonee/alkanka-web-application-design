@@ -731,12 +731,17 @@ export async function broadcastPodium(build: (origin: string) => TgNotice) {
 
 // --- 34. Approval notifier -------------------------------------------------
 
-async function sendApproval(kind: ApprovalKind, vars: { uye: string; detay: string }) {
+/** {kullanici} and {sponsor} are filled for sponsor market requests; elsewhere they print "-". */
+type ApprovalVars = { uye: string; detay: string; kullanici?: string; sponsor?: string }
+
+async function sendApproval(kind: ApprovalKind, vars: ApprovalVars) {
   const suite = await getBotSuite()
   const a = suite.approvals
   if (!a.enabled || !a.botId || !a.chatId) return
   const token = await botToken(a.botId)
   const text = fill(a.templates[kind], {
+    kullanici: '-',
+    sponsor: '-',
     ...vars,
     tur: APPROVAL_LABELS[kind],
     tarih: new Date().toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }),
@@ -752,7 +757,7 @@ async function sendApproval(kind: ApprovalKind, vars: { uye: string; detay: stri
 }
 
 /** Never throws: a Telegram outage must not break the member's purchase or claim. */
-export async function notifyApproval(kind: ApprovalKind, vars: { uye: string; detay: string }) {
+export async function notifyApproval(kind: ApprovalKind, vars: ApprovalVars) {
   const run = () => sendApproval(kind, vars).catch((error) => console.error('[approval-bot]', error))
   try {
     const { after } = await import('next/server')

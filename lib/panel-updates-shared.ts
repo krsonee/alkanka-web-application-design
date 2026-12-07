@@ -41,6 +41,29 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-sponsor-hesap-ve-aff-zorunlu',
+    date: '2026-12-07',
+    kind: 'yeni',
+    area: 'Market, Turnuvalar, Büyüme → Linkler ve Sponsor hesap onayı',
+    title: 'Sponsor ödülü ve sponsor turnuvası için hesap bağlama + affiliate taşıma zorunlu; tıklayan üyeler ve hesap listesi Excel’e alınabiliyor',
+    summary:
+      'Sponsor ürünü almak ya da sponsora açılmış turnuvaya katılmak için üyenin o sponsordaki hesabı onaylı ve affiliate’i taşınmış olmalı. Eksik adım varsa üyeye sırayla yaptırılır; ikisi tamamsa tekrar sorulmaz.',
+    facts: [
+      { label: 'Hesap şartı', value: 'Büyüme → Sponsor hesap onayı listesinde o sponsorda "Onaylı" hesap; bekleyen ya da reddedilen hesap yetmez' },
+      { label: 'Affiliate şartı', value: 'Telegram → Destek → Affiliate taşıma kartında talep "Taşındı" yapılmış olmalı; özellik kapalıysa bu şart aranmaz' },
+      { label: 'Sıra', value: 'Önce hesap bağlama, sonra affiliate taşıma; yapılmış adım tekrar istenmez (kodda sabit)' },
+      { label: 'Geçerli yerler', value: 'Sponsor ürünü market talebi ve sponsora açılmış turnuva kaydı; Alkanka ürünü ve sponsorsuz turnuva etkilenmez' },
+      { label: 'Market bildirimi', value: 'Telegram → Botlar → Onay bildirim botu: sponsor ürününde ürün satırının altına sponsor adı ve site kullanıcı adı yazılır; şablonda {sponsor} ve {kullanici} alanları da kullanılabilir' },
+      { label: 'Tıklayan üyeler', value: 'Büyüme → Linkler: sponsor linki, dış link ve Git düğmesi satırında "Tekil" sayısına basın; seçili tarih aralığındaki üyeler ve tıklama sayıları açılır, Excel düğmesiyle indirilir (en fazla 2.000 üye)' },
+      { label: 'Hesap listesi', value: 'Büyüme → Sponsor hesap onayı: sponsor, hesap durumu, affiliate taşındı/taşınmadı ve arama süzgeci; Excel düğmesi süzülen listeyi indirir (en fazla 5.000 kayıt)' },
+    ],
+    body: [
+      'Üye sponsor ürünü için talep açarken ya da sponsora açılmış turnuvaya katılırken sistem önce o sponsordaki hesabına bakar. Hesap bağlı değilse kullanıcı adını bağlaması, bağlı ama onay bekliyorsa onayı beklemesi istenir.',
+      'Hesap onaylıysa ama affiliate taşınmamışsa üyeden "İlk yardım → Affiliate taşıma" ile talep açması istenir. Yönetici talebi "Taşındı" yapınca market ve turnuva üyeye açılır.',
+      'Giriş yapmamış ziyaretçilerin tıklaması sadece ağ iziyle sayılır; bu kişilerin adı bilinmez, listede sayı olarak görünür.',
+    ],
+  },
+  {
     id: '2026-12-07-gorev-duyuru-tum-botlar',
     date: '2026-12-07',
     kind: 'yeni',

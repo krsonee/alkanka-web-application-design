@@ -522,6 +522,14 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
   // A sponsor reward goes to the account the member linked at that sponsor. The form's own field is read
   // only when there is none, so a typo cannot send the reward to somebody else's account.
   const linked = item.kind === 'sponsor' && item.sponsorSlug ? (await linkedSponsorAccounts(member.id))[item.sponsorSlug] : undefined
+  // A sponsor reward is only for a member whose account at that sponsor is linked, approved and moved
+  // under Alkanka's affiliate; the member is told the next missing step, in order.
+  let transferNote = ''
+  if (item.kind === 'sponsor' && item.sponsorSlug) {
+    const { assertSponsorReady } = await import('@/lib/sponsor-steps')
+    const steps = await assertSponsorReady(member.id, item.sponsorSlug, item.sponsorName || item.sponsorSlug, 'Bu sponsor ödülünü almak')
+    transferNote = steps.transfer === 'moved' ? 'affiliate taşındı' : ''
+  }
   const username = linked?.username ?? clean(siteUsername, 60)
   if (item.needsUsername && username.length < 2) throw new Error('Site kullanıcı adını yazmalısın.')
 
@@ -577,7 +585,11 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
   const { notifyApproval } = await import('@/lib/telegram-bots')
   await notifyApproval('market', {
     uye: member.name,
-    detay: `${item.name} (${price} KC${viaTask ? ', görev fiyatı' : item.sale ? `, ${item.sale.name} %${item.sale.pct}` : ''}${pct ? `, %${pct} indirimli` : ''})${username ? ` · Site kullanıcı adı: ${username}${linked ? ` (bağlı hesap, ${linked.status === 'approved' ? 'onaylı' : 'onay bekliyor'})` : ''}` : ''}`,
+    detay: `${item.name} (${price} KC${viaTask ? ', görev fiyatı' : item.sale ? `, ${item.sale.name} %${item.sale.pct}` : ''}${pct ? `, %${pct} indirimli` : ''})${
+      item.kind === 'sponsor' && item.sponsorName ? `\nSponsor: ${item.sponsorName}` : ''
+    }${username ? `\nSite kullanıcı adı: ${username}${linked ? ` (bağlı hesap, ${linked.status === 'approved' ? 'onaylı' : 'onay bekliyor'}${transferNote ? `, ${transferNote}` : ''})` : ''}` : ''}`,
+    kullanici: username || '-',
+    sponsor: item.kind === 'sponsor' ? item.sponsorName || '-' : '-',
   }).catch(() => {})
   return { ...item, price, delivered }
 }

@@ -447,7 +447,7 @@ export function ApprovalSection({ suite, bots }: { suite: BotSuite; bots: Mirror
             <textarea name={`tpl_${f.kind}`} defaultValue={a.templates[f.kind]} maxLength={1000} rows={4} className={input} />
           </label>
         ))}
-        <span className={hint}>Kullanılabilir alanlar: {'{uye} {detay} {tarih} {panel} {tur}'}</span>
+        <span className={hint}>Kullanılabilir alanlar: {'{uye} {detay} {tarih} {panel} {tur} · market için {sponsor} {kullanici} (sponsor ürünü değilse "-")'}</span>
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={pending} className={primaryBtn}>
             {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}

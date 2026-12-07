@@ -700,12 +700,10 @@ async function assertSponsorEntry(userId: string, id: number) {
   if (!sponsor) return
   const adult = await pool.query('SELECT 1 FROM member_adults WHERE user_id = $1', [userId]).then((x) => x.rowCount! > 0).catch(() => false)
   if (!adult) throw new Error('Sponsor turnuvasına katılmak için önce Sponsorlar bölümünde 18 yaşından büyük olduğunu onayla.')
-  if (!sponsor.needAccount) return
-  const linked = await pool
-    .query(`SELECT 1 FROM sponsor_accounts WHERE user_id = $1 AND site_id = $2 AND status = 'approved'`, [userId, sponsor.slug])
-    .then((x) => x.rowCount! > 0)
-    .catch(() => false)
-  if (!linked) throw new Error(`Bu turnuvanın ödülü ${sponsor.name} hesabına nakit ödenir. Katılmak için Profil → Hesaplar bölümünden ${sponsor.name} hesabını bağla ve onaylanmasını bekle.`)
+  // The cash goes into the member's account at that sponsor, so that account must be linked, approved and
+  // moved under Alkanka's affiliate before joining; members who did both are never asked again.
+  const { assertSponsorReady } = await import('@/lib/sponsor-steps')
+  await assertSponsorReady(userId, sponsor.slug, sponsor.name, 'Bu nakit ödüllü sponsor turnuvasına katılmak')
 }
 
 export async function leaveTournament(m: Member, id: number) {

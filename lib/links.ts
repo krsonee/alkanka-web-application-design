@@ -196,3 +196,45 @@ export async function linkReport(
 
   return { from, to, siteId, shortDomain, rows: out }
 }
+
+export type LinkMember = { userId: string; name: string; clicks: number; lastClick: string | null }
+
+/**
+ * Alkanka members among a link's clickers in the range, most clicks first. Visitors who were not signed in
+ * are only counted by network trace, so they cannot be named.
+ */
+export async function linkMembers(key: string, fromRaw?: string | null, toRaw?: string | null): Promise<{ members: LinkMember[]; guests: number }> {
+  await ensureMarketing()
+  const { from, to } = cleanRange(fromRaw, toRaw)
+  const inRange = sql`c.created_at >= (${from}::date)::timestamp AT TIME ZONE 'Europe/Istanbul'
+    AND c.created_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Europe/Istanbul'`
+  const [kind, ref] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)]
+  let found: Record<string, unknown>[] = []
+  let guests = 0
+  if (kind === 'aff' && /^\d+$/.test(ref)) {
+    found = await rows(sql`SELECT c.user_id, max(u.name) AS name, count(*) AS clicks, max(c.created_at) AS last_click
+      FROM aff_clicks c LEFT JOIN public."user" u ON u.id = c.user_id
+      WHERE c.link_id = ${Number(ref)} AND c.user_id IS NOT NULL AND ${inRange}
+      GROUP BY c.user_id ORDER BY count(*) DESC, max(c.created_at) DESC LIMIT 2000`)
+    const [g] = await rows(sql`SELECT count(DISTINCT c.ip_hash) AS n FROM aff_clicks c WHERE c.link_id = ${Number(ref)} AND c.user_id IS NULL AND ${inRange}`)
+    guests = Number(g?.n ?? 0)
+  } else if (kind === 'git' && /^\d+$/.test(ref)) {
+    const site = (await listSites()).find((s) => String(s.id) === ref)
+    const ids = [ref, ...(site?.slug ? [site.slug] : [])]
+    found = await rows(sql`SELECT c.user_id, max(u.name) AS name, count(*) AS clicks, max(c.created_at) AS last_click
+      FROM link_clicks c LEFT JOIN public."user" u ON u.id = c.user_id
+      WHERE c.site_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb)) AND c.user_id IS NOT NULL AND ${inRange}
+      GROUP BY c.user_id ORDER BY count(*) DESC, max(c.created_at) DESC LIMIT 2000`)
+  } else {
+    throw new Error('Bu link türünde tıklayan üyeler tutulmuyor.')
+  }
+  return {
+    members: found.map((r) => ({
+      userId: String(r.user_id),
+      name: String(r.name ?? 'Silinmiş üye'),
+      clicks: Number(r.clicks),
+      lastClick: r.last_click ? new Date(String(r.last_click)).toISOString() : null,
+    })),
+    guests,
+  }
+}
