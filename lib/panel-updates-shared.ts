@@ -41,6 +41,19 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-affiliate-tasima-tekrar',
+    date: '2026-12-07',
+    kind: 'duzeltme',
+    area: 'Telegram → Destek → Affiliate taşıma · Destek botu',
+    title: 'Aynı kullanıcı adıyla ikinci taşıma talebinde doğru uyarı',
+    summary:
+      'Aynı sponsor ve aynı kullanıcı adı için açık bir talep varken yeni talep gelirse üyeye artık "Bu kullanıcı adı için açık bir taşıma talebi zaten var" yazıyor.',
+    body: [
+      'Önceden ikinci talep veritabanı tarafından doğru şekilde engelleniyordu, ancak üyeye genel bir hata mesajı gidiyordu. Talep iki kez açılmıyordu, coin ya da hediye etkilenmedi.',
+      'Artık site formunda ve destek botunda üye açık talebin olduğunu açıkça görüyor. Ekibin yapması gereken bir şey yok.',
+    ],
+  },
+  {
     id: '2026-12-06-affiliate-tasima',
     date: '2026-12-06',
     kind: 'yeni',

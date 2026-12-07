@@ -88,7 +88,11 @@ const toRow = (r: Record<string, unknown>): TransferRow => ({
 
 export class TransferError extends Error {}
 
-const isDuplicate = (e: unknown) => (e as { code?: string })?.code === '23505'
+// Drizzle wraps the pg error, so the Postgres code sits on `cause`.
+const isDuplicate = (e: unknown) => {
+  const err = e as { code?: string; cause?: { code?: string } } | null
+  return (err?.code ?? err?.cause?.code) === '23505'
+}
 const DUPLICATE = 'Bu kullanıcı adı için açık bir taşıma talebi zaten var. Ekibimiz sonuçlandırınca haber verecek.'
 
 async function openCount(where: ReturnType<typeof sql>) {
