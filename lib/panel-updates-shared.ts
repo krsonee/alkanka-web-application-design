@@ -41,6 +41,34 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-start-menu-saldiri-emoji',
+    date: '2026-12-07',
+    kind: 'gelistirme',
+    area: 'Telegram → Botlar → Destek menüsü, Telegram Merkezi → Grup ayarları → Saldırı koruması',
+    title: '/start menüsü tamamen düzenlenebilir, saldırı koruması tek düğmeyle açılıp kapanır, her yazıda aramalı emoji',
+    summary:
+      'Destek botunun /start menüsündeki her düğmenin yazısı, rengi, emojisi, sırası ve satırdaki sayısı panelden değişir; kendi link düğmelerin eklenir. Saldırı botlarına karşı korumalar ayrı bir sekmede toplandı. Emoji seçicide arama var: "çiçek" yazınca normal ve premium bütün çiçekler çıkar.',
+    facts: [
+      { label: 'Satırdaki düğme sayısı', value: '1-8 (Telegram sınırı); Destek menüsü → "Bir satırda kaç ... düğmesi"' },
+      { label: 'Link düğmesi', value: 'En fazla 20; Destek menüsü → 1. adım → "Link düğmeleri"' },
+      { label: 'Konu düğmesi', value: 'Destek menüsü → 2. adım → "Konu düğmeleri" (sınır kodda sabit)' },
+      { label: 'Baskın koruması', value: '1 dakikadaki giriş sayısı, 0 = kapalı; Saldırı koruması → "Baskın koruması"; "Hepsini aç" boşsa 10 yazar' },
+    ],
+    body: [
+      'Destek menüsünde sponsor düğmeleri sıralanır, yazısı ve rengi değişir, gizlenir. "Genel" ve "Affiliate taşıma" düğmelerinin yazısı, rengi ve emojisi de değişir; Genel düğmesi gizlenebilir.',
+      'Menünün altına istediğin kadar link düğmesi ekleyebilirsin (site, kanal, kampanya sayfası). Yazısı ya da geçerli adresi olmayan link kaydedilmez.',
+      'Saldırı koruması sekmesinde doğrulama (captcha), bilinen spam hesap kontrolü, sahte yönetici koruması ve baskın koruması bir arada. "Hepsini aç / Hepsini kapat" düğmesi var; "Hepsini kapat" küfür/link süzgeçlerini kapatmaz.',
+      'Emoji seçici artık arama kutulu ve post düğmelerinde, destek menüsünde ve Post Merkezi\'nde var. Premium emoji seçilince düğmenin premium simgesi olur, kimliği elle yazmak gerekmez.',
+    ],
+    steps: [
+      'Telegram → Botlar → Destek menüsü: düğmeleri düzenle, "Menüyü kaydet"e bas.',
+      'Telegram Merkezi → Grup ayarları → Saldırı koruması: "Hepsini aç" ya da tek tek seç, "Saldırı korumasını kaydet"e bas.',
+      'Bekçi botu ve grup seçilmemişse korumalar çalışmaz: Grup ayarları → Kurulum.',
+    ],
+    notes: ['Premium emoji aramada çıkması için önce Post Merkezi → Emoji → "Premium paket ekle" ile paket eklenmeli.'],
+    where: { label: 'Telegram', href: '/panel?b=telegram' },
+  },
+  {
     id: '2026-12-07-aff-tasima-onarim',
     date: '2026-12-07',
     kind: 'duzeltme',

@@ -34,6 +34,7 @@ export const TG_TAB_HINTS: Record<string, { hint: string; words?: string }> = {
   'hub-log': { hint: 'Botların gruplarda yaptığı her işin kaydı: silinen mesaj, susturma, yasak, doğrulama.', words: 'kayıt log geçmiş silinen susturma yasak doğrulama' },
   'hub-clean': { hint: 'Gruptaki eski mesajları toplu sil, belli bir üyenin mesajlarını temizle.', words: 'temizlik sil toplu silme mesaj temizle üyenin mesajları' },
   'hub-setup': { hint: 'İlk iş: hangi bot bekçi, hangisi destek; korunan gruplar, kayıt grubu ve yetkili grubu.', words: 'kurulum bot seç grup ekle bekçi botu destek botu kayıt grubu yetkili grubu sponsor grubu lider webhook onar' },
+  'hub-attack': { hint: 'Saldırı botlarına karşı korumalar: doğrulama, spam hesap listesi, sahte yönetici, baskın. Tek düğmeyle aç/kapat.', words: 'saldırı saldiri bot baskın raid attack spam captcha doğrulama koruma aç kapat' },
   'hub-guard': { hint: 'Gruba yeni gelen üyenin doğrulaması (buton, emoji, DM) ve küfür, link, reklam süzgeçleri.', words: 'bekçi doğrulama captcha ben insanım küfür link reklam süzgeç yasaklı kelime' },
   'hub-shield': { hint: 'Akın ve sel koruması, grup kilitleri, sessiz saatler, kanal sağlığı ve tepki seli.', words: 'koruma akın raid sel spam kilit sessiz saat tepki kanal sağlığı' },
   'hub-autoreply': { hint: 'Grupta belli kelimeye otomatik cevap, karşılama mesajı ve sponsor cevap butonları.', words: 'oto cevap otomatik yanıt kelime karşılama hoş geldin sponsor site butonu' },

@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { addEmojiPackAction, emojiPacksAction, removeEmojiPackAction } from '@/app/panel/tg-post-actions'
-import { EMOJI_GROUPS } from '@/components/panel/emoji-picker'
+import { EMOJI_GROUPS, EmojiSearch } from '@/components/panel/emoji-picker'
 import { btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
 import { retryEmojiImages } from '@/components/panel/tg-post-preview'
 import { EMOJI_IMAGE_PATH, type EmojiPack } from '@/lib/tg-posts-shared'
@@ -141,6 +141,7 @@ export function EmojiPanel({
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
+      <EmojiSearch browse={false} onPick={onEmoji} onPremium={onPremium} />
       <div className="flex items-start gap-2">
         <div role="tablist" aria-label="Emoji grupları" className="flex flex-1 flex-wrap gap-1.5">
           {tabs.map((t) => (

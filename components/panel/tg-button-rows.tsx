@@ -13,6 +13,7 @@ import {
   type PostButton,
 } from '@/lib/tg-buttons'
 import { TgButtonPreview } from '@/components/panel/tg-button-preview'
+import { EmojiPicker } from '@/components/panel/emoji-picker'
 
 const input =
   'w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none'
@@ -114,14 +115,21 @@ export function ButtonRows({
             </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <input
-              aria-label={`${i + 1}. butonun yazısı`}
-              value={row.text}
-              maxLength={BUTTON_TEXT_MAX}
-              placeholder="Örn. Siteye git"
-              onChange={(e) => edit(i, { text: e.target.value })}
-              className={input}
-            />
+            <div className="flex min-w-0 items-center gap-2">
+              <input
+                aria-label={`${i + 1}. butonun yazısı`}
+                value={row.text}
+                maxLength={BUTTON_TEXT_MAX}
+                placeholder="Örn. Siteye git"
+                onChange={(e) => edit(i, { text: e.target.value })}
+                className={input}
+              />
+              <EmojiPicker
+                label={`${i + 1}. butona emoji ekle`}
+                onPick={(e) => edit(i, { text: `${row.text}${row.text && !row.text.endsWith(' ') ? ' ' : ''}${e}`.slice(0, BUTTON_TEXT_MAX) })}
+                onPremium={(id) => edit(i, { emoji: id })}
+              />
+            </div>
             <input
               aria-label={`${i + 1}. butonun linki`}
               value={row.url}
