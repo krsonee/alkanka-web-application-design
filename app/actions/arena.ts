@@ -9,6 +9,7 @@ import { credit, debit, getBalance, getMember, recordHistory } from '@/lib/membe
 import { getArenaSettings } from '@/lib/arena-server'
 import { CLIENT_SETTLED } from '@/lib/solo-sessions'
 import { MAX_TAVLA_ROLLS, newTavlaSeed, replayTavla, tavlaRoll as tavlaRollAt } from '@/lib/games/tavla-replay'
+import { replayOkey } from '@/components/alkanka/arena/okey-replay'
 import { ARENA_META, DEFAULT_SCORE_BOT_DAILY_PROFIT, SCORE_BOT_GAMES, botMatchGross, isArenaGame, isStackedBet } from '@/lib/arena'
 import {
   bjAct,
@@ -84,7 +85,13 @@ export async function startBotGame(game: string, stake: number) {
     await pool.query(`UPDATE solo_sessions SET status = 'terk' WHERE user_id = $1 AND game = $2 AND status = 'acik'`, [m.id, game])
     if (!(await debit(m.id, stake, `Bota karşı oyun bahsi (${game})`))) throw new Error('Yetersiz Kanka Coin.')
     // Tavla dice come from the server: the seed never leaves it, and the result is checked by replaying the game.
-    const state = game === 'tavla' ? JSON.stringify({ seed: newTavlaSeed(), rolls: 0 }) : null
+    // Okey is dealt from a server seed too; the win is paid only after the hand is replayed from it.
+    const state =
+      game === 'tavla'
+        ? JSON.stringify({ seed: newTavlaSeed(), rolls: 0 })
+        : game === 'okey'
+          ? JSON.stringify({ seed: newTavlaSeed() })
+          : null
     const r = await pool.query(
       `INSERT INTO solo_sessions (user_id, game, stake, status, state) VALUES ($1,$2,$3,'acik',$4::jsonb) RETURNING id`,
       [m.id, game, stake, state],
@@ -114,6 +121,22 @@ export async function tavlaRoll(sessionId: string, index: number) {
     const seed = r.rows[0]?.seed as string | undefined
     if (!seed) throw new Error('Zar alınamadı, oyun oturumu bulunamadı.')
     return { ok: true as const, dice: tavlaRollAt(seed, index) }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+/** The seed an okey bot hand is dealt from, for the player's own open session only. */
+export async function okeySeed(sessionId: string) {
+  try {
+    const m = await member()
+    const r = await pool.query(
+      `SELECT state->>'seed' AS seed FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = 'okey'`,
+      [sessionId, m.id],
+    )
+    const seed = r.rows[0]?.seed as string | undefined
+    if (!seed) throw new Error('Masa bulunamadı.')
+    return { ok: true as const, seed }
   } catch (e) {
     return fail(e)
   }
@@ -265,11 +288,13 @@ async function settleBotSession(
         result = scoreResult(whistle)
         left = false
       }
-      const seeded = await pool.query(`SELECT state->>'seed' AS seed FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game = 'tavla'`, [
-        sessionId,
-        m.id,
-      ])
-      const tavlaSeed = (seeded.rows[0]?.seed as string | null | undefined) ?? null
+      const seeded = await pool.query(
+        `SELECT game, state->>'seed' AS seed FROM solo_sessions WHERE id = $1 AND user_id = $2 AND status = 'acik' AND game IN ('tavla', 'okey')`,
+        [sessionId, m.id],
+      )
+      const seededGame = seeded.rows[0]?.game as string | undefined
+      const tavlaSeed = seededGame === 'tavla' ? ((seeded.rows[0]?.seed as string | null) ?? null) : null
+      const okeySeedValue = seededGame === 'okey' ? ((seeded.rows[0]?.seed as string | null) ?? null) : null
       const r = await pool.query(
         `UPDATE solo_sessions SET status = 'bitti', state = $3::jsonb WHERE id = $1 AND user_id = $2 AND status = 'acik'
          RETURNING game, stake, extract(epoch FROM now() - created_at) AS secs`,
@@ -316,6 +341,19 @@ async function settleBotSession(
           score = undefined
           note = 'Hamle kaydı oyunla uyuşmadığı için galibiyet sayılmadı, bahsin iade edildi.'
           console.warn('[tavla-replay] galibiyet doğrulanamadı', { sessionId, user: m.id, outcome: replay.outcome })
+        }
+      }
+      if (!voided && final === 'win' && okeySeedValue) {
+        // The browser only claims the finish and its factor; the server deals again and replays every turn.
+        const replay = replayOkey(okeySeedValue, (proof as { log?: unknown } | null | undefined)?.log)
+        if (replay.outcome === 'win') {
+          score = { for: replay.mult, against: 0 }
+        } else {
+          voided = true
+          final = 'draw'
+          score = undefined
+          note = 'El kaydı oyunla uyuşmadığı için galibiyet sayılmadı, bahsin iade edildi.'
+          console.warn('[okey-replay] galibiyet doğrulanamadı', { sessionId, user: m.id, outcome: replay.outcome })
         }
       }
       if (!voided && final === 'win' && SCORE_GAMES.includes(game)) {

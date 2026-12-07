@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-07-okey-bot-sunucu-dogrulama',
+    date: '2026-12-07',
+    kind: 'duzeltme',
+    area: 'Oyunlar → Okey (bota karşı)',
+    title: 'Okey bot masasında galibiyet artık sunucuda doğrulanıyor',
+    summary:
+      'Coinli Okey bot elinde taşlar sunucunun verdiği tohumdan dağıtılır. Üye kazandığında el kaydı sunucuya gider, sunucu eli baştan oynatır; tutmazsa galibiyet ödenmez, bahis iade edilir.',
+    body: [
+      'Önceden galibiyeti ve çarpanı tarayıcı bildiriyordu. Artık sunucu aynı taşları dağıtıp üyenin her çekiş ve atışını, botların her hamlesini yeniden oynar; galibiyet ve çarpan (normal / okey / çift) sunucunun bulduğu sonuçtur.',
+      'Oyunun kuralları, masa görünümü ve bot zorluğu değişmedi. Sayfa yenilenince el kaldığı yerden devam eder. Deneme eli (coinsiz) eskisi gibi çalışır.',
+      'Tutmayan galibiyet sunucu kaydına "[okey-replay] galibiyet doğrulanamadı" satırıyla düşer. Ekibin yapması gereken bir şey yok.',
+    ],
+    facts: [
+      { label: 'Doğrulama süresi', value: 'Galibiyet başına yaklaşık 1-2 saniye' },
+      { label: 'El kaydında en fazla hamle', value: '120 tur; aşan kayıt geçersiz sayılır. Kodda sabit, panelden değişmez.' },
+      { label: 'Tutmayan galibiyet', value: 'Beraberlik, bahis iade. Kodda sabit, panelden değişmez.' },
+    ],
+  },
+  {
     id: '2026-12-07-affiliate-tasima-tekrar',
     date: '2026-12-07',
     kind: 'duzeltme',

@@ -15,21 +15,19 @@ import { OkeyWinOverlay } from './okey-win'
 import { SeatFace } from './seat-face'
 import { usePoints } from '../points-context'
 import { playSound } from '@/lib/sound'
+import useSWR from 'swr'
 import {
   COLOR_NAMES,
   chooseDiscard,
-  createDeck,
   findWinningDiscard,
   finishLabel,
   finishMultiplier,
   isJoker,
-  okeyFrom,
-  sortHand,
-  wantsDiscard,
   winningKindFor,
   type Okey as OkeyValue,
   type Tile,
 } from './okey-engine'
+import { botRand, botStep, okeyDeal, seededDeal, type OkeyMove, type OkeyState } from './okey-replay'
 
 const TEXT = ['text-tile-red', 'text-tile-black', 'text-tile-blue', 'text-tile-yellow']
 const BOTS = ['Sağ', 'Karşı', 'Sol'] as const
@@ -183,17 +181,12 @@ export function TileBack({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cn('tile-back-porcelain h-8 w-6 rounded-sm', className)} />
 }
 
-function deal() {
-  const deck = createDeck()
-  const idx = deck.findIndex((t) => !t.fake)
-  const indicator = deck.splice(idx, 1)[0]
-  const okey = okeyFrom(indicator)
-  const hands = [deck.splice(0, 15), deck.splice(0, 14), deck.splice(0, 14), deck.splice(0, 14)]
-  hands[0] = sortHand(hands[0], okey, 'seri')
-  return { deck, indicator, okey, hands, discards: [[], [], [], []] as Tile[][] }
-}
+/** `log` holds the player's draws and discards; the server replays it from the same seed before it pays a win. */
+type OkeyGame = OkeyState & { log?: OkeyMove[]; drew?: 'deck' | 'pile' }
 
-type OkeySave = { game: ReturnType<typeof deal>; phase: Phase; message: string }
+const deal = (seed: string | null): OkeyGame => ({ ...(seed ? seededDeal(seed) : okeyDeal()), log: [] })
+
+type OkeySave = { game: OkeyGame; phase: Phase; message: string; seed?: string | null }
 
 const TURN_SECONDS = 30
 
@@ -277,14 +270,41 @@ export function useDrawDrag(onDraw: (src: DrawSource, slot: number | null) => vo
   return { ghost, ghostEl, start, dragged }
 }
 
-export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
+/** A staked hand is dealt from the server's seed; the table waits for it so a refresh cannot redeal. */
+export function Okey(props: GameApi) {
+  const [saved] = useState(() => loadSaved<OkeySave>(props.saveKey))
+  const ask = props.serverDeal && !saved ? props.serverDeal : null
+  const { data, error, mutate } = useSWR(
+    ask ? ['okey-deal', props.saveKey] : null,
+    async () => {
+      const seed = await ask!()
+      if (!seed) throw new Error('Taşlar alınamadı.')
+      return seed
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false, revalidateIfStale: false, shouldRetryOnError: false },
+  )
+  if (ask && !data) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-center">
+        <p className="text-sm text-muted-foreground">{error ? 'Taşlar sunucudan alınamadı.' : 'Masa hazırlanıyor…'}</p>
+        {error && (
+          <button type="button" onClick={() => void mutate()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+            Tekrar dene
+          </button>
+        )}
+      </div>
+    )
+  }
+  return <OkeyTable {...props} saved={saved} seed={saved ? (saved.seed ?? null) : (data ?? null)} />
+}
+
+function OkeyTable({ finish, saveKey, bet, win: winPayout, leave, saved, seed }: GameApi & { saved: OkeySave | null | undefined; seed: string | null }) {
   const { theme: tableTheme } = useTableTheme('okey')
-  const [saved] = useState(() => loadSaved<OkeySave>(saveKey))
-  const [game, setGame] = useState(() => saved?.game ?? deal())
+  const [game, setGame] = useState<OkeyGame>(() => saved?.game ?? deal(seed))
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? 'discard')
   const [active, setActive] = useState(saved?.phase === 'bots' ? 1 : 0)
   const [message, setMessage] = useState(saved?.message ?? 'Sıra sende – bir taş at')
-  useSaveGame(saveKey, phase === 'over' || phase === 'bots' ? null : { game, phase, message })
+  useSaveGame(saveKey, phase === 'over' || phase === 'bots' ? null : { game, phase, message, seed })
   const [fresh, setFresh] = useState<number | null>(null)
   const [dropOver, setDropOver] = useState(false)
   const [cifte, setCifte] = useState(false)
@@ -373,7 +393,7 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
     const nextDeck = [...deck]
     const tile = nextDeck.pop()!
     playSound('tile')
-    setGame({ ...game, deck: nextDeck, hands: [[...hand, tile], ...hands.slice(1)] })
+    setGame({ ...game, deck: nextDeck, hands: [[...hand, tile], ...hands.slice(1)], drew: 'deck' })
     if (slot != null) rack.placeAt(tile.id, slot)
     if (isJoker(tile, okey)) rack.hide(tile.id)
     setSelected(tile.id)
@@ -389,7 +409,7 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
     const tile = pile[pile.length - 1]
     const nextDiscards = discards.map((d, i) => (i === 3 ? d.slice(0, -1) : d))
     playSound('tile')
-    setGame({ ...game, discards: nextDiscards, hands: [[...hand, tile], ...hands.slice(1)] })
+    setGame({ ...game, discards: nextDiscards, hands: [[...hand, tile], ...hands.slice(1)], drew: 'pile' })
     if (slot != null) rack.placeAt(tile.id, slot)
     setSelected(tile.id)
     setFresh(tile.id)
@@ -412,13 +432,15 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
       return
     }
     playSound('tile')
-    const next = {
+    const next: OkeyGame = {
       ...game,
       hands: [hand.filter((t) => t.id !== tileId), ...hands.slice(1)],
       discards: discards.map((d, i) => (i === 0 ? [...d, tile] : d)),
+      log: [...(game.log ?? []), { d: game.drew, t: tileId }],
+      drew: undefined,
     }
     setGame(next)
-    writeSaved(saveKey, { game: next, phase: 'bots', message: `${BOT_NAMES[0]} düşünüyor…` } satisfies OkeySave)
+    writeSaved(saveKey, { game: next, phase: 'bots', message: `${BOT_NAMES[0]} düşünüyor…`, seed } satisfies OkeySave)
     setSelected(null)
     setFresh(null)
     setActive(1)
@@ -429,7 +451,13 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
   function finishHand(closing: { tile: Tile; kind: 'seri' | 'cift' } | null = winning) {
     if (!closing) return
     const rest = hand.filter((t) => t.id !== closing.tile.id)
-    setGame({ ...game, hands: [rest, ...hands.slice(1)], discards: discards.map((d, i) => (i === 0 ? [...d, closing.tile] : d)) })
+    setGame({
+      ...game,
+      hands: [rest, ...hands.slice(1)],
+      discards: discards.map((d, i) => (i === 0 ? [...d, closing.tile] : d)),
+      log: [...(game.log ?? []), { d: game.drew, t: closing.tile.id }],
+      drew: undefined,
+    })
     const mult = finishMultiplier(closing.tile, closing.kind, okey)
     const label = finishLabel(closing.tile, closing.kind, okey)
     end('win', mult > 1 ? `${label}! ${mult} kat kazandın.` : 'Elini açtın! Masayı sen aldın.', {
@@ -451,35 +479,21 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
     const step = (bot: number) => {
       timers.push(
         setTimeout(() => {
-          const h = [...state.hands[bot]]
-          const prevPile = state.discards[bot - 1]
-          const top = prevPile[prevPile.length - 1]
-          let deckNext = state.deck
-          let discardsNext = state.discards
-          if (top && wantsDiscard(h, top, state.okey, state.discards.flat())) {
-            h.push(top)
-            discardsNext = discardsNext.map((d, i) => (i === bot - 1 ? d.slice(0, -1) : d))
-          } else {
-            if (!deckNext.length) {
-              end('draw', 'Ortada taş kalmadı, el berabere bitti.')
-              return
-            }
-            deckNext = [...deckNext]
-            h.push(deckNext.pop()!)
+          const played = botStep(state, bot, botRand(seed, state.log?.length ?? 0, bot))
+          if (played.kind === 'empty') {
+            end('draw', 'Ortada taş kalmadı, el berabere bitti.')
+            return
           }
-          const win = findWinningDiscard(h, state.okey)
-          const out = win ? win.tile : chooseDiscard(h, state.okey, { seen: discardsNext.flat() })
-          const rest = h.filter((t) => t.id !== out.id)
-          state = {
-            ...state,
-            deck: deckNext,
-            hands: state.hands.map((x, i) => (i === bot ? rest : x)),
-            discards: discardsNext.map((d, i) => (i === bot ? [...d, out] : d)),
-          }
+          state = { ...state, ...played.state }
           setGame(state)
           playSound('tile')
-          if (win) {
-            end('lose', `${BOT_NAMES[bot - 1]} elini açtı. Bu masa onun.`, { winner: BOT_NAMES[bot - 1], tiles: rest, kind: win.kind, tile: win.tile })
+          if (played.kind === 'win') {
+            end('lose', `${BOT_NAMES[bot - 1]} elini açtı. Bu masa onun.`, {
+              winner: BOT_NAMES[bot - 1],
+              tiles: played.rest,
+              kind: played.finish,
+              tile: played.tile,
+            })
             return
           }
           if (bot < 3) {
@@ -716,7 +730,7 @@ export function Okey({ finish, saveKey, bet, win: winPayout, leave }: GameApi) {
           actionLabel="Sonucu gör"
           onClose={() => {
             setWin(null)
-            finish(win.result, win.note, { for: win.mult, against: 0 })
+            finish(win.result, win.note, { for: win.mult, against: 0 }, { log: game.log ?? [] })
           }}
         />
       )}

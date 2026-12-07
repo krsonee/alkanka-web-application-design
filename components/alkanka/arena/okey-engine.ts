@@ -1,14 +1,14 @@
 export type Tile = { id: number; color: number; num: number; fake?: boolean }
 export const COLOR_NAMES = ['Kırmızı', 'Siyah', 'Mavi', 'Sarı']
 
-export function createDeck(): Tile[] {
+export function createDeck(rand: () => number = Math.random): Tile[] {
   const tiles: Tile[] = []
   let id = 0
   for (let copy = 0; copy < 2; copy++)
     for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) tiles.push({ id: id++, color: c, num: n })
   tiles.push({ id: id++, color: -1, num: 0, fake: true }, { id: id++, color: -1, num: 0, fake: true })
   for (let i = tiles.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(rand() * (i + 1))
     ;[tiles[i], tiles[j]] = [tiles[j], tiles[i]]
   }
   return tiles
@@ -224,7 +224,8 @@ function handValue(hand: Tile[], ok: Okey) {
   return Math.max(seri, cift)
 }
 
-type DiscardOpts = { exclude?: number | null; avoid?: Tile[]; seen?: Tile[] }
+/** `rand` makes the small tie-breaking noise reproducible, so the server can replay a bot table exactly. */
+type DiscardOpts = { exclude?: number | null; avoid?: Tile[]; seen?: Tile[]; rand?: () => number }
 
 const OUT_WEIGHT = 0.5
 
@@ -257,10 +258,11 @@ function liveOuts(rest: Tile[], ok: Okey, seen: Tile[]) {
 function bestAfterDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts) {
   const pool = hand.filter((t) => t.id !== opts.exclude && !isJoker(t, ok))
   const options = pool.length ? pool : hand.filter((t) => t.id !== opts.exclude)
+  const rand = opts.rand ?? Math.random
   const ranked = options
     .map((t) => {
       const rest = hand.filter((x) => x.id !== t.id)
-      return { t, rest, v: handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + Math.random() * 0.05 }
+      return { t, rest, v: handValue(rest, ok) - feedRisk(t, opts.avoid ?? [], ok) + rand() * 0.05 }
     })
     .sort((a, b) => b.v - a.v)
   if (ranked.length && ranked[0].rest.length === 14)
@@ -294,12 +296,12 @@ export function chooseDiscard(hand: Tile[], ok: Okey, opts: DiscardOpts = {}): T
 }
 
 /** Take the floor tile only when the hand after the next discard beats keeping the current one. */
-export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey, seen: Tile[] = []) {
+export function wantsDiscard(hand: Tile[], tile: Tile, ok: Okey, seen: Tile[] = [], rand?: () => number) {
   if (isJoker(tile, ok)) return true
   const grown = [...hand, tile]
   if (findWinningDiscard(grown, ok, tile.id)) return true
   if (hand.length !== 14) return tileScore(tile, grown, ok) >= 5.5
-  const taken = bestAfterDiscard(grown, ok, { exclude: tile.id, seen }).value
+  const taken = bestAfterDiscard(grown, ok, { exclude: tile.id, seen, rand }).value
   const kept = handValue(hand, ok) + liveOuts(hand, ok, [...seen, tile]) * OUT_WEIGHT
   return taken > kept + 2.5
 }
