@@ -89,10 +89,10 @@ function partsOf(setContent: (fn: (prev: PostContent) => PostContent) => void) {
 // --- New post --------------------------------------------------------------------
 
 /** A draft handed over by address (`?taslak=<no>`, e.g. a tournament announcement) opens in the form right away. */
-function useHandedDraft(data: PostCenterData) {
+function useHandedDraft(data: PostCenterData, editId?: number) {
   const params = useSearchParams()
-  const draft = Number(params.get('taslak'))
-  const timed = Number(params.get('zamanli'))
+  const draft = editId ? 0 : Number(params.get('taslak'))
+  const timed = editId ?? Number(params.get('zamanli'))
   const [plan] = useState(() =>
     timed
       ? data.plans.find((p) => p.id === timed && p.kind === 'scheduled')
@@ -108,8 +108,9 @@ function useHandedDraft(data: PostCenterData) {
   return { plan, bot, chats }
 }
 
-export function PostComposer({ data }: { data: PostCenterData }) {
-  const handed = useHandedDraft(data)
+/** With `editId` the form edits that scheduled post in place (under its card) and `onDone` closes it. */
+export function PostComposer({ data, editId, onDone }: { data: PostCenterData; editId?: number; onDone?: () => void }) {
+  const handed = useHandedDraft(data, editId)
   const [content, setContent] = useState<PostContent>(() => handed?.plan.content ?? EMPTY_POST)
   const [form, setForm] = useState(() => ({ key: 0, text: handed?.plan.content.text ?? '' }))
   const [opened, setOpened] = useState<{ id: number; kind: 'draft' | 'template' | 'scheduled' } | null>(() =>
@@ -177,6 +178,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
     setLater(false)
     setTiming(NO_TIMING)
   }
+  const finish = () => (onDone ? onDone() : reset())
   const openPlan = async (plan: PlanRow) => {
     if (!blank && !(await askConfirm(`Formdaki yazının yerine “${plan.name}” gelsin mi? Kaydetmediğin değişiklikler gider.`))) return
     load(plan.content)
@@ -209,7 +211,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
       },
       (result) => {
         setChecks(null)
-        if (result.ok) reset()
+        if (result.ok) finish()
       },
     )
   }
@@ -219,7 +221,7 @@ export function PostComposer({ data }: { data: PostCenterData }) {
     if (!(await askConfirm(`Post ${when(sendAt)} tarihinde${repeat} şu ${chosen.length} hedefe gönderilsin mi: ${names}`))) return
     run(
       () => savePlanAction({ id: draftId, kind: 'scheduled', name, botId: bot.id, chatIds: chosenIds, content, sendAt, repeat: timing.repeat, graceMin: timing.graceMin }),
-      (result) => result.ok && reset(),
+      (result) => result.ok && finish(),
     )
   }
 
@@ -241,8 +243,17 @@ export function PostComposer({ data }: { data: PostCenterData }) {
       <div className="flex min-w-0 flex-col gap-4">
         <SubTabs label="Post adımları" views={steps} view={step} onChange={setStep} />
         <div className={cn('flex min-w-0 flex-col gap-4', step !== 'content' && 'hidden')}>
-        <PlanShelf plans={data.plans} openId={current?.id ?? null} pending={pending} onOpen={openPlan} run={run} />
-        {current && openRow && (
+        {!onDone && <PlanShelf plans={data.plans} openId={current?.id ?? null} pending={pending} onOpen={openPlan} run={run} />}
+        {onDone ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
+            <p className="min-w-0 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">
+              Değiştir, sonra “3. Gönder” adımında “Zamanla”ya bas. Aynı zamanlı post güncellenir, yenisi açılmaz.
+            </p>
+            <button type="button" className={btnGhost} disabled={pending} onClick={onDone}>
+              Kapat
+            </button>
+          </div>
+        ) : current && openRow && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/5 p-3">
             <p className="min-w-0 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">
               {current.kind === 'template'
