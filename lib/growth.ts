@@ -263,6 +263,8 @@ export type SponsorAccount = {
   status: 'pending' | 'approved' | 'rejected'
   note: string | null
   updatedAt: string
+  /** The member's affiliate at this sponsor was moved under Alkanka (an affiliate transfer marked "Taşındı"). */
+  moved: boolean
 }
 
 const USERNAME_TAKEN = 'Bu kullanıcı adı başka bir üyeye bağlı. Hata olduğunu düşünüyorsan şikâyet aç.'
@@ -283,6 +285,7 @@ const mapAccount = (x: Record<string, unknown>): SponsorAccount => ({
   status: String(x.status) as SponsorAccount['status'],
   note: x.note ? String(x.note) : null,
   updatedAt: iso(x.updated_at),
+  moved: x.moved === true,
 })
 
 export async function linkSponsorAccount(userId: string, siteId: string, rawUsername: string) {
@@ -350,8 +353,14 @@ export async function mySponsorAccounts(userId: string) {
 
 export async function adminSponsorAccounts() {
   await ensureGrowth()
-  const r = await rows(sql`SELECT a.*, u.name FROM sponsor_accounts a LEFT JOIN public."user" u ON u.id = a.user_id
-    ORDER BY (a.status = 'pending') DESC, a.updated_at DESC LIMIT 200`)
+  // Each account also says whether the member's affiliate at that sponsor was moved under Alkanka.
+  const r = await rows(sql`SELECT a.*, u.name, EXISTS (SELECT 1 FROM aff_transfers t JOIN sites s ON lower(s.name) = lower(t.sponsor)
+        WHERE t.user_id = a.user_id AND t.status = 'moved' AND s.slug = a.site_id) AS moved
+      FROM sponsor_accounts a LEFT JOIN public."user" u ON u.id = a.user_id
+      ORDER BY (a.status = 'pending') DESC, a.updated_at DESC LIMIT 5000`).catch(() =>
+    rows(sql`SELECT a.*, u.name FROM sponsor_accounts a LEFT JOIN public."user" u ON u.id = a.user_id
+      ORDER BY (a.status = 'pending') DESC, a.updated_at DESC LIMIT 5000`),
+  )
   return r.map(mapAccount)
 }
 

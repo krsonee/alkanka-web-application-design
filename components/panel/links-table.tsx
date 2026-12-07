@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, Download, Globe, Loader2, Pencil, Search, TriangleAlert } from 'lucide-react'
 import { loadLinksAction, saveShortDomainAction, type LinkQuery } from '@/app/panel/link-actions'
 import { Flash } from '@/components/panel/flash'
+import { LinkMembersButton } from '@/components/panel/link-members'
 import { LINK_KINDS, LINK_RANGES, linkKindLabel, linksCsv, shortUrl, type LinkKind, type LinkReport, type LinkRow, type SiteEarning } from '@/lib/links-shared'
 import { cn } from '@/lib/utils'
 
@@ -149,7 +150,7 @@ function SortHead({ id, label, sort, onSort, className }: { id: SortKey; label: 
   )
 }
 
-function Row({ row, url, editHref }: { row: LinkRow; url: string; editHref: string | null }) {
+function Row({ row, url, editHref, from, to }: { row: LinkRow; url: string; editHref: string | null; from: string; to: string }) {
   return (
     <tr className={cn('border-t border-border align-top', !row.active && 'opacity-60')} data-find={row.code}>
       <td className="px-3 py-3">
@@ -191,7 +192,13 @@ function Row({ row, url, editHref }: { row: LinkRow; url: string; editHref: stri
       <td className="hidden px-3 py-3 text-sm text-muted-foreground lg:table-cell">{row.source || 'Belirsiz'}</td>
       <td className="px-3 py-3 text-right text-sm font-semibold tabular-nums text-foreground">{num(row.clicks)}</td>
       <td className="hidden px-3 py-3 text-right text-sm tabular-nums text-foreground sm:table-cell">
-        {num(row.uniques)}
+        {(row.kind === 'sponsor' || row.kind === 'dis' || row.kind === 'git') && row.uniques > 0 ? (
+          <LinkMembersButton linkKey={row.key} name={row.name} from={from} to={to}>
+            {num(row.uniques)}
+          </LinkMembersButton>
+        ) : (
+          num(row.uniques)
+        )}
         {row.uniqueBasis === 'uye' ? <span className="block text-[11px] text-muted-foreground">sadece üyeler</span> : null}
       </td>
       <td className="hidden px-3 py-3 text-right text-sm tabular-nums text-foreground sm:table-cell">
@@ -448,7 +455,7 @@ export function LinksTable({ report: initial, sites, siteUrl, editHrefs, earning
             </thead>
             <tbody>
               {shown.map((row) => (
-                <Row key={row.key} row={row} url={shortUrl(row, siteUrl, report.shortDomain)} editHref={editHref(row)} />
+                <Row from={report.from} to={report.to} key={row.key} row={row} url={shortUrl(row, siteUrl, report.shortDomain)} editHref={editHref(row)} />
               ))}
             </tbody>
           </table>
