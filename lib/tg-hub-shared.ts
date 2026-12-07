@@ -56,7 +56,53 @@ export type ReplyButton = { text: string; url: string }
 
 /** What a bot sends when a member opens it with a plain /start (text, optional photo, link buttons). */
 export type StartMessage = { enabled: boolean; text: string; photoPath: string | null; buttons: import('@/lib/tg-buttons').PostButton[] }
-export type ReplyRule = { id: string; enabled: boolean; words: string[]; text: string; buttons: ReplyButton[] }
+/**
+ * `buttons` is the old plain list; `rich` carries colour, premium emoji and placement and wins when set.
+ * `photo` sends the answer as a picture with the text as its caption.
+ */
+export type ReplyRule = {
+  id: string
+  enabled: boolean
+  words: string[]
+  text: string
+  buttons: ReplyButton[]
+  rich?: import('@/lib/tg-buttons').PostButton[]
+  photo?: string
+}
+
+/** Ready rules the panel shows (and the bot answers) until the admin saves the list once; then they are ordinary rules. */
+export const PRESET_RULES: ReplyRule[] = [
+  {
+    id: 'presetturnuva',
+    enabled: true,
+    words: ['turnuva', 'turnuvalar'],
+    text: '🏆 Açık turnuvalar, kayıtlar ve canlı maçlar turnuvalar sayfasında. Hemen katıl, ödülü kap!',
+    buttons: [],
+    rich: [{ text: 'Turnuvalara git', url: 'https://alkanka.com/turnuvalar', style: 'primary' }],
+  },
+  {
+    id: 'presetmarket',
+    enabled: true,
+    words: ['market'],
+    text: '🛒 Kanka Coin ile alabileceğin ürünler, sponsor ödülleri ve fırsatlar markette.',
+    buttons: [],
+    rich: [{ text: 'Markete git', url: 'https://alkanka.com/market', style: 'success' }],
+  },
+  {
+    id: 'presetgorev',
+    enabled: true,
+    words: ['gorev', 'gorevler', 'görev', 'görevler'],
+    text: '✅ Günlük ve haftalık görevleri yap, Kanka Coin kazan. Bütün görevler görevler sayfasında.',
+    buttons: [],
+    rich: [{ text: 'Görevlere git', url: 'https://alkanka.com/gorevler', style: 'primary' }],
+  },
+]
+
+export function withPresets(r: HubConfig['autoReply']): HubConfig['autoReply'] {
+  if (r.presetsSeeded) return r
+  const have = new Set(r.rules.map((x) => x.id))
+  return { ...r, rules: [...r.rules, ...PRESET_RULES.filter((p) => !have.has(p.id))] }
+}
 export type WelcomeConfig = { enabled: boolean; text: string; buttons: ReplyButton[]; deleteMinutes: number }
 export type CannedReply = { title: string; text: string }
 
@@ -242,6 +288,10 @@ export type HubConfig = {
     /** Extra buttons under the sponsor answer (a support link, a Telegram channel...). */
     sponsorExtra?: import('@/lib/tg-buttons').PostButton[]
     rules: ReplyRule[]
+    /** Writing a sponsor's own name answers with that sponsor's card and button. Default on. */
+    sponsorNames?: boolean
+    /** Set on the first save so deleted ready rules do not come back. */
+    presetsSeeded?: boolean
     welcome: WelcomeConfig
   }
 }
