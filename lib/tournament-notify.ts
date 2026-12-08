@@ -81,6 +81,24 @@ export async function notifyStarted(id: number) {
   })
 }
 
+/** Rounds announced on their own when they open. Earlier rounds only reach their players by DM. */
+export const ANNOUNCED_ROUNDS = ['Çeyrek final', 'Yarı final', 'Final'] as const
+
+/**
+ * Sends one announcement without the panel and writes it in the tournament's announcement log as
+ * "otomatik". Used when a quarter final, semi final or final opens and when the tournament is over.
+ */
+export async function announceAuto(id: number, kind: 'tur' | 'bitti', targets: { main: boolean; chat: boolean; dm: boolean }) {
+  await later(async () => {
+    const { getTournament } = await import('@/lib/tournaments')
+    const t = await getTournament(id)
+    if (!t) return
+    const { announceTournament, logAnnounce } = await import('@/lib/tournament-telegram')
+    const result = await announceTournament(t, kind, targets)
+    await logAnnounce(id, kind, targets, result, 'otomatik')
+  })
+}
+
 /** Minutes before the start at which entrants are reminded, largest first. */
 export const REMINDER_MINUTES = [15, 5] as const
 

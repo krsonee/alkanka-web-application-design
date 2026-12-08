@@ -489,13 +489,13 @@ export async function sponsorChoices(): Promise<{ slug: string; name: string; ac
 export async function tournamentDraftAction(input: { id: number; kind: string; note: string }): Promise<{ ok: boolean; message?: string; id?: number }> {
   try {
     await requireAdmin('tournaments')
-    const { ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { ANNOUNCE_NOTE_MAX, isAnnounceKind, kindsFor } = await import('@/lib/tournament-telegram-shared')
     const { announceDraft } = await import('@/lib/tournament-telegram')
     const { savePlan } = await import('@/lib/tg-post-plans')
     if (!isAnnounceKind(input.kind)) return { ok: false, message: 'Duyuru türünü seç.' }
     const t = await getTournament(Number(input.id))
     if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
-    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
+    if (!kindsFor(t.status).includes(input.kind)) return { ok: false, message: 'Bu duyuru turnuvanın şu anki durumuna uymuyor.' }
     const draft = await announceDraft(t, input.kind, String(input.note ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX))
     const saved = await savePlan({ kind: 'draft', name: `Turnuva: ${t.title}`.slice(0, 80), botId: draft.botId, chatIds: draft.chatIds, content: draft.content, author: 'Turnuva duyurusu' })
     if (!saved.ok || !saved.id) return { ok: false, message: saved.message || 'Taslak kaydedilemedi.' }
@@ -509,7 +509,7 @@ export async function tournamentDraftAction(input: { id: number; kind: string; n
 export async function announceTournamentAction(_: ActionState, form: FormData): Promise<ActionState> {
   try {
     await requireAdmin('tournaments')
-    const { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, isAnnounceKind } = await import('@/lib/tournament-telegram-shared')
+    const { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, isAnnounceKind, kindsFor } = await import('@/lib/tournament-telegram-shared')
     const { announceTournament, logAnnounce, recentlyAnnounced } = await import('@/lib/tournament-telegram')
     const id = Number(form.get('id'))
     const kind = form.get('kind')
@@ -518,9 +518,19 @@ export async function announceTournamentAction(_: ActionState, form: FormData): 
     if (!targets.main && !targets.chat && !targets.dm && !targets.dmAll) return { ok: false, message: 'En az bir yer seç: ana kanal, sohbet grubu, katılanlara ya da tüm üyelere DM.' }
     const t = await getTournament(id)
     if (!t) return { ok: false, message: 'Turnuva bulunamadı.' }
-    if (t.status === 'bitti' || t.status === 'iptal') return { ok: false, message: 'Bitmiş ya da iptal edilmiş turnuva duyurulmaz.' }
-    if (kind === 'basladi' && t.status !== 'basladi') return { ok: false, message: '"Turnuva başladı" duyurusu turnuva başladıktan sonra gönderilir.' }
-    if (kind !== 'basladi' && t.status !== 'kayit') return { ok: false, message: 'Turnuva başladı, kayıt duyurusu artık gönderilmez. "Turnuva başladı"yı seç.' }
+    if (!kindsFor(t.status).includes(kind)) {
+      const why =
+        t.status === 'iptal'
+          ? 'İptal edilmiş turnuva duyurulmaz.'
+          : kind === 'bitti'
+            ? '"Kazananlar" duyurusu turnuva bittikten sonra gönderilir.'
+            : t.status === 'bitti'
+              ? 'Turnuva bitti, sadece "Kazananlar" duyurusu gönderilir.'
+              : t.status === 'kayit'
+                ? 'Bu duyuru turnuva başladıktan sonra gönderilir.'
+                : 'Turnuva başladı, kayıt duyurusu artık gönderilmez.'
+      return { ok: false, message: why }
+    }
     if (await recentlyAnnounced(id, kind, targets)) return { ok: false, message: 'Aynı duyuru aynı yerlere 2 dakika içinde zaten gönderildi.' }
     const note = String(form.get('note') ?? '').trim().slice(0, ANNOUNCE_NOTE_MAX)
     const result = await announceTournament(t, kind, targets, note)

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ImagePlus, Loader2, Send } from 'lucide-react'
 import { announceTournamentAction, tournamentDraftAction } from '@/app/panel/arena-actions'
 import { Flash } from '@/components/panel/flash'
-import { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, type AnnounceKind } from '@/lib/tournament-telegram-shared'
+import { ANNOUNCE_KINDS, ANNOUNCE_NOTE_MAX, kindsFor, type AnnounceKind } from '@/lib/tournament-telegram-shared'
 import type { Tournament } from '@/lib/tournaments-shared'
 
 type State = { ok?: boolean; message?: string }
@@ -19,14 +19,15 @@ const PLACES = [
 
 /** Sends a tournament announcement to Telegram whenever the team wants: before the start, at the start, or as a last call. */
 export function TournamentAnnounce({ t }: { t: Tournament }) {
-  const allowed = ANNOUNCE_KINDS.filter((k) => (t.status === 'basladi' ? k.value === 'basladi' : k.value !== 'basladi'))
+  const fits = kindsFor(t.status)
+  const allowed = ANNOUNCE_KINDS.filter((k) => fits.includes(k.value))
   const [kind, setKind] = useState<AnnounceKind>(allowed[0]?.value ?? 'acildi')
   const [state, action, pending] = useActionState<State, FormData>(announceTournamentAction, {})
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const [drafting, startDraft] = useTransition()
   const [draftError, setDraftError] = useState('')
-  if (!allowed.length || (t.status !== 'kayit' && t.status !== 'basladi')) return null
+  if (!allowed.length) return null
   const hint = ANNOUNCE_KINDS.find((k) => k.value === kind)?.hint
 
   const openInPostCenter = () => {
@@ -80,7 +81,7 @@ export function TournamentAnnounce({ t }: { t: Tournament }) {
               <input
                 type="checkbox"
                 name={p.name}
-                defaultChecked={p.name === 'dmAll' ? false : p.name !== 'dm' || t.status === 'basladi'}
+                defaultChecked={p.name === 'dmAll' ? false : p.name !== 'dm' || t.status !== 'kayit'}
                 className="size-4 accent-primary"
               />
               <span className="flex min-w-0 flex-col">
