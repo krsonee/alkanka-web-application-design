@@ -63,7 +63,7 @@ export function useNavSignals() {
     refreshInterval: 90_000,
     revalidateOnFocus: true,
   })
-  return data ?? { openTasks: 0, tvLive: false }
+  return data ?? { openTasks: 0, openTournaments: 0, tvLive: false }
 }
 
 function ItemBadge({ item, signals, compact }: { item: NavItem; signals: NavSignals; compact?: boolean }) {
@@ -78,12 +78,13 @@ function ItemBadge({ item, signals, compact }: { item: NavItem; signals: NavSign
       </span>
     )
   }
-  if (item.signal === 'tasks') {
-    if (!signals.openTasks) return null
-    const n = signals.openTasks > 9 ? '9+' : String(signals.openTasks)
+  if (item.signal === 'tasks' || item.signal === 'tournaments') {
+    const count = item.signal === 'tasks' ? signals.openTasks : signals.openTournaments
+    if (!count) return null
+    const n = count > 9 ? '9+' : String(count)
     return (
       <span
-        aria-label={`${signals.openTasks} açık görev`}
+        aria-label={item.signal === 'tasks' ? `${count} açık görev` : `Katılmadığın ${count} açık turnuva`}
         className={cn(
           'flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold leading-5 text-primary-foreground',
           compact && 'absolute -right-0.5 -top-0.5 min-w-4 px-1 leading-4',
@@ -431,7 +432,7 @@ export function Sidebar({ social, telegram }: { social: SocialLinks; telegram: T
 function MenuTile({ item, pathname, signals, onNavigate }: { item: NavItem; pathname: string; signals: NavSignals; onNavigate?: () => void }) {
   const isActive = isActiveHref(pathname, item.href)
   const Icon = item.icon
-  const tasks = item.signal === 'tasks' ? signals.openTasks : 0
+  const tasks = item.signal === 'tasks' ? signals.openTasks : item.signal === 'tournaments' ? signals.openTournaments : 0
   const live = item.signal === 'live' && signals.tvLive
   const fresh = !tasks && !live && !!item.newUntil && Date.now() < Date.parse(item.newUntil)
   return (
@@ -450,7 +451,7 @@ function MenuTile({ item, pathname, signals, onNavigate }: { item: NavItem; path
       {tasks > 0 && (
         <span className="absolute right-2 top-2 flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold leading-5 text-primary-foreground">
           {tasks > 9 ? '9+' : tasks}
-          <span className="sr-only"> açık görev</span>
+          <span className="sr-only">{item.signal === 'tournaments' ? ' katılmadığın açık turnuva' : ' açık görev'}</span>
         </span>
       )}
       {live && (

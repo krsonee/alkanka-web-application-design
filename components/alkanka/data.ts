@@ -42,7 +42,7 @@ export type NavItem = {
   href: string
   icon: LucideIcon
   badge?: string
-  signal?: 'live' | 'tasks'
+  signal?: 'live' | 'tasks' | 'tournaments'
   newUntil?: string
 }
 
@@ -53,7 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'ozel-oranlar', label: 'Özel oranlar', href: '/ozel-oranlar', icon: Percent },
   { id: 'kankatv', label: 'KankaTV', href: '/kankatv', icon: Tv, signal: 'live' },
   { id: 'oyunlar', label: 'Oyunlar', href: '/oyunlar', icon: Dices, newUntil: '2026-10-26' },
-  { id: 'turnuvalar', label: 'Turnuvalar', href: '/turnuvalar', icon: Swords },
+  { id: 'turnuvalar', label: 'Turnuvalar', href: '/turnuvalar', icon: Swords, signal: 'tournaments' },
   { id: 'market', label: 'Market', href: '/market', icon: ShoppingBag },
   { id: 'gorevler', label: 'Görevler', href: '/gorevler', icon: ListChecks, signal: 'tasks' },
   { id: 'etkinlikler', label: 'Biletler', href: '/biletler', icon: Ticket },
@@ -72,14 +72,14 @@ export const TASK_HUB: NavGroup = {
   id: 'gorev-merkezi',
   label: 'Görev Merkezi',
   icon: Sparkles,
-  items: ['gorevler', 'tahminler', 'turnuvalar'].map(byId),
+  items: ['gorevler', 'tahminler', 'siralama'].map(byId),
 }
 
 export type NavSection = { id: string; title: string; entries: NavEntry[] }
 
 /** Sidebar layout: short titled sections so the important pages stand out. */
 export const NAV_SECTIONS: NavSection[] = [
-  { id: 'kesfet', title: 'Keşfet', entries: ['anasayfa', 'oyunlar', 'kankatv', 'siralama'].map(byId) },
+  { id: 'kesfet', title: 'Keşfet', entries: ['anasayfa', 'oyunlar', 'kankatv', 'turnuvalar'].map(byId) },
   { id: 'kazan', title: 'Kazan', entries: [TASK_HUB, byId('market'), byId('rozetler'), byId('kampanyalar')] },
   { id: 'sponsor', title: 'Sponsor', entries: ['siteler', 'ozel-oranlar'].map(byId) },
   { id: 'destek', title: 'Destek', entries: ['guven', 'sss', 'uygulama'].map(byId) },
