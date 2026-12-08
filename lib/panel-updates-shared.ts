@@ -49,7 +49,9 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     summary: 'Toplu mailin hazır şablonlarına "Turnuva: kayıtlar kapanıyor", "Turnuva: başladı" ve "Turnuva: sonuçlar" eklendi.',
     body: [
       'Bildirimler → Toplu mail → "Şablon" listesinde üç yeni hazır şablon var: kayıtların kapanacağını hatırlatan son çağrı, turnuvanın başladığını bildiren mail ve şampiyonu duyuran sonuç maili.',
-      'Şablonlardaki köşeli parantezli yerler (turnuva adı, kapanış saati, kalan kontenjan, şampiyon, ödül bilgisi gibi) göndermeden önce elle doldurulur. "Turnuvadan doldur" yine sadece "Turnuva duyurusu" şablonunu doldurur.',
+      'Şablonlardaki köşeli parantezli yerler (turnuva adı, kapanış saati, kalan kontenjan gibi) göndermeden önce elle doldurulur.',
+      '"Turnuva: sonuçlar" şablonu seçiliyken "Turnuvadan doldur" listesinden bitmiş bir turnuva seçilirse mail kendiliğinden dolar: şampiyon, ödül alan ilk 8 sıra ve KC tutarları (turnuvanın ödeme kaydından), sponsor ödüllü turnuvada ödül notu. Turnuva bitmemişse ya da şampiyonu ve ödül kaydı yoksa uyarı çıkar, mail değişmez.',
+      'Diğer şablonlarda "Turnuvadan doldur" eskisi gibi "Turnuva duyurusu" (kayıtlar açıldı) mailini yazar.',
       'Başlamış ve bitmiş turnuva maillerini sadece o turnuvanın katılımcılarına göndermek için "Kime" listesinden turnuvayı seç.',
     ],
     steps: [

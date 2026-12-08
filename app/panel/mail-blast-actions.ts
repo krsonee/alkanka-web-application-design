@@ -132,7 +132,10 @@ export async function setBlastLimitAction(limit: number): Promise<BlastResult> {
   return { ok: true, message: 'Günlük sınır kaydedildi.' }
 }
 
-export async function tournamentMailAction(id: number): Promise<{ subject: string; html: string } | null> {
+export async function tournamentMailAction(
+  id: number,
+  kind: 'acilis' | 'sonuc' = 'acilis',
+): Promise<{ subject: string; html: string } | { error: string } | null> {
   if (!(await canPanel('push'))) return null
-  return tournamentMail(Math.floor(id))
+  return tournamentMail(Math.floor(id), kind === 'sonuc' ? 'sonuc' : 'acilis')
 }
