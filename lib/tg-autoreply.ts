@@ -198,9 +198,47 @@ function onSite(url: string, siteUrl: string) {
   return own !== base && url.startsWith(`${base}/`) ? `${own}${url.slice(base.length)}` : url
 }
 
-/** The sponsor whose whole name is written in the message ("Makrobet", "makro bet" and "makrobet giriş" all match). */
+/**
+ * Words that only ask for the address. Anything else ("nasıl onaylıyoruz", "bonusu ne", "çekim yaptım")
+ * is a real question, and a login card would be the wrong answer to it.
+ */
+const ADDRESS_WORDS = new Set([
+  'giris', 'girisi', 'girisin', 'girise', 'adres', 'adresi', 'adresin', 'adresine', 'adresler', 'link', 'linki', 'linkin',
+  'linke', 'site', 'sitesi', 'siteye', 'guncel', 'yeni', 'son', 'ne', 'nedir', 'neydi', 'nerde', 'nerede', 'nereden',
+  'hangisi', 'hani', 'var', 'mi', 'mu', 'misin', 'ver', 'verir', 'verirmisin', 'at', 'atar', 'atarmisin', 'atin', 'atsana',
+  'lazim', 'acilmiyor', 'acilmadi', 'girilmiyor', 'girilmedi', 'kapandi', 'kapali', 'abi', 'kanka', 'hocam', 'lutfen', 'pls',
+  'arkadaslar', 'bi', 'bir', 'bu', 'su', 'icin', 've', 'de', 'da', 'ki', 'gncl', 'grs',
+])
+/** Turkish case endings stuck to the name ("Makrobete", "Makrobetin", "Makrobetten"). */
+const NAME_SUFFIX = /^(i|e|a|u|in|un|ın|de|da|te|ta|den|dan|ten|tan|le|la|yi|ye|ya|nin|nun|nın|ten)?$/
+
+/**
+ * True when the message asks only for this sponsor's address: its name alone, or with words like
+ * "giriş", "güncel adres", "link atar mısın". The name may be split ("makro bet") or carry a case ending.
+ */
+export function asksOnlyForAddress(text: string, name: string): boolean {
+  const tokens = words(text).split(' ').filter(Boolean)
+  if (!tokens.length || tokens.length > 8) return false
+  const left: string[] = []
+  let found = false
+  for (let i = 0; i < tokens.length; i++) {
+    if (!found) {
+      let joined = ''
+      let j = i
+      while (j < tokens.length && joined.length < name.length) joined += tokens[j++]
+      if (joined.startsWith(name) && NAME_SUFFIX.test(joined.slice(name.length))) {
+        found = true
+        i = j - 1
+        continue
+      }
+    }
+    left.push(tokens[i])
+  }
+  return found && left.every((w) => ADDRESS_WORDS.has(w))
+}
+
+/** The sponsor whose name is written in a message that asks only for its address (see `asksOnlyForAddress`). */
 async function sponsorByName(cfg: HubConfig['autoReply'], text: string): Promise<{ id: string; entry: SponsorEntry } | null> {
-  const hay = ` ${words(text)}`
   const all = await listPublicSponsors().catch(() => [])
   const items = new Map((cfg.sponsorItems ?? []).map((i) => [i.id, i]))
   for (const s of all) {
@@ -209,7 +247,7 @@ async function sponsorByName(cfg: HubConfig['autoReply'], text: string): Promise
     if (item && !item.enabled) continue
     const name = words(s.name ?? '').replace(/\s+/g, '')
     if (name.length < 3) continue
-    if (!hay.replace(/\s+/g, '').includes(name)) continue
+    if (!asksOnlyForAddress(text, name)) continue
     return {
       id,
       entry: {
