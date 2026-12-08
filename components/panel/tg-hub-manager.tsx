@@ -21,6 +21,7 @@ import { ReplyButtonsEditor } from '@/components/panel/tg-reply-buttons'
 import { ButtonRows } from '@/components/panel/tg-button-rows'
 import { ImageField } from '@/components/panel/image-field'
 import { PRESET_RULES, withPresets } from '@/lib/tg-hub-shared'
+import { TgCommandsPanel } from '@/components/panel/tg-commands-panel'
 
 function blankRule(): ReplyRule {
   return { id: Math.random().toString(36).slice(2, 10).padEnd(6, '0'), enabled: true, words: [], text: '', buttons: [], rich: [] }
@@ -1378,6 +1379,7 @@ export function TgHubManager({ data }: { data: TgHubData }) {
       issue: 'Bekçi açık ama bot ya da korunan grup seçilmemiş',
       content: <SetupSection key={rev} d={data} />,
     },
+    setup && { id: 'hub-commands', group: HUB_SETTINGS, label: 'Bot komutları', content: <TgCommandsPanel /> },
     setup && { id: 'hub-guard', group: HUB_SETTINGS, label: 'Bekçi', status: data.hub.guard.enabled ? ('on' as const) : ('idle' as const), content: <GuardSection key={rev} d={data} /> },
     {
       id: 'hub-shield',

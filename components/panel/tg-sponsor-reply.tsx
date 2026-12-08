@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { BUTTON_STYLES, STYLE_LABEL, type ButtonStyle } from '@/lib/tg-buttons'
 import { SPONSOR_CAPTION_MAX, type SponsorReplyItem, type SponsorReplyMode } from '@/lib/tg-hub-shared'
 import { input } from '@/components/panel/tg-hub-ui'
+import { EmojiPicker } from '@/components/panel/emoji-picker'
 
 type Sponsor = { id: string; name: string; logo: string }
 
@@ -92,8 +93,15 @@ export function SponsorReplyList({
                   </select>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                  Premium emoji ID
-                  <input className={input} placeholder="İsteğe bağlı" value={item.emoji ?? ''} onChange={(e) => set(item.id, { emoji: e.target.value.replace(/\D/g, '') || undefined })} />
+                  Buton emojisi (normal ya da premium)
+                  <span className="flex items-center gap-2">
+                    <input className={input} placeholder="Premium emoji ID, isteğe bağlı" value={item.emoji ?? ''} onChange={(e) => set(item.id, { emoji: e.target.value.replace(/\D/g, '') || undefined })} />
+                    <EmojiPicker
+                      label={`${s.name} butonuna emoji ekle`}
+                      onPick={(emoji) => set(item.id, { label: `${emoji} ${(item.label || s.name).replace(/^\S+\s/, (w) => (/\p{Extended_Pictographic}/u.test(w) ? '' : w))}`.slice(0, 40) })}
+                      onPremium={(id) => set(item.id, { emoji: id })}
+                    />
+                  </span>
                 </label>
                 {mode === 'cards' && (
                   <>

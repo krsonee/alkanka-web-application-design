@@ -76,6 +76,30 @@ import { systemButton } from '@/lib/tg-system-buttons'
 import { noteInviteJoin } from '@/lib/tg-invites'
 import { countLeave } from '@/lib/tg-pulse'
 import { quietOutOfStep, runQuietHours } from '@/lib/tg-quiet'
+import { getSetting as readHubSetting } from '@/lib/tg-hub'
+import { cleanCommandSettings, resolveCommand, type CommandSettings } from '@/lib/tg-commands-shared'
+
+export const GROUP_COMMANDS_KEY = 'tg_group_commands'
+
+let commandCache: { at: number; value: CommandSettings } | null = null
+
+export async function groupCommandSettings(fresh = false): Promise<CommandSettings> {
+  if (!fresh && commandCache && Date.now() - commandCache.at < 60_000) return commandCache.value
+  const raw = await readHubSetting(GROUP_COMMANDS_KEY).catch(() => null)
+  let parsed: unknown = {}
+  try {
+    parsed = raw ? JSON.parse(raw) : {}
+  } catch {
+    parsed = {}
+  }
+  const value = cleanCommandSettings(parsed)
+  commandCache = { at: Date.now(), value }
+  return value
+}
+
+export function forgetGroupCommandSettings() {
+  commandCache = null
+}
 
 type GuardMsg = ShieldMsg & {
   entities?: { type: string; url?: string; offset: number; length: number }[]
@@ -1166,12 +1190,24 @@ async function purgeRange(token: string, chatId: number | string, fromId: number
 
 async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin: boolean): Promise<boolean> {
   const text = (m.text ?? '').trim()
-  const match = text.match(/^\/([a-zçğıöşü]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i)
+  const match = text.match(/^\/([a-z0-9_çğıöşü]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i)
   if (!match) return false
-  const cmd = match[1].toLocaleLowerCase('tr')
-  const arg = (match[2] ?? '').trim()
+  const cmd = resolveCommand(match[1], await groupCommandSettings())
+  if (!cmd) return false
+  let arg = (match[2] ?? '').trim()
   const chatTitle = m.chat.title ?? String(m.chat.id)
-  const target = m.reply_to_message?.from
+  let target: TgUser | undefined = m.reply_to_message?.from
+
+  // Unban and unmute usually target someone whose messages are already gone, so a name or id works too.
+  if (!target && isAdmin && (cmd === 'unban' || cmd === 'ac')) {
+    const who = arg.split(/\s+/)[0] ?? ''
+    if (/^\d{5,15}$/.test(who)) target = { id: Number(who), first_name: who } as TgUser
+    else if (who.startsWith('@') || /^[a-z0-9_]{4,32}$/i.test(who)) {
+      const ids = await findWriterIds(who)
+      if (ids.length === 1) target = { id: ids[0], first_name: who.replace(/^@?/, '@') } as TgUser
+    }
+    if (target) arg = arg.slice(who.length).trim()
+  }
 
   if (cmd === 'kurallar') {
     await notice(token, m.chat.id, hub.guard.rules, 120)
@@ -1190,18 +1226,36 @@ async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin
     return true
   }
 
-  const adminCmds = ['ban', 'gban', 'sustur', 'mute', 'ac', 'aç', 'unmute', 'uyar', 'warn', 'affet', 'sil', 'temizle', 'purge', 'hayalet', 'guvenilir', 'güvenilir', 'kilit', 'kilitac']
-  if (!adminCmds.includes(cmd)) return false
   await del(token, m.chat.id, m.message_id)
   if (!isAdmin) return true
 
-  const needTarget = ['ban', 'gban', 'sustur', 'mute', 'ac', 'aç', 'unmute', 'uyar', 'warn', 'affet', 'guvenilir', 'güvenilir']
+  const needTarget: string[] = ['ban', 'kick', 'unban', 'gban', 'sustur', 'ac', 'uyar', 'affet', 'guvenilir']
   if (needTarget.includes(cmd) && !target) {
-    await notice(token, m.chat.id, 'Bu komutu bir mesaja yanıt vererek kullan.')
+    await notice(
+      token,
+      m.chat.id,
+      cmd === 'unban' || cmd === 'ac'
+        ? 'Kişinin mesajına yanıt ver ya da adını yaz: /' + match[1] + ' @kullanici (ya da Telegram ID).'
+        : 'Bu komutu bir mesaja yanıt vererek kullan.',
+    )
+    return true
+  }
+  if (target && (await isChatAdmin(token, m.chat.id, target.id)) && cmd !== 'unban' && cmd !== 'ac' && cmd !== 'affet') {
+    await notice(token, m.chat.id, 'Yöneticiye ceza komutu uygulanmaz.')
     return true
   }
 
   switch (cmd) {
+    case 'unban':
+      await callBot(token, 'unbanChatMember', { chat_id: m.chat.id, user_id: target!.id, only_if_banned: true }).catch(() => null)
+      await notice(token, m.chat.id, `${short(target)} banı kaldırıldı, linkle yeniden katılabilir.`)
+      await modLog({ chatId: m.chat.id, chatTitle, user: target, action: 'Ban kaldırıldı', reason: `Yönetici: ${short(m.from)}` })
+      break
+    case 'kick':
+      await kick(token, m.chat.id, target!.id).catch(() => null)
+      await notice(token, m.chat.id, `${short(target)} gruptan çıkarıldı.`)
+      await modLog({ chatId: m.chat.id, chatTitle, user: target, action: 'Gruptan atıldı', reason: arg || `Yönetici: ${short(m.from)}` })
+      break
     case 'ban':
       await ban(token, m.chat.id, target!.id).catch(() => null)
       if (m.reply_to_message) await del(token, m.chat.id, m.reply_to_message.message_id)
@@ -1210,8 +1264,7 @@ async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin
     case 'gban':
       await globalBan(hub, token, target!, arg || `Yönetici: ${short(m.from)}`)
       break
-    case 'sustur':
-    case 'mute': {
+    case 'sustur': {
       const minutes = Math.max(1, Math.min(60 * 24 * 30, Number(arg.match(/\d+/)?.[0] ?? 60)))
       await mute(token, m.chat.id, target!.id, minutes).catch(() => null)
       await notice(token, m.chat.id, `${short(target)} ${minutes} dakika susturuldu.`)
@@ -1219,13 +1272,11 @@ async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin
       break
     }
     case 'ac':
-    case 'aç':
-    case 'unmute':
       await unmute(token, m.chat.id, target!.id).catch(() => null)
       await notice(token, m.chat.id, `${short(target)} artık yazabilir.`)
+      await modLog({ chatId: m.chat.id, chatTitle, user: target, action: 'Susturma kaldırıldı', reason: `Yönetici: ${short(m.from)}` })
       break
-    case 'uyar':
-    case 'warn': {
+    case 'uyar': {
       const fake = { ...m.reply_to_message!, chat: m.chat } as GuardMsg
       await punish(rulesFor(hub, m.chat.id), token, fake, arg || 'Yönetici uyarısı')
       break
@@ -1235,7 +1286,6 @@ async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin
       await notice(token, m.chat.id, `${short(target)} uyarıları sıfırlandı.`)
       break
     case 'guvenilir':
-    case 'güvenilir':
       await setTrusted(target!.id, true)
       await notice(token, m.chat.id, `${short(target)} güvenilir listeye eklendi. Bekçi artık bu kişiye dokunmaz.`)
       break
@@ -1243,8 +1293,7 @@ async function handleCommand(hub: HubConfig, token: string, m: GuardMsg, isAdmin
       if (m.reply_to_message) await del(token, m.chat.id, m.reply_to_message.message_id)
       else await askWipe(token, m.chat.id)
       break
-    case 'temizle':
-    case 'purge': {
+    case 'temizle': {
       const n = Number(arg.match(/\d+/)?.[0] ?? 0)
       const from = m.reply_to_message ? m.reply_to_message.message_id : n > 0 ? m.message_id - Math.min(n, PURGE_MAX) : null
       if (!from) {

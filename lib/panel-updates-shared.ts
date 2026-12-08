@@ -41,6 +41,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'kampanya-ve-bot-komutlari-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Site → Kampanyalar · İçerik → Kampanyalar ve bonuslar · Telegram → Telegram Merkezi → Grup ayarları → Bot komutları · Oto Cevap · Post Paylaşım',
+    title: 'Yeni sponsor bonus kartları, bonus açıklaması, bot komutları ekranı, sponsor botu postlarını paylaşma',
+    summary: 'Kampanyalar sayfasındaki sponsor bonus kartları ve süzgeç menüsü yenilendi. Bonuslara paragraf açıklama yazılabiliyor. Grupta botun dinlediği bütün komutlar tek ekranda açılıp kapanıyor ve ek ad alıyor. Sponsorun kendi botunun attığı post /paylas ile paylaşılıyor.',
+    facts: [
+      { label: 'Bonus açıklaması', value: 'En fazla 1500 karakter (kodda sabit); İçerik → Kampanyalar ve bonuslar → bonus satırı → "Açıklama"' },
+      { label: 'Komut başına ek ad', value: 'En fazla 5, ad başına en fazla 24 karakter (kodda sabit); Telegram Merkezi → Grup ayarları → Bot komutları' },
+      { label: 'Kartta sponsor kategorisi', value: 'Sponsorlar listesindeki sponsorun kategorisinden okunur (Ana Sponsor, Elit Sponsor, VIP); sponsor formundan değiştirilir' },
+    ],
+    body: [
+      'Kampanyalar: her sponsor bonus kartında büyük sponsor logosu, sponsor adı ve kategorisi (Ana Sponsor, Elit Sponsor gibi) görünür. "Siteye git" ince altın kenarlı koyu düğme, "Kurallar" sade düğme oldu. Üstteki sekme ve süzgeç çipleri sade bir menüye toplandı.',
+      'Bonus açıklaması: İçerik → Kampanyalar ve bonuslar → bonus satırını aç → "Açıklama" kutusuna paragraf yaz (satır atlamaları korunur). Sitede kartta ilk 3 satırı görünür, tamamı kartın "Detay" düğmesiyle açılan pencerededir.',
+      'Bot komutları: Telegram Merkezi → Grup ayarları → "Bot komutları" sekmesi. Ban (/ban), ban kaldırma (/banac), atma (/at), genel yasak (/gban), susturma (/sustur 120), susturma açma (/ac), uyarı (/uyar), uyarı sıfırlama (/affet), güvenilir (/guvenilir), mesaj silme (/sil), toplu silme (/temizle), silinmiş hesapları çıkarma (/hayalet), grup kilidi (/kilit, /kilitac) ve üye komutları (/kurallar, /liste, /ben) listelenir. Her komutu aç/kapat; "Ad ekle" ile kendi adını ver (ör. /yasakla). "Komutları kaydet" deyince bot en geç 1 dakikada yeni ayarla çalışır.',
+      'Sponsor botu postları (ör. ALKANKA-CASİBOW): Telegram gruplarda başka botun mesajını ve düz yazıyı bota iletmez, bu yüzden #paylaş yazısı görülmüyordu. Artık postu yanıtlayıp /paylas yazmak yeterli: komut Telegram tarafından bota iletilir ve yanıtlanan post paylaşılır. Bot o grupta yönetici olmalı.',
+      'Sponsor butonları: Oto Cevap → sponsor cevap butonlarında "Buton emojisi" alanının yanına aramalı emoji seçici eklendi. Normal emoji buton yazısının başına eklenir, premium emoji kimliğiyle kaydedilir.',
+    ],
+  },
+  {
     id: 'dort-istek-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',
@@ -131,6 +151,10 @@ export const PANEL_UPDATES: PanelUpdate[] = [
       { label: 'Turnuva medyası', value: 'Turnuva formu son adım → "Duyuruya görsel, video ya da GIF ekleyeceğim"; işaretliyse yazılı otomatik duyuru gitmez, Post Merkezi taslakla açılır' },
       { label: 'Emoji paketi', value: 'Telegram → Premium emoji: paket sayısı sınırı yok (eskiden 20, kodda kaldırıldı)' },
       { label: 'Yeni sekme', value: 'Sol menü satırları ve bölüm sekmeleri bağlantıdır: sağ tık → Yeni sekmede aç, ya da Ctrl/orta tık' },
+    ],
+    body: [
+      'Market DM taslağı kendiliğinden gönderilmez; DM duyuru ekranında kontrol edip "Gönder"e basmak gerekir.',
+      'Turnuva duyurusuna medya eklemek için formun son adımındaki kutuyu işaretle; kayıttan sonra Post Merkezi taslak olarak açılır, görseli orada ekleyip gönderirsin.',
     ],
   },
   {
