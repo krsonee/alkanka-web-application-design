@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-dm-menu-turnuva-sayaci',
+    date: '2026-12-08',
+    kind: 'duzeltme',
+    area: 'Market ve site menüsü',
+    title: 'Market ürününde DM menüsü açılıyor; sitede turnuva sayacı',
+    summary: 'Market ürün kartındaki gönder düğmesinin menüsü artık kartın içinde kesilmiyor. Sitenin sol menüsünde Turnuvalar ile Sıralama yer değiştirdi ve katılınmamış açık turnuva sayısı gösteriliyor.',
+    facts: [
+      { label: 'Sayaçta görünen en büyük sayı', value: '9 (fazlası 9+ yazar, kodda sabit; Görevler sayacıyla aynı)' },
+      { label: 'Sayacın yenilenmesi', value: '90 saniyede bir ve sayfaya dönünce (kodda sabit)' },
+    ],
+    body: [
+      'Market → ürün kartı → gönder (kağıt uçak) düğmesine basınca açılan "Yeni ürün eklendi / Yeni stok geldi / Az kaldı, kaçırma" menüsü önceden kartın alt kenarında kesiliyor ve tıklanmıyordu. Menü artık sayfanın üst katmanında açılır, ekranın altına sığmazsa yukarı doğru açılır. Bir seçeneğe basınca DM duyurusu ekranı o ürünün taslağıyla açılır. Bu menü bütün ürünlerde aynıdır.',
+      'Sitenin sol menüsünde Turnuvalar "Keşfet" bölümüne, Sıralama "Görev Merkezi" altına taşındı.',
+      'Turnuvalar satırında, üyenin henüz katılmadığı, kaydı açık ve kontenjanı dolmamış turnuva sayısı gösterilir. Üye katılınca ya da kayıt kapanınca sayı kendiliğinden düşer. Giriş yapmamış ziyaretçide sayaç çıkmaz.',
+    ],
+    notes: ['Sayacın görünmesi için panelde ayrı bir ayar yok; kaydı açık turnuva varsa kendiliğinden çıkar.'],
+    where: { label: 'Market', href: '/panel?b=market' },
+  },
+  {
     id: 'toplu-mail-turnuva-sablonlari-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',
