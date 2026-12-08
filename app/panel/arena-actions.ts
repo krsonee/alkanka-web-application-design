@@ -333,7 +333,7 @@ export async function saveTournament(_: ActionState, form: FormData): Promise<Ac
     if (!id) {
       const created = await createTournament(input)
       if (created) made = created
-      if (created && form.get('announce') === 'on') after(() => announceOpened(created))
+      if (created && form.get('announce') === 'on' && form.get('announceMedia') !== 'on') after(() => announceOpened(created))
     } else if (!(await updateTournament(id, input))) return { message: 'Turnuva az önce başladı ya da kapandı, değişiklikler kaydedilmedi. Sayfayı yenile.' }
     refresh()
     await logPanel('tournaments', id ? 'Turnuva güncellendi' : 'Turnuva oluşturuldu', input.title, `${input.kind === 'sponsor' ? `sponsor: ${input.sponsor?.name} · ` : ''}${formatText(input)} · giriş ${input.entryFee} KC · sıralama ödülleri ${input.prizes.length ? input.prizes.join(' / ') : 'yok'} ${prizeUnit(input.kind)} · ${input.maxPlayers} kişi · bitiş ${input.endsAt} · maça giriş ${input.joinMinutes} dk${matchLengthOf(input.game, input.matchLength) ? ` · maç: ${matchLengthOf(input.game, input.matchLength)?.label}` : ''}`)

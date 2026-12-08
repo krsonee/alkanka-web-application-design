@@ -515,6 +515,7 @@ function MemberDrawer({ id, level, onClose, onChanged }: { id: string; level: st
                 ['Kanka puanı', m.points.toLocaleString('tr-TR')],
                 ['Rozet', level],
                 ['Telefon', m.phone ?? '—'],
+                ['Doğum günü', m.birthday ? m.birthday.split('-').reverse().join('.') : 'Girilmemiş'],
                 ['Kayıt', date(m.createdAt)],
                 ['Kaynak', m.source ?? 'Doğrudan'],
                 ['Son görülme', date(m.lastSeen)],

@@ -3,7 +3,7 @@
 import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react'
 import { ChevronDown, LayoutGrid, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useUrlTab } from '@/components/panel/use-url-tab'
+import { samePageClick, useTabHref, useUrlTab } from '@/components/panel/use-url-tab'
 
 /** on: working · off: switched on but failing · idle: switched off or never set up, which is not a fault. */
 export type TabStatus = 'on' | 'off' | 'idle' | null
@@ -80,6 +80,7 @@ export function TelegramTabs({
     (initial && tabs.some((t) => t.id === initial) ? initial : tabs[0]?.id) ?? '',
     param,
   )
+  const tabHref = useTabHref(param)
   const uid = useId()
   const hasStatus = tabs.some((t) => t.status)
 
@@ -229,14 +230,14 @@ export function TelegramTabs({
         ) : null}
         <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto">
           {visibleTabs.map((t) => (
-            <button
+            <a
               key={t.id}
-              type="button"
+              href={tabHref(t.id)}
               role="tab"
               id={`${uid}-tab-${t.id}`}
               aria-selected={active === t.id}
               aria-controls={`${uid}-panel-${t.id}`}
-              onClick={() => setActive(t.id)}
+              onClick={(e) => samePageClick(e) && setActive(t.id)}
               title={t.status !== 'on' && t.issue ? t.issue : undefined}
               className={cn(
                 'flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors',
@@ -246,7 +247,7 @@ export function TelegramTabs({
               <StatusLight status={t.status ?? null} />
               {t.label}
               {t.status ? <span className="sr-only">{STATUS_TEXT[t.status]}</span> : null}
-            </button>
+            </a>
           ))}
         </div>
         {activeTab?.hint ? (

@@ -118,6 +118,22 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     ],
   },
   {
+    id: '2026-12-07-bes-gelistirme',
+    date: '2026-12-07',
+    kind: 'yeni',
+    area: 'Market, Üyeler, Turnuvalar, Telegram, bütün panel menüsü',
+    title: 'Üyelere market DM bildirimi, üye kartında doğum günü, turnuva duyurusuna medya, sınırsız emoji paketi, menüde yeni sekmede açma',
+    summary:
+      'Market ürünlerinden üyelere "Yeni ürün", "Yeni stok geldi" ya da "Az kaldı, kaçırma" DM taslağı hazırlanır. Üye kartında doğum günü görünür. Yeni turnuva kaydedilirken duyuruya görsel/video eklenebilir. Premium emoji paketi sınırı kalktı. Panel menüsü ve sekmeleri sağ tıkla yeni sekmede açılır.',
+    facts: [
+      { label: 'Market DM', value: 'Market → ürün satırındaki gönder (uçak) simgesi → üç seçenek; DM duyuru ekranı taslakla açılır, kendiliğinden gitmez' },
+      { label: 'Doğum günü', value: 'Üyeler → üye kartı → "Doğum günü"; üye sitede girmediyse "Girilmemiş" yazar' },
+      { label: 'Turnuva medyası', value: 'Turnuva formu son adım → "Duyuruya görsel, video ya da GIF ekleyeceğim"; işaretliyse yazılı otomatik duyuru gitmez, Post Merkezi taslakla açılır' },
+      { label: 'Emoji paketi', value: 'Telegram → Premium emoji: paket sayısı sınırı yok (eskiden 20, kodda kaldırıldı)' },
+      { label: 'Yeni sekme', value: 'Sol menü satırları ve bölüm sekmeleri bağlantıdır: sağ tık → Yeni sekmede aç, ya da Ctrl/orta tık' },
+    ],
+  },
+  {
     id: '2026-12-07-sponsor-hesap-ve-aff-zorunlu',
     date: '2026-12-07',
     kind: 'yeni',
