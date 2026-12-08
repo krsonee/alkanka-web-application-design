@@ -552,6 +552,11 @@ async function afterClose(closed: Closed | null) {
     const { notifyCancelled } = await import('./tournament-notify')
     await notifyCancelled({ title: closed.title, reason: closed.reason, entrants: closed.entrants })
   }
+  if (closed.status === 'bitti') {
+    // The main channel post is left to the team, who add the winners' image in the panel.
+    const { announceAuto } = await import('./tournament-notify')
+    await announceAuto(closed.id, 'bitti', { main: false, chat: true, dm: true })
+  }
   tournamentChanged()
   return true
 }
@@ -822,7 +827,7 @@ export async function startDueTournament(id: number) {
   await notifyStarted(id)
 }
 
-type Opened = { id: number; game: string; title: string; round: string; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
+type Opened = { id: number; game: string; title: string; round: string; first: boolean; joinMinutes: number; shared: boolean; matches: { tableId: string; players: { id: string; name: string }[] }[] }
 
 /** How soon the clock looks again at a paced league whose round is being played. */
 const ROUND_RECHECK_MS = 30_000
@@ -921,6 +926,7 @@ async function openReadyMatches(id: number) {
         game: String(row.game),
         title: String(row.title),
         round,
+        first: roundIdx === 0,
         joinMinutes,
         shared,
         matches: made.rows.map((t) => ({
@@ -936,8 +942,12 @@ async function openReadyMatches(id: number) {
     return
   }
   if (out.opened?.matches.length) {
-    const { notifyMatchReady } = await import('./tournament-notify')
+    const { ANNOUNCED_ROUNDS, announceAuto, notifyMatchReady } = await import('./tournament-notify')
     await notifyMatchReady(out.opened)
+    // The first round is the "Turnuva başladı" announcement; a small bracket that starts at its quarter final is not announced twice.
+    if (!out.opened.first && (ANNOUNCED_ROUNDS as readonly string[]).includes(out.opened.round)) {
+      await announceAuto(out.opened.id, 'tur', { main: true, chat: true, dm: false })
+    }
   }
 }
 

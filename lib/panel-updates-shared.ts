@@ -41,6 +41,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-turnuva-kazananlar-tur-duyurusu',
+    date: '2026-12-08',
+    kind: 'yeni',
+    area: 'Turnuvalar',
+    title: 'Turnuva: kazananlar ve çeyrek final / yarı final / final duyuruları',
+    summary: 'Çeyrek final, yarı final ve final açılınca Telegram\'da otomatik duyuru gider. Turnuva bitince kazananlar katılanlara DM ile ve sohbet grubunda duyurulur; ana kanal postunu panelden görselle siz atarsınız.',
+    body: [
+      'Çeyrek final, yarı final ve final açıldığında ana kanala ve sohbet grubuna kendiliğinden "… başladı" duyurusu gider; mesajda kalan oyuncu sayısı ve eşleşmeler yazar.',
+      'Turnuva bitince şampiyon ve ödül alan bütün sıralar katılanlara Telegram DM\'i ve sohbet grubuna kendiliğinden gider.',
+      'Ana kanal postu bilerek kendiliğinden gitmez, görselle siz atarsınız: Oyunlar → Turnuvalar → biten turnuvanın kartı → "Telegram\'da duyur" → "Kazananlar" → "Görsel, video, buton ekleyip düzenle". Post Merkezi kazanan listesiyle hazır açılır, görseli ekleyip gönderirsiniz.',
+      'Gönderilen her duyuru kartın altındaki kayıtta "otomatik" ya da gönderenin adıyla görünür.',
+    ],
+    facts: [
+      { label: 'Kendiliğinden duyurulan turlar', value: 'Çeyrek final, Yarı final, Final (kodda sabit). İlk tur "Turnuva başladı" duyurusudur, ikinci kez gitmez.' },
+      { label: 'Tur duyurusundaki eşleşme', value: 'En fazla 8 maç yazılır, fazlası "ve N maç daha" (kodda sabit).' },
+      { label: 'Kazananlar duyurusundaki sıra', value: 'En fazla 16 sıra yazılır, fazlası "ve N kişi daha" (kodda sabit). Sıralar ve tutarlar turnuvanın ödeme kaydından okunur.' },
+      { label: 'Aynı duyurunun tekrarı', value: '2 dakika içinde aynı tür ikinci kez gitmez (kodda sabit).' },
+    ],
+  },
+  {
     id: '2026-12-08-turnuva-hatirlatma',
     date: '2026-12-08',
     kind: 'yeni',

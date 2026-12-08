@@ -6,7 +6,7 @@ import { TR_TZ } from '@/lib/tr-time'
 import { botToken, callBot } from '@/lib/telegram-mirror'
 import { TG_HTML, bold, tgNotice, type TgNotice } from '@/lib/tg-format'
 import { systemButton } from '@/lib/tg-system-buttons'
-import { FORMAT_SHORT, matchHref, type Tournament } from '@/lib/tournaments-shared'
+import { FORMAT_SHORT, matchHref, prizeText, type Tournament } from '@/lib/tournaments-shared'
 import type { AnnounceKind, AnnounceResult, AnnounceTargets } from '@/lib/tournament-telegram-shared'
 
 /** Every tournament has its own page; this is the address every message points to. */
@@ -50,12 +50,53 @@ const when = (iso: string) =>
 
 const kc = (n: number) => `${n.toLocaleString('tr-TR')} KC`
 
+/** A place on the final standings: "1.", who, and what it pays. */
+export type FinalPlace = { label: string; name: string; prize: string }
+/** The round now being played and its pairings. */
+export type RoundInfo = { name: string; players: number; pairs: string[] }
+export type NoticeExtra = { round?: RoundInfo | null; places?: FinalPlace[] }
+
+const MAX_PAIRS = 8
+const MAX_PLACES = 16
+
 /** The words of a panel announcement. The note written in the panel closes the message. */
-export function announceNotice(t: Tournament, kind: AnnounceKind, note = ''): TgNotice {
+export function announceNotice(t: Tournament, kind: AnnounceKind, note = '', extra: NoticeExtra = {}): TgNotice {
   const game = ARENA_META[t.game]?.title ?? t.game
   const prize = t.kind === 'sponsor' ? t.prizeNote || 'Sponsor ödüllü' : kc(t.prizePool)
   const left = Math.max(0, t.maxPlayers - t.entries.length)
   const foot = note.trim() || undefined
+  if (kind === 'tur') {
+    const round = extra.round
+    const pairs = round?.pairs ?? []
+    return {
+      kind: 'duyuru',
+      title: `${round?.name ?? 'Yeni tur'} başladı: ${t.title}`,
+      sub: `${game} · ${FORMAT_SHORT[t.format]}`,
+      lines: [
+        round ? [bold('Kalan: '), `${round.players} oyuncu`] : null,
+        [bold('Ödül: '), prize],
+        ...pairs.slice(0, MAX_PAIRS),
+        pairs.length > MAX_PAIRS ? `ve ${pairs.length - MAX_PAIRS} maç daha` : null,
+        'Maçları canlı izle.',
+      ],
+      foot,
+    }
+  }
+  if (kind === 'bitti') {
+    const places = extra.places ?? []
+    return {
+      kind: 'duyuru',
+      title: `Turnuva bitti: ${t.title}`,
+      sub: `${game} · ${FORMAT_SHORT[t.format]}`,
+      lines: [
+        t.winner ? [bold('Şampiyon: '), t.winner] : 'Bu turnuvada şampiyon çıkmadı, ödül kalan oyuncular arasında paylaşıldı.',
+        ...places.slice(0, MAX_PLACES).map((p) => [bold(`${p.label} `), `${p.name} · ${p.prize}`]),
+        places.length > MAX_PLACES ? `ve ${places.length - MAX_PLACES} kişi daha ödül aldı` : null,
+        'Tebrikler! Bütün sonuçlar turnuva sayfasında.',
+      ],
+      foot,
+    }
+  }
   if (kind === 'basladi') {
     return {
       kind: 'duyuru',
@@ -79,6 +120,47 @@ export function announceNotice(t: Tournament, kind: AnnounceKind, note = ''): Tg
     foot,
   }
 }
+
+/** The last round opened and who plays whom in it. Bots fill empty seats and are left out. */
+async function currentRound(id: number): Promise<RoundInfo | null> {
+  const r = await rows<{ round: string | null; players: { id: string; name: string; bot?: boolean }[] | null }>(
+    sql`SELECT options -> 'tour' ->> 'round' AS round, players FROM game_tables
+        WHERE tournament_id = ${id} AND round_no = (SELECT max(round_no) FROM game_tables WHERE tournament_id = ${id})
+        ORDER BY match_no ASC`,
+  )
+  if (!r.length) return null
+  const pairs = r.map((t) => (t.players ?? []).filter((p) => !p.bot).map((p) => p.name).join(' - ')).filter(Boolean)
+  const players = r.reduce((n, t) => n + (t.players ?? []).filter((p) => !p.bot).length, 0)
+  return { name: r[0].round || 'Yeni tur', players, pairs }
+}
+
+/** Everyone who won something, best place first. A sponsor tournament reads its cash places, any other its coin prizes. */
+async function finalPlaces(t: Tournament): Promise<FinalPlace[]> {
+  if (t.kind === 'sponsor') {
+    const { listCashPrizes } = await import('@/lib/tournaments')
+    return (await listCashPrizes(t.id)).map((p) => ({ label: p.label, name: p.name, prize: prizeText(p.amount, 'sponsor') }))
+  }
+  const r = await rows<{ place: number; amount: number; name: string | null; player_key: string }>(
+    sql`SELECT p.place, p.amount, p.player_key, e.nickname AS name FROM tournament_payouts p
+        LEFT JOIN tournament_entries e ON e.tournament_id = p.tournament_id AND COALESCE(e.user_id::text, 'misafir:' || e.nickname) = p.player_key
+        WHERE p.tournament_id = ${t.id} ORDER BY CASE WHEN p.place < 0 THEN 1000 ELSE p.place END ASC, p.amount DESC`,
+  ).catch(() => [])
+  return r.map((p) => ({
+    label: Number(p.place) < 0 ? 'Pay:' : `${Number(p.place) + 1}.`,
+    name: p.name ?? p.player_key.replace(/^misafir:/, ''),
+    prize: kc(Number(p.amount)),
+  }))
+}
+
+/** The announcement with what it needs read from the tables: the open round, or the final standings. */
+export async function noticeFor(t: Tournament, kind: AnnounceKind, note = ''): Promise<TgNotice> {
+  if (kind === 'tur') return announceNotice(t, kind, note, { round: await currentRound(t.id) })
+  if (kind === 'bitti') return announceNotice(t, kind, note, { places: await finalPlaces(t) })
+  return announceNotice(t, kind, note)
+}
+
+/** Before the start the button invites to join; from the start on it opens the tournament page. */
+const buttonKey = (kind: AnnounceKind) => (kind === 'acildi' || kind === 'hatirlat' ? 'tournament_join' : 'tournament_view')
 
 /** Our main (announcement) channel as registered in the Telegram section. */
 export async function mainChannel() {
@@ -177,9 +259,8 @@ export async function dmTournament(tournamentId: number, notes: DmNote[]): Promi
 
 /** One panel announcement to the chosen places. Returns what happened in each. */
 export async function announceTournament(t: Tournament, kind: AnnounceKind, targets: AnnounceTargets, note = ''): Promise<AnnounceResult> {
-  const notice = announceNotice(t, kind, note)
-  const key = kind === 'basladi' ? 'tournament_view' : 'tournament_join'
-  const button = (await systemButton(key, { url: tournamentUrl(t.id) })) as Btn
+  const notice = await noticeFor(t, kind, note)
+  const button = (await systemButton(buttonKey(kind), { url: tournamentUrl(t.id) })) as Btn
   const result: AnnounceResult = {}
   if (targets.main) result.main = (await toMainChannel(tgNotice(notice), [[button]]).catch((e) => String((e as Error).message))) || 'ok'
   if (targets.chat) result.chat = (await toChatGroup(notice, button).catch((e) => String((e as Error).message))) || 'ok'
@@ -206,10 +287,9 @@ export async function announceTournament(t: Tournament, kind: AnnounceKind, targ
 export async function announceDraft(t: Tournament, kind: AnnounceKind, note = '') {
   const { getChatConfig } = await import('@/lib/telegram-chat')
   const [channel, chat] = await Promise.all([mainChannel().catch(() => null), getChatConfig().catch(() => null)])
-  const key = kind === 'basladi' ? 'tournament_view' : 'tournament_join'
-  const look = (await systemButton(key, { url: tournamentUrl(t.id) })) as Btn
+  const look = (await systemButton(buttonKey(kind), { url: tournamentUrl(t.id) })) as Btn
   const content = {
-    text: tgNotice(announceNotice(t, kind, note)),
+    text: tgNotice(await noticeFor(t, kind, note)),
     media: [],
     buttons: [[{ id: `t${t.id}${Date.now().toString(36)}`, kind: 'link', label: look.text, value: tournamentUrl(t.id), track: true }]],
     options: { silent: false, protect: false, preview: false, pin: false, unpinHours: 0, deleteHours: 0, sponsorId: '' },
