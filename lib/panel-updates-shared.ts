@@ -41,6 +41,24 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'kampanya-sponsor-secici-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Site → Kampanyalar → Sponsor site bonusları',
+    title: 'Sponsor süzgeci logolu seçiciye dönüştü',
+    summary: 'Bonus listesinin üstündeki yan yana sponsor logoları kaldırıldı. Yerine tek bir "Sponsor" düğmesi geldi; basınca bütün sponsorlar büyük logolu bir ızgarada açılır. Sponsor sayısı artsa da şerit bozulmaz.',
+    facts: [
+      { label: 'Arama kutusu', value: '7 ve daha fazla sponsor olduğunda çıkar (kodda sabit)' },
+      { label: 'Izgara', value: 'Telefonda 2, masaüstünde 3 sütun (kodda sabit); sponsor sayısında sınır yok' },
+      { label: 'Sponsor sırası', value: 'İçerik → Kampanyalar ve bonuslar listesindeki sıradan gelir (ilk bonusu üstte olan sponsor önce)' },
+    ],
+    body: [
+      'Sitede: Kampanyalar → Sponsor site bonusları. "Sponsor" düğmesi seçili sponsorun logosunu ve bonus sayısını gösterir; hiçbiri seçili değilken ilk 4 sponsorun logosu ve toplam site/bonus sayısı görünür.',
+      'Düğmeye basınca masaüstünde altında açılır kutu, telefonda alttan açılan pencere çıkar. Her karoda büyük logo, sponsor adı ve bonus sayısı vardır. "Tüm sponsorlar" karosu süzgeci kaldırır. Esc tuşu, dışarı basmak ya da çarpı pencereyi kapatır.',
+      'Panelde yapılacak bir ayar yok: logolar Sponsorlar listesindeki sponsor logosundan okunur.',
+    ],
+  },
+  {
     id: 'kampanya-ve-bot-komutlari-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',
