@@ -232,7 +232,7 @@ import { uniqueChats } from '@/lib/tg-hub-shared'
 import { STATUS_TAB } from '@/lib/tg-status-shared'
 import { loadTgHub } from '@/lib/tg-hub-panel'
 import { PostComposer, PostList } from '@/components/panel/tg-post-center'
-import { ScheduledPosts } from '@/components/panel/tg-post-plans'
+import { ScheduledPostsPanel } from '@/components/panel/tg-scheduled-posts'
 import { ChannelRules } from '@/components/panel/tg-post-rules'
 import { loadPostCenter } from '@/lib/tg-posts'
 import { listMembers, memberCounts } from '@/lib/members-admin'
@@ -500,7 +500,7 @@ async function telegramPanel(access: TelegramAccess) {
     tabs.push(
       { id: 'post-new', group: 'Postlar', label: 'Yeni post', content: postData ? <PostComposer data={postData} /> : failed('Post Merkezi') },
       { id: 'post-list', group: 'Postlar', label: 'Gönderilenler', content: postData ? <PostList data={postData} /> : failed('Gönderilen postlar') },
-      { id: 'post-plans', group: 'Postlar', label: 'Zamanlı postlar', content: postData ? <ScheduledPosts data={postData} /> : failed('Zamanlı postlar') },
+      { id: 'post-plans', group: 'Postlar', label: 'Zamanlı postlar', content: postData ? <ScheduledPostsPanel data={postData} /> : failed('Zamanlı postlar') },
       { id: 'post-rules', group: 'Postlar', label: 'Elle atılan postlar', content: postData ? <ChannelRules data={postData} /> : failed('Elle atılan postlar') },
       { id: 'post-dm', group: 'Postlar', label: 'DM duyuru', content: dmData ? <DmPanel data={dmData} bots={bots.map((b) => ({ id: b.id, name: b.name, username: b.username }))} /> : failed('DM duyuru') },
     )

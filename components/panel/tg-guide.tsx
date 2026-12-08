@@ -106,8 +106,8 @@ const POST_STEPS: GuideStep[] = [
           seç.
         </li>
         <li>
-          <b>Zamanlı postlar</b> sekmesinde takvimi görür; postu şimdi gönderir, zamanını değiştirir, taslağa alır ya da silersin. <b>Düzenle</b> postu
-          Post Merkezi’nde aynı kayıtla açar: yazıyı, görseli, butonları, hedefleri ve saati değiştirip yeniden zamanlarsın; yeni bir zamanlı post oluşmaz, eskisi güncellenir.
+          <b>Zamanlı postlar</b> sekmesinde takvimi görür; postu şimdi gönderir, zamanını değiştirir, taslağa alır ya da silersin. <b>Düzenle</b> düzenleme ekranını
+          postun hemen altında açar (başka sayfaya gitmez): yazıyı, görseli, butonları, hedefleri ve saati değiştirip yeniden zamanlarsın; yeni bir zamanlı post oluşmaz, eskisi güncellenir.
         </li>
         <li>
           <b>Taslak</b> yarım kalan postu saklar, gönderilince listeden çıkar. <b>Şablon</b> her kullanımda yerinde kalır.

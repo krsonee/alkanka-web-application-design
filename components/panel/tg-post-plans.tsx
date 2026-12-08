@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useState, type ComponentType } from 'react'
 import { CalendarClock, ChevronLeft, ChevronRight, FileText, LayoutTemplate, PencilLine, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { askConfirm } from '@/components/panel/confirm-dialog'
@@ -284,8 +284,11 @@ const PLAN_STATUS: Record<PlanStatus, { label: string; className: string }> = {
   missed: { label: 'Kaçırıldı', className: 'bg-destructive/10 text-destructive' },
 }
 
-function ScheduledCard({ plan, data, pending, run }: { plan: PlanRow; data: PostCenterData; pending: boolean; run: Run }) {
+export type PlanEditor = ComponentType<{ data: PostCenterData; editId: number; onDone: () => void }>
+
+function ScheduledCard({ plan, data, pending, run, Editor }: { plan: PlanRow; data: PostCenterData; pending: boolean; run: Run; Editor?: PlanEditor }) {
   const [editing, setEditing] = useState(false)
+  const [composing, setComposing] = useState(false)
   const [timing, setTiming] = useState<Timing>(() => ({ at: plan.sendAt ? isoToLocal(plan.sendAt) : '', repeat: plan.repeat, graceMin: plan.graceMin }))
   const status = PLAN_STATUS[plan.status]
   const bot = data.bots.find((b) => b.id === plan.botId)
@@ -324,15 +327,40 @@ function ScheduledCard({ plan, data, pending, run }: { plan: PlanRow; data: Post
           <Send className="size-4" aria-hidden="true" />
           Şimdi gönder
         </button>
-        <a
-          href={`/panel?b=telegram&s=post-new&zamanli=${plan.id}`}
-          className={cn(btnGhost, 'gap-1.5', busy && 'pointer-events-none opacity-50')}
-          aria-disabled={busy}
+        {Editor ? (
+          <button
+            type="button"
+            className={cn(btnGhost, 'gap-1.5', composing && 'border-primary text-primary')}
+            disabled={busy}
+            aria-expanded={composing}
+            onClick={() => {
+              setComposing((open) => !open)
+              setEditing(false)
+            }}
+          >
+            <PencilLine className="size-4" aria-hidden="true" />
+            {composing ? 'Düzenlemeyi kapat' : 'Düzenle'}
+          </button>
+        ) : (
+          <a
+            href={`/panel?b=telegram&s=post-new&zamanli=${plan.id}`}
+            className={cn(btnGhost, 'gap-1.5', busy && 'pointer-events-none opacity-50')}
+            aria-disabled={busy}
+          >
+            <PencilLine className="size-4" aria-hidden="true" />
+            Düzenle
+          </a>
+        )}
+        <button
+          type="button"
+          className={cn(btnGhost, 'gap-1.5')}
+          disabled={busy}
+          aria-expanded={editing}
+          onClick={() => {
+            setEditing((open) => !open)
+            setComposing(false)
+          }}
         >
-          <PencilLine className="size-4" aria-hidden="true" />
-          Düzenle
-        </a>
-        <button type="button" className={cn(btnGhost, 'gap-1.5')} disabled={busy} aria-expanded={editing} onClick={() => setEditing((open) => !open)}>
           <CalendarClock className="size-4" aria-hidden="true" />
           Zamanı değiştir
         </button>
@@ -362,6 +390,11 @@ function ScheduledCard({ plan, data, pending, run }: { plan: PlanRow; data: Post
           </div>
         </div>
       )}
+      {composing && Editor && (
+        <div className="min-w-0 rounded-lg border border-border bg-background p-3">
+          <Editor data={data} editId={plan.id} onDone={() => setComposing(false)} />
+        </div>
+      )}
     </li>
   )
 }
@@ -371,7 +404,7 @@ type ScheduledView = 'waiting' | 'done' | 'all'
 const isOnClock = (p: PlanRow) => p.status === 'waiting' || p.status === 'sending'
 const sendTime = (p: PlanRow) => (p.sendAt ? new Date(p.sendAt).getTime() : Number.MAX_SAFE_INTEGER)
 
-export function ScheduledPosts({ data }: { data: PostCenterData }) {
+export function ScheduledPosts({ data, Editor }: { data: PostCenterData; Editor?: PlanEditor }) {
   const { pending, msg, run } = useRun()
   const [view, setView] = useState<ScheduledView>('waiting')
   const [query, setQuery] = useState('')
@@ -394,7 +427,7 @@ export function ScheduledPosts({ data }: { data: PostCenterData }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Yeni zamanlı post: “Yeni post” sekmesinde “İleri bir zamanda”yı seç. İçeriği değiştirmek için “Taslağa al”, sonra “Yeni post”ta düzenleyip yeniden zamanla.
+        Yeni zamanlı post: “Yeni post” sekmesinde “İleri bir zamanda”yı seç. İçeriği değiştirmek için postun “Düzenle” düğmesine bas: düzenleme ekranı postun altında açılır.
       </p>
 
       {plans.length > 0 && (
@@ -447,7 +480,7 @@ export function ScheduledPosts({ data }: { data: PostCenterData }) {
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Zamanlı postlar">
           {shown.map((p) => (
-            <ScheduledCard key={`${p.id}-${p.sendAt}`} plan={p} data={data} pending={pending} run={run} />
+            <ScheduledCard key={p.id} plan={p} data={data} pending={pending} run={run} Editor={Editor} />
           ))}
         </ul>
       )}
