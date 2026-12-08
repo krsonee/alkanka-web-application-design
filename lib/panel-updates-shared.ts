@@ -41,6 +41,29 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-sosyal-resmi-hesaplar',
+    date: '2026-12-08',
+    kind: 'yeni',
+    area: 'Sosyal medya',
+    title: 'Instagram, YouTube ve X resmi hesap bağlama',
+    summary: 'Sosyal medya bölümüne "Resmi hesaplar" sekmesi eklendi. Alkanka\'nın Instagram, YouTube ve X hesapları platformların resmi giriş yoluyla panele bağlanır. Bu adım henüz hiçbir şey paylaşmaz; otomatik üretim ve onay kuyruğu sonraki adımlarda gelecek.',
+    facts: [
+      { label: 'Kim görür', value: 'Sadece ana yönetici (kodda sabit)' },
+      { label: 'Bağlantı isteğinin süresi', value: '10 dakika (kodda sabit); süre dolarsa "Hesabı bağla"ya yeniden basılır' },
+      { label: 'YouTube test bağlantısı', value: 'Google izin ekranı "Test" durumundayken 7 günde bir düşer (Google kuralı); "Uygulamayı yayınla" ile biter' },
+    ],
+    body: [
+      'Sosyal medya → "Resmi hesaplar" sekmesinde her platformun kartında "Nasıl kurulur?" adımları ve kopyalanacak yönlendirme adresi vardır.',
+      'Platformun geliştirici sitesinde uygulama açılır, yönlendirme adresi birebir yapıştırılır, verilen uygulama kimliği ve gizli anahtar karta girilip "Kaydet"e basılır.',
+      'Sonra "Hesabı bağla"ya basılır ve açılan platform sayfasında Alkanka\'nın resmi hesabıyla izin verilir. Kartta "Bağlı: @hesap" yazar.',
+      'Şifre istenmez ve kaydedilmez. Platformun verdiği erişim anahtarı şifreli saklanır, süresi dolmadan kendiliğinden yenilenir. "Bağlantıyı kes" anahtarı siler.',
+    ],
+    notes: [
+      'Instagram\'da post atma izni Meta uygulama incelemesinden geçmeden açılmaz. YouTube\'da Google API denetimi bitene kadar yüklenen videolar gizli kalır. X\'te post atmak için ücretli API paketi gerekebilir.',
+    ],
+    where: { label: 'Sosyal medya', href: '/panel?b=social&s=resmi' },
+  },
+  {
     id: '2026-12-08-sponsor-turnuva-katilim-adimlari',
     date: '2026-12-08',
     kind: 'gelistirme',

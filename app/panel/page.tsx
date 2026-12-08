@@ -980,6 +980,11 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                 .catch(miss(undefined))
             : undefined
         }
+        official={
+          session.isOwner
+            ? await import('@/lib/social-official').then((m) => m.listOfficial()).catch(miss(undefined))
+            : undefined
+        }
       />
     )),
     section(ctx, 'limits', 'Kısıtlamalar', async () => <LimitsManager limits={await listLimits().catch(miss([]))} />),
