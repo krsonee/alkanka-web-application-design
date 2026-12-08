@@ -96,6 +96,36 @@ export const BLAST_PRESETS: { key: string; title: string; subject: string; html:
     ),
   },
   {
+    key: 'turnuva-son-cagri',
+    title: 'Turnuva: kayıtlar kapanıyor',
+    subject: 'Son çağrı: [Turnuva adı] kayıtları kapanıyor',
+    html: blastLayout(
+      '{{ad}}, kayıtlar kapanmak üzere',
+      '<b>[Turnuva adı]</b> için kayıtlar <b>[Kapanış saati]</b> itibarıyla kapanıyor.<br><br>Kalan yer: [Kalan kontenjan]<br>Ödül havuzu: [Ödül]<br><br>Yerini kaçırma, kayıt bir dakika sürer.',
+      { label: 'Hemen kayıt ol', url: '{{site}}/turnuvalar' },
+    ),
+  },
+  {
+    key: 'turnuva-basladi',
+    title: 'Turnuva: başladı',
+    subject: '[Turnuva adı] başladı, masan hazır',
+    html: blastLayout(
+      'Selam {{ad}}, turnuva başladı',
+      '<b>[Turnuva adı]</b> şu an oynanıyor.<br><br>[Maç ve masaya giriş bilgisi]<br><br>Turnuva sayfasından eşleşmeni ve maç saatini görebilirsin.',
+      { label: 'Turnuvaya git', url: '{{site}}/turnuvalar' },
+    ),
+  },
+  {
+    key: 'turnuva-sonuc',
+    title: 'Turnuva: sonuçlar',
+    subject: '[Turnuva adı] sona erdi, şampiyon belli oldu',
+    html: blastLayout(
+      '[Turnuva adı] tamamlandı',
+      'Selam {{ad}}, turnuva sona erdi.<br><br>Şampiyon: <b>[Şampiyon]</b><br>İkinci: [İkinci]<br>Üçüncü: [Üçüncü]<br><br>[Ödül bilgisi]<br><br>Sıradaki turnuvada görüşmek üzere.',
+      { label: 'Yeni turnuvaları gör', url: '{{site}}/turnuvalar' },
+    ),
+  },
+  {
     key: 'kampanya',
     title: 'Kampanya duyurusu',
     subject: '[Kampanya adı] AL KANKA’da',

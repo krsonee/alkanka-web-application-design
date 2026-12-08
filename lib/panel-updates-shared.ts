@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'toplu-mail-turnuva-sablonlari-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Bildirimler',
+    title: 'Toplu mail: üç yeni turnuva şablonu',
+    summary: 'Toplu mailin hazır şablonlarına "Turnuva: kayıtlar kapanıyor", "Turnuva: başladı" ve "Turnuva: sonuçlar" eklendi.',
+    body: [
+      'Bildirimler → Toplu mail → "Şablon" listesinde üç yeni hazır şablon var: kayıtların kapanacağını hatırlatan son çağrı, turnuvanın başladığını bildiren mail ve şampiyonu duyuran sonuç maili.',
+      'Şablonlardaki köşeli parantezli yerler (turnuva adı, kapanış saati, kalan kontenjan, şampiyon, ödül bilgisi gibi) göndermeden önce elle doldurulur. "Turnuvadan doldur" yine sadece "Turnuva duyurusu" şablonunu doldurur.',
+      'Başlamış ve bitmiş turnuva maillerini sadece o turnuvanın katılımcılarına göndermek için "Kime" listesinden turnuvayı seç.',
+    ],
+    steps: [
+      'Bildirimler → Toplu mail sekmesini aç.',
+      '"Şablon" listesinden yeni turnuva şablonlarından birini seç.',
+      'Konu ve içerikteki köşeli parantezli yerleri doldur, önizlemeye bak.',
+      '"Önce kendine dene" ile kendine deneme maili at, sonra "Kime"yi seçip gönder.',
+    ],
+  },
+  {
     id: 'toplu-mail-2026-12-08',
     date: '2026-12-08',
     kind: 'yeni',
