@@ -63,7 +63,6 @@ function SectionHead({ title, count, onRemoved, pack }: { title: string; count: 
 }
 
 function AddPack({ bots, onAdded, onCancel }: { bots: Bot[]; onAdded: (name: string | null, result: Result) => void; onCancel: () => void }) {
-  const [botId, setBotId] = useState(bots[0]?.id ?? 0)
   const [link, setLink] = useState('')
   const [busy, start] = useTransition()
 
@@ -72,7 +71,7 @@ function AddPack({ bots, onAdded, onCancel }: { bots: Bot[]; onAdded: (name: str
     // The post form around the writing area must not be submitted by this one.
     e.stopPropagation()
     start(async () => {
-      const result = await addEmojiPackAction(botId, link)
+      const result = await addEmojiPackAction(link)
       if (result.ok) setLink('')
       onAdded('name' in result && typeof result.name === 'string' ? result.name : null, result)
     })
@@ -82,18 +81,9 @@ function AddPack({ bots, onAdded, onCancel }: { bots: Bot[]; onAdded: (name: str
   return (
     <form className="flex flex-col gap-2 rounded-md border border-border bg-background/40 p-3" onSubmit={submit}>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Telegram’da emoji paketini aç, linkini kopyala ve buraya yapıştır (<span className="font-mono">t.me/addemoji/…</span>). İstediğin kadar paket ekleyebilirsin.
+        Telegram’da emoji paketini aç, linkini kopyala ve buraya yapıştır (<span className="font-mono">t.me/addemoji/…</span>). İstediğin kadar paket ekleyebilirsin; eklenen paket bütün botlarda kullanılır.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
-        {bots.length > 1 && (
-          <select aria-label="Paketi okuyacak bot" className={cn(input, 'sm:w-44')} value={botId} onChange={(e) => setBotId(Number(e.target.value))}>
-            {bots.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        )}
         <input aria-label="Paket linki" className={cn(input, 'flex-1')} value={link} placeholder="https://t.me/addemoji/PaketAdi" onChange={(e) => setLink(e.target.value)} />
       </div>
       <div className="flex gap-2">

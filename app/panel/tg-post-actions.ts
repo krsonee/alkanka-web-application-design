@@ -88,8 +88,8 @@ export async function emojiPacksAction(): Promise<EmojiPack[]> {
   })
 }
 
-export async function addEmojiPackAction(botId: number, link: string) {
-  return guarded(() => addEmojiPack(botIdOf(botId), String(link ?? '')))
+export async function addEmojiPackAction(link: string) {
+  return guarded(() => addEmojiPack(String(link ?? '')))
 }
 
 export async function removeEmojiPackAction(name: string) {
