@@ -19,6 +19,8 @@ import { saveChannelsAction } from '@/app/panel/telegram-actions'
 import { BROADCAST_CHANNELS, type BroadcastSlug } from '@/lib/telegram-channels-shared'
 import { SocialGuide } from '@/components/panel/social-guide'
 import { TelegramTabs } from '@/components/panel/telegram-tabs'
+import { SocialOfficial } from '@/components/panel/social-official'
+import type { OfficialView } from '@/lib/social-official-shared'
 import type { AdminEntry, AdminSocialAccount } from '@/lib/social'
 import { PLATFORM_LABEL, SOCIAL_PLATFORMS, profileUrl, type SocialEvent, type SocialLinks, type SocialPlatform } from '@/lib/social-shared'
 import { cn } from '@/lib/utils'
@@ -349,7 +351,9 @@ export function SocialManager({
   entries,
   api,
   channels = null,
+  official,
   }: {
+  official?: OfficialView[]
   links: SocialLinks
   channels?: Record<BroadcastSlug, string | null> | null
   accounts: AdminSocialAccount[]
@@ -387,6 +391,9 @@ export function SocialManager({
             label: pendingEntries ? `Etkinlikler (${pendingEntries})` : 'Etkinlikler',
             content: <EventsAdmin events={events} entries={entries} />,
           },
+          ...(official
+            ? [{ id: 'resmi', label: 'Resmi hesaplar', content: <SocialOfficial views={official} /> }]
+            : []),
         ]}
       />
     </div>
