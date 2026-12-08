@@ -134,8 +134,8 @@ export async function setBlastLimitAction(limit: number): Promise<BlastResult> {
 
 export async function tournamentMailAction(
   id: number,
-  kind: 'acilis' | 'sonuc' = 'acilis',
+  kind: 'acilis' | 'basladi' | 'sonuc' = 'acilis',
 ): Promise<{ subject: string; html: string } | { error: string } | null> {
   if (!(await canPanel('push'))) return null
-  return tournamentMail(Math.floor(id), kind === 'sonuc' ? 'sonuc' : 'acilis')
+  return tournamentMail(Math.floor(id), kind === 'sonuc' || kind === 'basladi' ? kind : 'acilis')
 }

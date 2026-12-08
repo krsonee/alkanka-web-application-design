@@ -323,7 +323,7 @@ export async function deleteBlastTemplate(id: number) {
 
 const trWhen = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })
 
-export type TournamentMailKind = 'acilis' | 'sonuc'
+export type TournamentMailKind = 'acilis' | 'basladi' | 'sonuc'
 export type TournamentMailDraft = { subject: string; html: string } | { error: string }
 
 async function payoutRows(id: number): Promise<{ key: string; place: number; amount: number }[]> {
@@ -364,8 +364,38 @@ async function resultMail(id: number): Promise<TournamentMailDraft | null> {
   }
 }
 
+async function startedMail(id: number): Promise<TournamentMailDraft | null> {
+  const { getTournament } = await import('@/lib/tournaments')
+  const { FORMAT_LABEL } = await import('@/lib/tournaments-shared')
+  const t = await getTournament(id)
+  if (!t) return null
+  if (t.status !== 'basladi') return { error: 'Bu turnuva şu an oynanmıyor. Başladı maili ancak devam eden turnuvadan doldurulur.' }
+  const game = t.game.charAt(0).toLocaleUpperCase('tr-TR') + t.game.slice(1)
+  const lines = [
+    `Oyun: ${escapeBlast(game)}`,
+    `Tür: ${escapeBlast(FORMAT_LABEL[t.format] ?? t.format)}`,
+    `Oyuncu: ${t.entries.length} kişi`,
+  ]
+  if (t.format !== 'puan' && t.joinMinutes > 0) lines.push(`Masaya giriş süresi: ${t.joinMinutes} dakika`)
+  if (t.endsAt) lines.push(`Bitiş: ${escapeBlast(trWhen.format(new Date(t.endsAt)))}`)
+  const note =
+    t.format === 'puan'
+      ? 'Bu bir puan ligi: bitiş saatine kadar oynadığın her oyun puan tablosuna sayılır.'
+      : 'Eşleşmen ve masan turnuva sayfasında. Masaya zamanında gir.'
+  const preset = BLAST_PRESETS.find((p) => p.key === 'turnuva-basladi')!
+  return {
+    subject: preset.subject.replace('[Turnuva adı]', t.title),
+    html: blastLayout(
+      'Selam {{ad}}, turnuva başladı',
+      `<b>${escapeBlast(t.title)}</b> şu an oynanıyor.<br><br>${lines.join('<br>')}<br><br>${note}`,
+      { label: 'Turnuvaya git', url: `${SITE_URL}/turnuvalar/${t.id}` },
+    ),
+  }
+}
+
 export async function tournamentMail(id: number, kind: TournamentMailKind = 'acilis'): Promise<TournamentMailDraft | null> {
   if (kind === 'sonuc') return resultMail(id)
+  if (kind === 'basladi') return startedMail(id)
   const { getTournament } = await import('@/lib/tournaments')
   const t = await getTournament(id)
   if (!t) return null

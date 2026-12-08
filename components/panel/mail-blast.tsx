@@ -56,7 +56,7 @@ export function MailBlast({
   const [subject, setSubject] = useState(BLAST_PRESETS[0].subject)
   const [html, setHtml] = useState(BLAST_PRESETS[0].html)
   const [presetKey, setPresetKey] = useState(`p:${BLAST_PRESETS[0].key}`)
-  const resultMode = presetKey === 'p:turnuva-sonuc'
+  const fillKind = presetKey === 'p:turnuva-sonuc' ? 'sonuc' : presetKey === 'p:turnuva-basladi' ? 'basladi' : 'acilis'
   const [audience, setAudience] = useState<BlastAudience>('verified')
   const [ref, setRef] = useState<number | null>(tournaments[0]?.id ?? null)
   const [size, setSize] = useState<number | null>(overview.reachable)
@@ -106,17 +106,13 @@ export function MailBlast({
 
   const fromTournament = (id: number) =>
     start(async () => {
-      const draft = await tournamentMailAction(id, resultMode ? 'sonuc' : 'acilis')
+      const draft = await tournamentMailAction(id, fillKind)
       if (!draft) return setResult({ ok: false, error: 'Turnuva bulunamadı.' })
       if ('error' in draft) return setResult({ ok: false, error: draft.error })
       setSubject(draft.subject)
       setHtml(draft.html)
-      setResult({
-        ok: true,
-        message: resultMode
-          ? 'Turnuvanın sonucu maile yazıldı. Göndermeden önce kontrol et.'
-          : 'Turnuva bilgileri maile yazıldı. Göndermeden önce kontrol et.',
-      })
+      const what = fillKind === 'sonuc' ? 'Turnuvanın sonucu' : fillKind === 'basladi' ? 'Devam eden turnuvanın bilgileri' : 'Turnuva bilgileri'
+      setResult({ ok: true, message: `${what} maile yazıldı. Göndermeden önce kontrol et.` })
     })
 
   const left = Math.max(0, overview.dailyLimit - overview.sentToday)
@@ -169,7 +165,11 @@ export function MailBlast({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-sm">
-            <span className="text-muted-foreground">{resultMode ? 'Turnuvadan doldur (sonuç, bitmiş turnuva)' : 'Turnuvadan doldur'}</span>
+            <span className="text-muted-foreground">{fillKind === 'sonuc'
+                ? 'Turnuvadan doldur (sonuç, bitmiş turnuva)'
+                : fillKind === 'basladi'
+                  ? 'Turnuvadan doldur (devam eden turnuva)'
+                  : 'Turnuvadan doldur'}</span>
             <select className={field} value="" onChange={(e) => e.target.value && fromTournament(Number(e.target.value))} disabled={!tournaments.length}>
               <option value="">{tournaments.length ? 'Turnuva seç' : 'Turnuva yok'}</option>
               {tournaments.map((t) => (
