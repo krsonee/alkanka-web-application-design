@@ -13,6 +13,8 @@ import { SponsorMark } from './sponsor-mark'
 import { STATUS_LABEL, TELEGRAM_NEEDED, matchHref, type Tournament, type TournamentStatus } from '@/lib/tournaments-shared'
 import { LinkTelegramButton } from '@/components/alkanka/live-rail'
 import { enterTournament, exitTournament } from '@/app/actions/arena'
+import { sponsorJoinSteps, type JoinSteps } from '@/app/actions/tournament-steps'
+import { SponsorJoinWizard } from './sponsor-join-wizard'
 import { formatAC, usePoints } from '../points-context'
 import { Countdown, spanText, useSecondsLeft } from './tournament-countdown'
 import { TournamentDetails, type TournamentView } from './tournament-details'
@@ -96,9 +98,37 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
           ? `${formatAC(t.entryFee)} KC ile katıl`
           : 'Ücretsiz katıl'
 
+  const [wizard, setWizard] = useState<JoinSteps | null>(null)
+
+  const join = () =>
+    startTransition(async () => {
+      const r = await enterTournament(t.id)
+      if (!r.ok) setError(r.error ?? 'İşlem başarısız.')
+      else setWizard(null)
+      refresh()
+      router.refresh()
+      onChanged?.()
+    })
+
   const toggleEntry = () => {
     if (!requireLogin()) return
     setError(null)
+    if (!joined && t.sponsor) {
+      const sponsor = t.sponsor
+      startTransition(async () => {
+        const steps = await sponsorJoinSteps(sponsor.slug, sponsor.name).catch(() => null)
+        if (steps && !steps.ready) {
+          setWizard(steps)
+          return
+        }
+        const r = await enterTournament(t.id)
+        if (!r.ok) setError(r.error ?? 'İşlem başarısız.')
+        refresh()
+        router.refresh()
+        onChanged?.()
+      })
+      return
+    }
     startTransition(async () => {
       const r = joined ? await exitTournament(t.id) : await enterTournament(t.id)
       if (!r.ok) setError(r.error ?? 'İşlem başarısız.')
@@ -160,7 +190,10 @@ export function TournamentCard({ t, onChanged, defaultOpen = false }: { t: Tourn
 
   const below = (
     <>
-      {error && !open && (
+      {wizard && t.sponsor && (
+        <SponsorJoinWizard sponsor={t.sponsor} title={t.title} initial={wizard} onClose={() => setWizard(null)} onJoin={join} joining={pending} />
+      )}
+      {error && !open && !wizard && (
         <div className="flex flex-col gap-2 border-t border-border px-4 py-2.5" role="alert">
           <p className="text-sm font-semibold text-destructive">{error}</p>
           {error === TELEGRAM_NEEDED && (
