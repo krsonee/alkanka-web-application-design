@@ -79,11 +79,18 @@ export async function dmSeed(kind: DmSourceKind, id: string): Promise<DmSeed | n
 
   if (kind === 'market') {
     const { listProducts } = await import('@/lib/market')
-    const p = (await listProducts({ includeInactive: true })).find((x) => x.id === id)
+    const [productId, angle = 'yeni'] = id.split('~')
+    const p = (await listProducts({ includeInactive: true })).find((x) => x.id === productId)
     if (!p) return null
     const url = `${base}${recordPath('market', p.id, p.name)}`
     const price = p.salePrice && p.salePrice < p.price ? `<s>${esc(kc(p.price))}</s> <b>${esc(kc(p.salePrice))}</b>` : `<b>${esc(kc(p.price))}</b>`
-    const lines = [`🛍 <b>${esc(p.name)}</b>`, '', 'Markette yeni ürün!']
+    const headline =
+      angle === 'stok'
+        ? 'Yeni stok geldi! Kaçıran tekrar alabilir.'
+        : angle === 'az'
+          ? `Son ${p.total > 0 ? `${p.stock} adet` : 'adetler'} kaldı, kaçırma!`
+          : 'Markette yeni ürün!'
+    const lines = [`🛍 <b>${esc(p.name)}</b>`, '', headline]
     if (p.description) lines.push(esc(p.description.slice(0, 400)))
     lines.push('', `Fiyat: ${price}`)
     if (p.sponsorName) lines.push(`Sponsor: ${esc(p.sponsorName)}`)

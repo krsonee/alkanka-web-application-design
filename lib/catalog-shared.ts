@@ -225,8 +225,24 @@ export function cleanBonuses(raw: unknown): Bonus[] {
       amount: str(b.amount, 60),
       wager: str(b.wager, 40),
       code: str(b.code, 30) || undefined,
+      description: bonusText(b.description) || undefined,
     })),
   )
+}
+
+export const BONUS_DESCRIPTION_MAX = 1500
+
+/** Keeps the paragraphs typed in the panel; `str` would flatten them. */
+function bonusText(value: unknown) {
+  if (typeof value !== 'string') return ''
+  return value
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, BONUS_DESCRIPTION_MAX)
 }
 
 /** Saved lists replace the defaults wholesale; an unsaved list keeps the built-in content. */

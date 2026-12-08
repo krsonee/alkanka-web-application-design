@@ -242,7 +242,9 @@ function ShareRuleForm({ rule, targets, links, onDone }: { rule?: ShareRule; tar
         <label className={label}>
           Tetik kelimesi
           <input name="trigger" defaultValue={rule?.trigger ?? '#paylaş'} maxLength={40} placeholder="#paylaş" className={input} />
-          <span className={hint}>Paylaşılan postta bu kelime silinir.</span>
+          <span className={hint}>
+            Paylaşılan postta bu kelime silinir. Sponsorun kendi botunun attığı postu paylaşmak için postu yanıtlayıp <b>/paylas</b> yaz: Telegram başka botun mesajını ve düz yazıyı bota iletmez, komutu iletir.
+          </span>
         </label>
         <label className={label}>
           Gruba verilecek cevap

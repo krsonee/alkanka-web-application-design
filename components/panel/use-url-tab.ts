@@ -1,7 +1,28 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+
+/** Address of a tab, so a right click can open it in a new browser tab. */
+export function useTabHref(param = 's') {
+  const search = useSearchParams()
+  const path = usePathname()
+  return useCallback(
+    (id: string) => {
+      const next = new URLSearchParams(search.toString())
+      next.set(param, id)
+      return `${path}?${next.toString()}`
+    },
+    [search, path, param],
+  )
+}
+
+/** Plain left click stays in the page; Ctrl, Cmd, Shift or the middle button lets the browser open a new tab. */
+export function samePageClick(e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number; preventDefault: () => void }) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return false
+  e.preventDefault()
+  return true
+}
 
 /**
  * Keeps the open tab in the address (`?b=community&s=cekim`), so a link opens the right tab and

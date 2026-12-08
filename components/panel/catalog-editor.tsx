@@ -10,7 +10,7 @@ import { CatalogCalendar, type CalendarTournament } from '@/components/panel/cat
 import { ArrowDown, ArrowUp, ChevronDown, Loader2, Plus, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { loadEventBoard, loadPredictionPicks, resetCatalog, saveCatalogList, saveCategoryOrder, settleEventNow } from '@/app/panel/catalog-actions'
 import { EVENT_GAME_OPTIONS, EVENT_RANKS, RANK_LABEL, RANK_SHORT, cleanPayouts, eventGameLabel, lastPrizePlace, parseKc, payoutTotal, type EventRank } from '@/lib/event-rules'
-import { BONUS_TYPES, EVENT_KINDS, PREDICTION_PAYOUT, TYPE_LIST_MAX, TYPE_NAME_MAX, predictionPayout, sortByOrder, toggleType, typeList, type Catalog, type CategoryOrder } from '@/lib/catalog-shared'
+import { BONUS_DESCRIPTION_MAX, BONUS_TYPES, EVENT_KINDS, PREDICTION_PAYOUT, TYPE_LIST_MAX, TYPE_NAME_MAX, predictionPayout, sortByOrder, toggleType, typeList, type Catalog, type CategoryOrder } from '@/lib/catalog-shared'
 import { SortableList } from '@/components/panel/sortable-list'
 import type { LeagueMatch } from '@/lib/predictions'
 import { LeagueAdmin } from '@/components/panel/league-admin'
@@ -118,8 +118,15 @@ const SCHEMAS: Record<Kind, { title: string; hint: string; field: string; fields
       { key: 'amount', label: 'Tutar', type: 'text', max: 60 },
       { key: 'wager', label: 'Çevrim', type: 'text', max: 40 },
       { key: 'code', label: 'Promo kod', type: 'text', max: 30 },
+      {
+        key: 'description',
+        label: 'Açıklama · bonusun nasıl alındığı, şartları, notlar (paragraf için Enter)',
+        type: 'textarea',
+        max: BONUS_DESCRIPTION_MAX,
+        wide: true,
+      },
     ],
-    blank: () => ({ id: '', sponsorId: '', type: 'Hoş geldin', title: 'Yeni bonus', amount: '', wager: '', code: '' }),
+    blank: () => ({ id: '', sponsorId: '', type: 'Hoş geldin', title: 'Yeni bonus', amount: '', wager: '', code: '', description: '' }),
   },
 }
 
@@ -299,7 +306,14 @@ function FieldInput({ field, item, set, sponsors, library, used = [] }: { field:
           onChange={(on) => set({ [field.key]: on })}
         />
       ) : field.type === 'textarea' ? (
-        <textarea id={id} rows={3} maxLength={field.max} className={cn(input, 'resize-y leading-relaxed')} value={String(value ?? '')} onChange={(e) => set({ [field.key]: e.target.value })} />
+        <div className="flex flex-col gap-1">
+          <textarea id={id} rows={(field.max ?? 0) > 800 ? 7 : 3} maxLength={field.max} className={cn(input, 'resize-y leading-relaxed')} value={String(value ?? '')} onChange={(e) => set({ [field.key]: e.target.value })} />
+          {field.max && (
+            <span className="self-end text-[11px] tabular-nums text-muted-foreground">
+              {String(value ?? '').length} / {field.max}
+            </span>
+          )}
+        </div>
       ) : field.type === 'lines' ? (
         <textarea id={id} rows={3} className={cn(input, 'resize-y leading-relaxed')} defaultValue={Array.isArray(value) ? value.join('\n') : ''} onBlur={(e) => set({ [field.key]: e.target.value.split('\n').map((s) => s.trim()).filter(Boolean) })} />
       ) : field.type === 'pairs' ? (

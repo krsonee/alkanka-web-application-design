@@ -310,6 +310,8 @@ export type Bonus = {
   amount: string
   wager: string
   code?: string
+  /** Free text from the panel; line breaks separate paragraphs. */
+  description?: string
 }
 
 export const BONUSES: Bonus[] = [

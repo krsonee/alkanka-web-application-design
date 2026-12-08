@@ -436,13 +436,21 @@ function withAppend(body: string, append: string, limit: number) {
  * Handles a message from the sponsor support group. Returns true when the
  * message belonged to that group so other handlers can skip it.
  */
+export const SHARE_COMMAND = /^\/(paylas|paylaş|share)(@\w+)?$/i
+
+async function isOwnBot(username: string): Promise<boolean> {
+  const found = await rows<{ id: number }>(sql`SELECT id FROM tg_bots WHERE lower(username) = lower(${username}) LIMIT 1`).catch(() => [])
+  return found.length > 0
+}
+
 export async function handleShareMessage(m: TgMessage, viaBotId: number): Promise<boolean> {
   const suite = await getBotSuite()
   if (!suite.share.enabled || suite.share.botId !== viaBotId) return false
   const share = suite.share.rules.find((r) => r.sourceChat === String(m.chat.id))
   if (!share) return false
   if (!share.enabled) return true
-  if (m.from?.is_bot && m.from.username !== 'GroupAnonymousBot') return true
+  // Sponsor groups often get their posts from the sponsor's own bot, so only our bots are skipped (to avoid loops).
+  if (m.from?.is_bot && m.from.username && (await isOwnBot(m.from.username))) return true
 
   const incomingPart = albumPart(m)
   if (incomingPart) {
@@ -452,10 +460,13 @@ export async function handleShareMessage(m: TgMessage, viaBotId: number): Promis
   }
 
   const raw = m.text ?? m.caption ?? ''
-  if (share.trigger && !raw.toLocaleLowerCase('tr').includes(share.trigger.toLocaleLowerCase('tr'))) return true
+  // Telegram hands a bot in privacy mode only "/" commands, never a "#paylaş" text or another bot's post.
+  // "/paylas" as a reply reaches us, and the replied-to post rides along inside the update, even when a bot wrote it.
+  const asCommand = SHARE_COMMAND.test(raw.trim())
+  if (!asCommand && share.trigger && !raw.toLocaleLowerCase('tr').includes(share.trigger.toLocaleLowerCase('tr'))) return true
   const trigger = m
-  let body = cleanBody(m, share.trigger)
-  let media = hasMedia(m)
+  let body = asCommand ? '' : cleanBody(m, share.trigger)
+  let media = asCommand ? false : hasMedia(m)
   // "#paylaş" sent as a reply shares the replied-to post instead of the bare trigger message.
   if (!media && !body && m.reply_to_message) {
     m = m.reply_to_message
@@ -472,7 +483,7 @@ export async function handleShareMessage(m: TgMessage, viaBotId: number): Promis
     }).catch((error) => console.error('[share-bot] reply failed', error))
 
   if (!media && !body) {
-    if (share.trigger) await answer([['Paylaşmak istediğin postu yanıtlayıp ', bold(share.trigger), ' yaz.']])
+    await answer([['Paylaşmak istediğin postu yanıtlayıp ', bold('/paylas'), share.trigger ? ' ya da ' : '', share.trigger ? bold(share.trigger) : '', ' yaz.']])
     return true
   }
 

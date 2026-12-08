@@ -106,10 +106,9 @@ function check(input: DmDraft): Clean {
   return { text, html, photoPath, buttons, audience: audienceOf(input?.audience), sendAt }
 }
 
-/** Rows as laid out in the panel (color, premium emoji, side by side), then the opt-out button on its own row. */
-function keyboardOf(buttons: DmButton[], offData: string): Key[][] {
-  const rows: Key[][] = buttonLayout(buttons).map((row) => row.map((b) => ({ text: b.text, url: b.url, ...decor(b) })))
-  return [...rows, [{ text: 'Bildirimleri kapat', callback_data: offData }]]
+/** Rows as laid out in the panel (color, premium emoji, side by side). No opt-out button: the team asked for it to go. */
+function keyboardOf(buttons: DmButton[], _offData?: string): Key[][] {
+  return buttonLayout(buttons).map((row) => row.map((b) => ({ text: b.text, url: b.url, ...decor(b) })))
 }
 
 /** Announcements queued before buttons became a list carry a single text/link pair. */

@@ -46,7 +46,7 @@ export function CampaignHub({ arena }: { arena?: ReactNode }) {
       >
         <span
           aria-hidden="true"
-          className="seg-thumb pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/2)] rounded-full bg-primary"
+          className="seg-thumb pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/2)] rounded-full bg-secondary ring-1 ring-primary/50"
           style={{ transform: `translateX(${tabIndex * 100}%)` }}
         />
         {TABS.map((t) => {
@@ -62,10 +62,10 @@ export function CampaignHub({ arena }: { arena?: ReactNode }) {
               onClick={() => select(t.id)}
               className={cn(
                 'seg-tab flex h-11 min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-semibold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-12 sm:text-sm',
-                active ? 'text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <Icon className="seg-icon size-4 shrink-0" aria-hidden="true" />
+              <Icon className={cn('seg-icon size-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
               <span className="truncate max-sm:hidden">{t.label}</span>
               <span className="truncate sm:hidden">{t.short}</span>
               <span
