@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-sponsor-adi-soru',
+    date: '2026-12-08',
+    kind: 'duzeltme',
+    area: 'Telegram',
+    title: 'Sponsor adı geçen sorulara artık giriş kartı gitmiyor',
+    summary: 'Bot, içinde sponsor adı geçen her mesaja giriş kartıyla cevap veriyordu; "Makrobeti nasıl onaylıyoruz" gibi sorulara da giriş butonu atıyordu. Artık kart sadece mesaj o sponsorun adını ya da adresini soruyorsa gider.',
+    facts: [
+      { label: 'Kart gider', value: '"Makrobet", "Makrobet giriş", "Makrobet güncel adres", "Makrobet açılmıyor", "Makrobet link atar mısın"' },
+      { label: 'Kart gitmez', value: '"Makrobeti nasıl onaylıyoruz", "Makrobet bonusu ne", "Makrobette çekim yaptım gelmedi"' },
+      { label: 'En uzun mesaj', value: '8 kelime (kodda sabit); daha uzun mesaj soru sayılır' },
+      { label: 'Aç / kapat', value: 'Telegram Merkezi → Grup ayarları → Oto Cevap → "Sponsor adı yazılınca o sponsorun butonu gitsin"' },
+    ],
+    body: [
+      'Ayarda değişiklik gerekmez; kural kendiliğinden işler.',
+      'Sorulara cevap vermek istediğin konular için Oto Cevap → "Kendi kuralların" sekmesinden kural ekle (örneğin "onay" kelimesine hesap bağlama anlatımı). Kendi kuralın sponsor adından önce çalışır.',
+    ],
+    where: { label: 'Oto Cevap', href: '/panel?b=telegram&s=hub' },
+  },
+  {
     id: '2026-12-08-sosyal-resmi-hesaplar',
     date: '2026-12-08',
     kind: 'yeni',

@@ -719,7 +719,7 @@ function AutoReplySection({ d }: { d: TgHubData }) {
       <Card title="Sponsor listesi" hint="Biri 'sponsor' yazınca giden cevap. Sıra, buton yazısı, linki ve görseli buradan değişir. Kapattığın sponsor cevapta çıkmaz. Sitede yeni açılan sponsor listenin sonuna açık olarak eklenir. Link boşsa sitedeki takipli link gider ve tıklamalar sayılır.">
         <Toggle
           label="Sponsor adı yazılınca o sponsorun butonu gitsin"
-          hint="Biri sohbette 'Makrobet' gibi bir sponsorun adını yazınca bot o sponsorun görseli ve giriş butonuyla cevap verir. Görsel, buton yazısı, renk, emoji ve link aşağıdaki listede o sponsorun satırından değişir; satırı kapattığın sponsor adıyla da cevap almaz."
+          hint="Biri sohbette sadece sponsorun adını ya da adresini sorarsa ('Makrobet', 'Makrobet giriş', 'Makrobet güncel adres') bot o sponsorun görseli ve giriş butonuyla cevap verir. Mesaj başka bir şey soruyorsa ('Makrobeti nasıl onaylıyoruz') giriş kartı gitmez. Görsel, buton yazısı, renk, emoji ve link aşağıdaki listede o sponsorun satırından değişir; satırı kapattığın sponsor adıyla da cevap almaz."
           checked={r.sponsorNames !== false}
           onChange={(v) => set({ sponsorNames: v })}
         />
