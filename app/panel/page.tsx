@@ -1053,11 +1053,35 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
         mobileCounts().catch(miss({ total: 0, installed: 0, push: 0, both: 0, none: 0, opensToday: 0, turnedOff: 0 })),
       ])
       const topicLabels = Object.fromEntries(PUSH_TOPICS.map((t) => [t.value, t.label]))
+      const [{ MailBlast }, blastLib, { mailEnabled }] = await Promise.all([
+        import('@/components/panel/mail-blast'),
+        import('@/lib/mail-blast'),
+        import('@/lib/mail'),
+      ])
+      const [blastOverview, blasts, blastTemplates, blastTournaments] = await Promise.all([
+        blastLib.blastOverview().catch(miss({ reachable: 0, optedOut: 0, sentToday: 0, dailyLimit: 0 })),
+        blastLib.listBlasts().catch(miss([])),
+        blastLib.listBlastTemplates().catch(miss([])),
+        listTournaments().catch(miss([])),
+      ])
       return (
         <TelegramTabs
           label="Bildirim bölümleri"
           tabs={[
             { id: 'send', label: 'Bildirim gönder', content: <PushSender {...stats} configured={stats.total > 0} outbox={pushOutbox} /> },
+            {
+              id: 'mail',
+              label: 'Toplu mail',
+              content: (
+                <MailBlast
+                  overview={blastOverview}
+                  blasts={blasts}
+                  templates={blastTemplates}
+                  tournaments={blastTournaments.slice(0, 40).map((t) => ({ id: t.id, title: t.title, status: t.status }))}
+                  smtpReady={mailEnabled}
+                />
+              ),
+            },
             { id: 'mobile', label: 'Mobil', content: <MobilePanel counts={mCounts} segments={MOBILE_SEGMENTS} topicLabels={topicLabels} /> },
             { id: 'app-rewards', label: 'Uygulama ödülleri', content: <AppRewardsEditor settings={appSettings} /> },
           ]}
