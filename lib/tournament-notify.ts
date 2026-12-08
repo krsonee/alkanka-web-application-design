@@ -81,6 +81,34 @@ export async function notifyStarted(id: number) {
   })
 }
 
+/** Minutes before the start at which entrants are reminded, largest first. */
+export const REMINDER_MINUTES = [15, 5] as const
+
+/** Reminds every entrant, in the site inbox, on their devices and by Telegram DM, that the tournament starts soon. */
+export async function notifyStartingSoon(id: number, minutes: number) {
+  await later(async () => {
+    const { getTournament } = await import('@/lib/tournaments')
+    const t = await getTournament(id)
+    if (!t || t.status !== 'kayit') return
+    const members = t.entries.filter((e): e is typeof e & { userId: string } => !!e.userId && isMember(e.userId))
+    if (!members.length) return
+    const title = `Turnuva ${minutes} dakika sonra başlıyor`
+    const body = `${t.title} birazdan başlıyor. Maçın açılınca bildirim gelecek; ${t.joinMinutes} dakika içinde masaya girmezsen maçı hükmen kaybedersin.`.slice(0, 400)
+    const url = `/turnuvalar/${id}`
+    const [{ sendMessages }, { sendEach }, { dmTournament }] = await Promise.all([
+      import('@/lib/inbox'),
+      import('@/lib/push'),
+      import('@/lib/tournament-telegram'),
+    ])
+    await sendMessages(members.map((e) => ({ userId: e.userId, targetLabel: e.nickname, title, body, url, sentBy: 'Sistem' })))
+    await sendEach(members.map((e) => ({ userId: e.userId, payload: { title, body, url } })))
+    await dmTournament(
+      id,
+      members.map((e) => ({ userId: e.userId, notice: { kind: 'hatirlatma', title, sub: t.title, lines: [body.replace(/^.*? birazdan başlıyor\. /, '')] } })),
+    )
+  })
+}
+
 /** Tells every entrant that the tournament is off and what came back to their balance. */
 export async function notifyCancelled(input: { title: string; reason: FinishReason; entrants: { userId: string; name: string; fee: number }[] }) {
   const why = CANCEL_TEXT[input.reason] ?? 'Turnuva iptal edildi.'
