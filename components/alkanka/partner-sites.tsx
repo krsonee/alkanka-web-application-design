@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, Check, CircleSlash, Clock, Copy, Crown, Gem, LayoutGrid, List, ScrollText, Search, ShieldCheck, SlidersHorizontal, Star, Zap } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, CircleSlash, Clock, Copy, Crown, Gem, LayoutGrid, List, ScrollText, Search, ShieldCheck, SlidersHorizontal, Star, X, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useEscape } from '@/lib/use-escape'
 import { useCatalog } from './catalog-context'
 import { useSponsorById } from './sponsors-context'
 import { isCampaignLive, sortByOrder, typeList } from '@/lib/catalog-shared'
@@ -796,39 +797,156 @@ const selectArrow = {
     "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
 }
 
-function SiteLogoButton({
+const SEARCH_FROM = 7
+
+function SponsorTile({
   sponsor,
   count,
   active,
   onClick,
 }: {
-  sponsor: Sponsor
+  sponsor?: Sponsor
   count: number
   active: boolean
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      title={sponsor.name}
-      className={cn(
-        'group relative flex h-12 w-28 shrink-0 items-center justify-center rounded-xl border bg-background px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'border-primary' : 'border-border opacity-75 hover:border-foreground/30 hover:opacity-100',
-      )}
-    >
-      <SponsorLogoPlate sponsor={sponsor} compact className="max-h-7 text-sm" />
-      <span className="sr-only">{sponsor.name}</span>
-      <span
+    <li>
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={onClick}
         className={cn(
-          'absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[10px] font-bold leading-5 tabular-nums',
-          active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+          'group flex w-full flex-col overflow-hidden rounded-xl border bg-background text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          active ? 'border-primary' : 'border-border hover:border-foreground/30',
         )}
       >
-        {count}
-      </span>
-    </button>
+        <span className="flex h-16 items-center justify-center px-3">
+          {sponsor ? (
+            <SponsorLogoPlate sponsor={sponsor} compact className="max-h-10 text-base" />
+          ) : (
+            <span className="font-display text-base font-bold text-foreground">Tüm sponsorlar</span>
+          )}
+        </span>
+        <span className="flex items-center justify-between gap-2 border-t border-border bg-card px-3 py-1.5 text-xs">
+          <span className={cn('truncate font-semibold', active ? 'text-primary' : 'text-muted-foreground')}>
+            {sponsor ? sponsor.name : 'Hepsi'}
+          </span>
+          <span className="flex shrink-0 items-center gap-1 tabular-nums text-muted-foreground">
+            {active && <Check className="size-3.5 text-primary" aria-hidden="true" />}
+            {count} bonus
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function SponsorPicker({
+  sites,
+  countOf,
+  total,
+  value,
+  onChange,
+}: {
+  sites: Sponsor[]
+  countOf: (id: string) => number
+  total: number
+  value: string
+  onChange: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  useEscape(open, () => setOpen(false))
+  const chosen = sites.find((s) => s.id === value)
+  const needle = query.trim().toLocaleLowerCase('tr')
+  const shown = needle ? sites.filter((s) => s.name.toLocaleLowerCase('tr').includes(needle)) : sites
+  const pick = (id: string) => {
+    onChange(id)
+    setOpen(false)
+    setQuery('')
+  }
+
+  return (
+    <div className="relative flex min-w-0 flex-col gap-1">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sponsor</span>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-14 w-full items-center gap-3 rounded-xl border border-border bg-background px-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {chosen ? (
+          <span className="flex h-10 w-28 shrink-0 items-center justify-center rounded-lg bg-card px-2">
+            <SponsorLogoPlate sponsor={chosen} compact className="max-h-8 text-sm" />
+          </span>
+        ) : (
+          <span className="flex shrink-0 -space-x-2" aria-hidden="true">
+            {sites.slice(0, 4).map((s) => (
+              <span key={s.id} className="flex size-9 items-center justify-center overflow-hidden rounded-full border-2 border-background bg-card p-1">
+                <SponsorLogoPlate sponsor={s} compact className="max-h-6 max-w-full text-[10px]" />
+              </span>
+            ))}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-bold text-foreground">{chosen ? chosen.name : 'Tüm sponsorlar'}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {chosen ? `${countOf(chosen.id)} bonus` : `${sites.length} site · ${total} bonus`}
+          </span>
+        </span>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Sponsor seçimini kapat"
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-[70] cursor-default bg-background/70 sm:bg-transparent"
+          />
+          <div
+            role="dialog"
+            aria-label="Sponsor seç"
+            className="fixed inset-x-0 bottom-0 z-[71] flex max-h-[80vh] flex-col gap-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+var(--safe-bottom))] shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-full sm:mt-2 sm:max-h-[min(32rem,70vh)] sm:w-[min(42rem,calc(100vw-3rem))] sm:rounded-2xl sm:pb-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-display text-base font-bold text-foreground">Sponsor seç</span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Kapat"
+                className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            {sites.length >= SEARCH_FROM && (
+              <label className="relative">
+                <span className="sr-only">Sponsor ara</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Sponsor ara"
+                  className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+              </label>
+            )}
+            <ul className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto overscroll-contain sm:grid-cols-3">
+              {!needle && <SponsorTile count={total} active={!value} onClick={() => pick('')} />}
+              {shown.map((s) => (
+                <SponsorTile key={s.id} sponsor={s} count={countOf(s.id)} active={value === s.id} onClick={() => pick(s.id)} />
+              ))}
+            </ul>
+            {needle && shown.length === 0 && <p className="text-sm text-muted-foreground">Bu adla sponsor yok.</p>}
+          </div>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -865,62 +983,22 @@ export function BonusBoard() {
 
   return (
     <section aria-label="Bonus listesi" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
-        <div className="grid grid-cols-2 gap-2 sm:hidden">
-          {sites.length > 1 && (
-            <label className="flex min-w-0 flex-col gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sponsor</span>
-              <select value={site} onChange={(e) => setSite(e.target.value)} className={selectClass} style={selectArrow}>
-                <option value="">Bütün siteler ({BONUSES.length})</option>
-                {sites.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({BONUSES.filter((b) => b.sponsorId === s.id).length})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className={cn(sites.length > 1 ? '' : 'col-span-2')}>{typeSelect}</div>
-        </div>
-
-        <div className="hidden items-end gap-4 sm:flex">
-          {sites.length > 1 && (
-            <div role="group" aria-label="Sponsor siteler" className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sponsor</span>
-              <div className="flex flex-wrap gap-2 pt-1.5">
-                <button
-                  type="button"
-                  aria-pressed={!site}
-                  onClick={() => setSite('')}
-                  className={cn(
-                    'relative flex h-12 shrink-0 items-center rounded-xl border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    !site ? 'border-primary text-foreground' : 'border-border text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Hepsi
-                  <span
-                    className={cn(
-                      'absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[10px] font-bold leading-5 tabular-nums',
-                      !site ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
-                    )}
-                  >
-                    {BONUSES.length}
-                  </span>
-                </button>
-                {sites.map((s) => (
-                  <SiteLogoButton
-                    key={s.id}
-                    sponsor={s}
-                    count={BONUSES.filter((b) => b.sponsorId === s.id).length}
-                    active={site === s.id}
-                    onClick={() => setSite(site === s.id ? '' : s.id)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="w-56 shrink-0">{typeSelect}</div>
-        </div>
+      <div
+        className={cn(
+          'grid items-end gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4',
+          sites.length > 1 && 'sm:grid-cols-[minmax(0,1fr)_14rem]',
+        )}
+      >
+        {sites.length > 1 && (
+          <SponsorPicker
+            sites={sites}
+            total={BONUSES.length}
+            countOf={(id) => BONUSES.filter((b) => b.sponsorId === id).length}
+            value={site}
+            onChange={setSite}
+          />
+        )}
+        {typeSelect}
       </div>
 
       <p className="text-xs text-muted-foreground" aria-live="polite">
