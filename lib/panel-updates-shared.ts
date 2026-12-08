@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-turnuva-hatirlatma',
+    date: '2026-12-08',
+    kind: 'yeni',
+    area: 'Turnuvalar',
+    title: 'Turnuva başlamadan 15 ve 5 dakika önce otomatik hatırlatma',
+    summary: 'Kayıtları açık bir turnuvanın başlamasına 15 dakika ve 5 dakika kala, katılan her üyeye otomatik hatırlatma gider: sitedeki mesaj kutusuna, cihaz bildirimine ve Telegram DM\'ine (turnuva sayfası butonuyla).',
+    facts: [
+      { label: 'Ne zaman', value: 'Başlangıca 15 dk ve 5 dk kala (kodda sabit)' },
+      { label: 'Kime', value: 'Sadece o turnuvaya kayıtlı üyeler' },
+      { label: 'Kaç kez', value: 'Her hatırlatma turnuva başına bir kez; geç fark edilirse sadece yakın olan (5 dk) gider' },
+      { label: 'Aç / kapat', value: 'Ayar yok, her turnuvada kendiliğinden çalışır' },
+    ],
+    body: [
+      'Hatırlatma, sitede gezen ziyaretçiler olduğunda çalışan arka plan işiyle gider; site o dakikalarda tamamen boşsa bir sonraki ziyaretle gider.',
+      'Başlangıçta "Turnuva maçın hazır" bildirimi ve üst turlardaki bildirimler eskisi gibi gitmeye devam eder.',
+    ],
+    where: { label: 'Turnuvalar', href: '/panel?b=games' },
+  },
+  {
     id: '2026-12-08-sponsor-adi-soru',
     date: '2026-12-08',
     kind: 'duzeltme',
