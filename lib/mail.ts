@@ -58,7 +58,7 @@ export function htmlToText(html: string) {
     .trim()
 }
 
-export async function sendMail(to: string, subject: string, html: string, text = htmlToText(html)) {
+export async function sendMail(to: string, subject: string, html: string, text = htmlToText(html), headers?: Record<string, string>) {
   const user = smtpUser()
   const pass = (process.env.SMTP_PASS || '').trim()
   const port = Number(process.env.SMTP_PORT || 465)
@@ -81,7 +81,7 @@ export async function sendMail(to: string, subject: string, html: string, text =
       tls: { servername: host },
     })
     try {
-      const info = await transporter.sendMail({ from, to, subject, html, text, envelope: { from: user, to } })
+      const info = await transporter.sendMail({ from, to, subject, html, text, headers, envelope: { from: user, to } })
       console.log('[mail] gönderildi', host, to.split('@')[1] ?? '?', String(info.response ?? '').slice(0, 120))
       return
     } catch (err) {

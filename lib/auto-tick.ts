@@ -81,6 +81,9 @@ async function hubTickSlot() {
     goalTick().catch((e) => console.error('[auto-tick] goal', e)),
     ledgerPruneSlot().catch((e) => console.error('[auto-tick] ledger prune', e)),
     ensureHotIndexes().catch((e) => console.error('[auto-tick] indexes', e)),
+    import('@/lib/mail-blast')
+      .then(({ runMailBlasts }) => runMailBlasts({ ms: 20_000 }))
+      .catch((e) => console.error('[auto-tick] mail blast', e)),
   ])
 }
 

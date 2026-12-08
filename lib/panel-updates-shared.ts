@@ -41,6 +41,39 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'toplu-mail-2026-12-08',
+    date: '2026-12-08',
+    kind: 'yeni',
+    area: 'Bildirimler',
+    title: 'Toplu mail: onaylı üyelere turnuva, kampanya ve sponsor maili',
+    summary: 'Mailini onaylamış bütün üyelere ya da bir turnuvanın katılımcılarına panelden toplu mail gönderilir; hemen ya da zamanlı.',
+    facts: [
+      { label: 'Kimlere gider', value: 'Mailini onaylamış ve listeden çıkmamış üyeler (Bildirimler → Toplu mail → "Kime")' },
+      { label: 'Günlük gönderim sınırı', value: 'Varsayılan 2.000, en fazla 50.000 (Bildirimler → Toplu mail → "Günlük gönderim sınırı")' },
+      { label: 'Aynı anda bekleyen gönderim', value: 'En fazla 10 (kodda sabit)' },
+      { label: 'En ileri zamanlama', value: '60 gün (kodda sabit)' },
+      { label: 'Kayıtlı şablon', value: 'En fazla 50 (kodda sabit)' },
+      { label: 'Konu / içerik', value: 'Konu en fazla 200 karakter, HTML en fazla 200.000 karakter (kodda sabit)' },
+    ],
+    body: [
+      'Bildirimler bölümünde yeni "Toplu mail" sekmesi var. Hazır şablonlar: Turnuva duyurusu, Kampanya duyurusu, Yeni sponsor, Genel duyuru. Kendi şablonunu adıyla kaydedip sonra açabilirsin.',
+      '"Turnuvadan doldur" listesinden bir turnuva seçince turnuvanın adı, oyunu, başlangıç saati, ödülü, katılım ücreti ve kontenjanı maile yazılır; buton turnuvanın kendi sayfasına gider.',
+      'Her mailin altında "listeden çık" bağlantısı vardır (yazmazsan kendiliğinden eklenir). Listeden çıkan üyeye toplu mail gitmez; şifre ve hesap onay mailleri yine gider.',
+      'Gönderim arka planda sürer. Günlük sınır dolunca kalanlar ertesi gün kendiliğinden devam eder. Gönderimler listesinde kaç kişiye gittiği ve hata sayısı görünür; "Durdur" ile kalanlar iptal edilir.',
+    ],
+    steps: [
+      'Bildirimler → Toplu mail sekmesini aç.',
+      'Şablon seç ya da "Turnuvadan doldur"dan turnuva seç; konu ve içerikteki köşeli parantezli yerleri doldur.',
+      'Sağdaki önizlemeye bak, "Önce kendine dene" kutusuna kendi mailini yazıp deneme maili gönder.',
+      '"Kime" alanından kitleyi seç, hemen göndermek için zamanı boş bırak, sonra "Şimdi gönder" ya da "Zamanla".',
+    ],
+    notes: [
+      'Gönderilen mail geri alınamaz; önce mutlaka deneme maili gönder.',
+      'Günlük sınırı mail sağlayıcısının günlük kotasından yüksek yazma, yoksa mailler hata verir.',
+    ],
+    where: { label: 'Bildirimler → Toplu mail', href: '/panel?b=push&s=mail' },
+  },
+  {
     id: 'premium-emoji-tum-botlar-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',
