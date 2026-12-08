@@ -59,6 +59,24 @@ export const PANEL_UPDATES: PanelUpdate[] = [
     ],
   },
   {
+    id: 'premium-emoji-sinirsiz-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Telegram → Oto Cevap → Sponsor cevap butonları · Telegram → Postlar → Emoji paneli',
+    title: 'Sponsor butonlarında sınır kalktı, emoji paneli Telegram düzeninde',
+    summary: 'Sponsor cevap butonlarındaki 20 sınırı kaldırıldı. Post yazarken açılan emoji paneli Telegram’daki gibi düzenlendi: sabit boyda tek kayan liste, her paketin yapışkan başlığı, altta paket simgeleri şeridi.',
+    facts: [
+      { label: 'Sponsor cevap butonu sayısı', value: 'Sınır yok (eskiden 20); Telegram → Oto Cevap → sponsor cevap butonları' },
+      { label: 'Premium emoji paketi sayısı', value: 'Sınır yok; emoji panelinde alttaki şeritte "+" düğmesi' },
+      { label: 'Emoji panelinin yüksekliği', value: 'Sabit (kodda); paket sayısı arttıkça panel uzamaz, liste kendi içinde kayar' },
+    ],
+    body: [
+      'Sponsor cevap butonları: Sponsorlar listesindeki her aktif sponsor için buton eklenebilir, 20 sonrası artık kaydedilirken atılmıyor.',
+      'Emoji paneli: üstte arama, ortada normal emojiler ve eklenen bütün premium paketler alt alta, her paketin adı ve emoji sayısı yapışkan başlıkta. Alttaki şeritte her paketin simgesi var; basınca o pakete kayar. Paket kaldırmak için başlıktaki çöp kutusu simgesine bas, sonra "Kaldır".',
+      'Yeni paket: alttaki şeritte "+" düğmesine bas, t.me/addemoji/… linkini yapıştır, "Paketi ekle".',
+    ],
+  },
+  {
     id: 'kampanya-ve-bot-komutlari-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',

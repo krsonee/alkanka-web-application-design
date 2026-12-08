@@ -5,7 +5,6 @@ import { cleanStarts } from '@/lib/tg-start-shared'
 import { cleanButtons, cleanEmojiId, cleanStyle } from '@/lib/tg-buttons'
 import {
   SPONSOR_CAPTION_MAX,
-  SPONSOR_REPLY_MAX,
   SPONSOR_REPLY_MODES,
   type SponsorReplyItem,
   type SponsorReplyMode,
@@ -186,7 +185,6 @@ function sponsorItems(raw: unknown): SponsorReplyItem[] {
       style: cleanStyle(item.style),
       emoji: cleanEmojiId(item.emoji),
     })
-    if (out.length >= SPONSOR_REPLY_MAX) break
   }
   return out
 }
