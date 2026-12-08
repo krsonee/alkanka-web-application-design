@@ -41,6 +41,24 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: 'premium-emoji-tum-botlar-2026-12-08',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Telegram → Post Merkezi → Emoji → Premium paket ekle',
+    title: 'Premium emoji paketleri bütün botlarda ortak',
+    summary: 'Paket eklerken bot seçme kutusu kaldırıldı. Eklenen her paket, daha önce eklenenler dahil, bütün botlarda kullanılır. Her bota ayrı ekleme yapılmaz.',
+    facts: [
+      { label: 'Paket sayısı', value: 'Sınır yok' },
+      { label: 'Paketi okuyan bot', value: 'Bağlı botlar sırayla denenir, okuyabilen ilk bot kullanılır (kodda sabit, panelden seçilmez)' },
+      { label: 'Eski paketler', value: 'Ek işlem gerekmez; zaten bütün botlarda kullanılabilir' },
+    ],
+    body: [
+      'Telegram → Post Merkezi → Emoji → "Premium paket ekle": sadece paket linkini yapıştır ve "Paketi ekle"ye bas.',
+      'Bir botu kaldırsan da onun okuduğu paketlerin emoji resimleri diğer botlarla yeniden alınır.',
+      'Hâlâ "En fazla 20 paket" uyarısı görürsen panel sekmesi yayından önce açılmıştır: sayfayı yenile (Ctrl+F5).',
+    ],
+  },
+  {
     id: 'kampanya-sponsor-secici-2026-12-08',
     date: '2026-12-08',
     kind: 'gelistirme',
