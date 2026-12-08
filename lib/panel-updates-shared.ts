@@ -41,6 +41,25 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-08-sponsor-turnuva-katilim-adimlari',
+    date: '2026-12-08',
+    kind: 'gelistirme',
+    area: 'Turnuvalar',
+    title: 'Sponsor turnuvasında katılım adımları pencerede',
+    summary: 'Sponsor turnuvasında "Katıl"a basan üyenin bir adımı eksikse uzun kırmızı yazı yerine adım adım bir pencere açılır: 18 yaş onayı, sponsor hesabını bağlama, affiliate taşıma ve en sonda turnuvaya katılma.',
+    facts: [
+      { label: 'Adım sırası', value: '18 yaş onayı → hesabını bağla → affiliate taşı → turnuvaya katıl (kodda sabit)' },
+      { label: 'Affiliate adımı', value: 'Panelde Telegram → Destek → "Affiliate taşıma" kapalıysa sorulmaz' },
+    ],
+    body: [
+      'Pencerede üye sponsor kullanıcı adını yazar ve "Hesabımı bağla"ya basar; kayıt panelde Sponsor hesap onayına onay bekleyen olarak düşer.',
+      'Hesap onayını beklerken üye bir sonraki adıma geçer: "Taşıma talebini hazırla" talebi hazırlar, "Destek botunda gönder" Telegram destek botunu açar ve talep yetkili grubuna gider.',
+      'İki onay da gelince pencerede "Turnuvaya katıl" düğmesi açılır. Onay bekleyen adım "Onay bekliyor" yazar, "Durumu yenile" güncel durumu getirir.',
+      'Adımları zaten tamamlamış üyeye pencere hiç açılmaz, doğrudan kaydolur. Onayları ekip verir: Sponsor hesap onayı ve Affiliate taşıma ekranlarında "Taşındı".',
+    ],
+    where: { label: 'Turnuvalar', href: '/panel?b=games' },
+  },
+  {
     id: '2026-12-08-dm-menu-turnuva-sayaci',
     date: '2026-12-08',
     kind: 'duzeltme',
