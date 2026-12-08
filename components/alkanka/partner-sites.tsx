@@ -137,7 +137,19 @@ const TIER_FRAME: Partial<Record<SponsorTier, string>> = {
   elit: 'border-foreground/25',
 }
 
-function GoButton({ label = 'Siteye git', className, site, href }: { label?: string; className?: string; site?: string; href?: string }) {
+function GoButton({
+  label = 'Siteye git',
+  className,
+  site,
+  href,
+  tone = 'solid',
+}: {
+  label?: string
+  className?: string
+  site?: string
+  href?: string
+  tone?: 'solid' | 'outline'
+}) {
   const target = href || (site ? `/git/${site}` : undefined)
   return (
     <a
@@ -145,7 +157,10 @@ function GoButton({ label = 'Siteye git', className, site, href }: { label?: str
       target={target ? '_blank' : undefined}
       rel={target ? 'nofollow sponsored noopener' : undefined}
       className={cn(
-        'flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-wider text-primary-foreground transition-opacity hover:opacity-90',
+        'flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-bold uppercase tracking-wider transition-colors',
+        tone === 'solid'
+          ? 'bg-primary text-primary-foreground hover:opacity-90'
+          : 'border border-primary/55 bg-transparent text-primary hover:border-primary hover:bg-primary/10',
         className,
       )}
     >
@@ -698,7 +713,7 @@ function bonusDetail(b: Bonus, sponsorName?: string): DetailContent {
   return {
     eyebrow: `${kinds.join(' + ') || b.type} bonusu · ${sponsorName ?? 'Sponsor'}`,
     title: b.title,
-    description: info.about,
+    description: b.description || info.about,
     facts: [
       { label: 'Tutar', value: b.amount },
       { label: 'Çevrim şartı', value: b.wager },
@@ -718,49 +733,102 @@ function bonusDetail(b: Bonus, sponsorName?: string): DetailContent {
 function BonusCard({ b, onRules }: { b: Bonus; onRules: () => void }) {
   const sponsorById = useSponsorById()
   const s = sponsorById(b.sponsorId)
+  const kinds = typeList(b.type)
   return (
-    <li className="bonus-aura flex flex-col gap-3 rounded-2xl p-4">
-      <span aria-hidden="true" className="bonus-sheen" />
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-primary/30 bg-background">
-          {s && <SponsorLogoPlate sponsor={s} compact className="size-full text-base" />}
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
-              {b.type}
-            </span>
-            <span className="truncate text-xs font-semibold text-muted-foreground">{s?.name}</span>
-          </span>
-          <h3 className="font-display text-lg font-bold leading-tight text-foreground text-balance">{b.title}</h3>
-        </div>
+    <li className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-primary/35">
+      <div className="relative flex h-24 items-center justify-center border-b border-border bg-background px-8 sm:h-28">
+        {s && <SponsorLogoPlate sponsor={s} compact className="max-h-14 px-3 sm:max-h-16" />}
+        {s && s.tier !== 'degil' && <TierTag tier={s.tier} className="absolute left-3 top-3" />}
       </div>
 
-      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-background/70 text-xs">
-        <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Tutar</dt>
-          <dd className="font-display text-sm font-bold leading-snug text-primary text-pretty [overflow-wrap:anywhere]">{b.amount}</dd>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+          {s && <span className="text-sm font-bold text-foreground">{s.name}</span>}
+          {kinds.map((kind) => (
+            <span
+              key={kind}
+              className="rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground"
+            >
+              {kind}
+            </span>
+          ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5 border-l border-border px-3 py-2">
-          <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Şart</dt>
-          <dd className="font-display text-sm font-bold leading-snug text-foreground text-pretty [overflow-wrap:anywhere]">{b.wager}</dd>
+
+        <h3 className="font-display text-lg font-bold leading-snug text-foreground text-balance">{b.title}</h3>
+
+        {b.description && (
+          <p className="line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground text-pretty">{b.description}</p>
+        )}
+
+        <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-border text-xs">
+          <div className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+            <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Tutar</dt>
+            <dd className="font-display text-sm font-bold leading-snug text-primary text-pretty [overflow-wrap:anywhere]">{b.amount || '-'}</dd>
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5 border-l border-border px-3 py-2">
+            <dt className="text-[10px] uppercase tracking-wider text-muted-foreground">Şart</dt>
+            <dd className="font-display text-sm font-bold leading-snug text-foreground text-pretty [overflow-wrap:anywhere]">{b.wager || '-'}</dd>
+          </div>
+        </dl>
+
+        {b.code && <CopyCode code={b.code} />}
+
+        <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onRules}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs font-bold uppercase tracking-wider text-foreground transition-colors hover:border-foreground/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ScrollText className="size-3.5" aria-hidden="true" />
+            {b.description ? 'Detay' : 'Kurallar'}
+          </button>
+          <GoButton site={b.sponsorId} label="Siteye git" tone="outline" />
         </div>
-      </dl>
-
-      {b.code && <CopyCode code={b.code} />}
-
-      <div className="mt-auto grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={onRules}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-primary/45 bg-primary/10 px-3 text-xs font-bold uppercase tracking-wider text-primary transition-colors hover:border-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-        >
-          <ScrollText className="size-3.5" aria-hidden="true" />
-          Kurallar
-        </button>
-        <GoButton site={b.sponsorId} label="Siteye git" />
       </div>
     </li>
+  )
+}
+
+const selectClass =
+  'h-11 w-full min-w-0 appearance-none rounded-xl border border-border bg-background bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pl-3 pr-9 text-sm font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none'
+const selectArrow = {
+  backgroundImage:
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
+}
+
+function SiteLogoButton({
+  sponsor,
+  count,
+  active,
+  onClick,
+}: {
+  sponsor: Sponsor
+  count: number
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      title={sponsor.name}
+      className={cn(
+        'group relative flex h-12 w-28 shrink-0 items-center justify-center rounded-xl border bg-background px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active ? 'border-primary' : 'border-border opacity-75 hover:border-foreground/30 hover:opacity-100',
+      )}
+    >
+      <SponsorLogoPlate sponsor={sponsor} compact className="max-h-7 text-sm" />
+      <span className="sr-only">{sponsor.name}</span>
+      <span
+        className={cn(
+          'absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[10px] font-bold leading-5 tabular-nums',
+          active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+        )}
+      >
+        {count}
+      </span>
+    </button>
   )
 }
 
@@ -773,38 +841,92 @@ export function BonusBoard() {
   // Sponsors in the order their first bonus appears, so the row follows the list the panel was dragged into.
   const sites = Array.from(new Set(BONUSES.map((b) => b.sponsorId))).flatMap((id) => {
     const sponsor = sponsorById(id)
-    return sponsor ? [{ id, name: sponsor.name }] : []
+    return sponsor ? [sponsor] : []
   })
   const ofSite = BONUSES.filter((b) => !site || b.sponsorId === site)
   const types = ['Tümü', ...Array.from(new Set(sortByOrder(ofSite.flatMap((b) => typeList(b.type)), order?.bonusTypes ?? [])))]
   const picked = types.includes(type) ? type : 'Tümü'
   const list = ofSite.filter((b) => picked === 'Tümü' || typeList(b.type).includes(picked))
   const detailSponsor = detail ? sponsorById(detail.sponsorId) : undefined
+  const countOf = (t: string) => (t === 'Tümü' ? ofSite.length : ofSite.filter((b) => typeList(b.type).includes(t)).length)
+
+  const typeSelect = (
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Bonus türü</span>
+      <select value={picked} onChange={(e) => setType(e.target.value)} className={selectClass} style={selectArrow}>
+        {types.map((t) => (
+          <option key={t} value={t}>
+            {t === 'Tümü' ? 'Bütün türler' : t} ({countOf(t)})
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 
   return (
     <section aria-label="Bonus listesi" className="flex flex-col gap-4">
-      {sites.length > 1 && (
-        <ChipRail label="Sponsor siteler">
-          <Chip active={!site} onClick={() => setSite('')}>
-            Tüm siteler
-            <Count n={BONUSES.length} active={!site} />
-          </Chip>
-          {sites.map((s) => (
-            <Chip key={s.id} active={site === s.id} onClick={() => setSite(site === s.id ? '' : s.id)}>
-              {s.name}
-              <Count n={BONUSES.filter((b) => b.sponsorId === s.id).length} active={site === s.id} />
-            </Chip>
-          ))}
-        </ChipRail>
-      )}
-      <ChipRail label="Bonus türleri">
-        {types.map((t) => (
-          <Chip key={t} active={picked === t} onClick={() => setType(picked === t ? 'Tümü' : t)}>
-            {t}
-            <Count n={t === 'Tümü' ? ofSite.length : ofSite.filter((b) => typeList(b.type).includes(t)).length} active={picked === t} />
-          </Chip>
-        ))}
-      </ChipRail>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          {sites.length > 1 && (
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sponsor</span>
+              <select value={site} onChange={(e) => setSite(e.target.value)} className={selectClass} style={selectArrow}>
+                <option value="">Bütün siteler ({BONUSES.length})</option>
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({BONUSES.filter((b) => b.sponsorId === s.id).length})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className={cn(sites.length > 1 ? '' : 'col-span-2')}>{typeSelect}</div>
+        </div>
+
+        <div className="hidden items-end gap-4 sm:flex">
+          {sites.length > 1 && (
+            <div role="group" aria-label="Sponsor siteler" className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Sponsor</span>
+              <div className="flex flex-wrap gap-2 pt-1.5">
+                <button
+                  type="button"
+                  aria-pressed={!site}
+                  onClick={() => setSite('')}
+                  className={cn(
+                    'relative flex h-12 shrink-0 items-center rounded-xl border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    !site ? 'border-primary text-foreground' : 'border-border text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Hepsi
+                  <span
+                    className={cn(
+                      'absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center text-[10px] font-bold leading-5 tabular-nums',
+                      !site ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground',
+                    )}
+                  >
+                    {BONUSES.length}
+                  </span>
+                </button>
+                {sites.map((s) => (
+                  <SiteLogoButton
+                    key={s.id}
+                    sponsor={s}
+                    count={BONUSES.filter((b) => b.sponsorId === s.id).length}
+                    active={site === s.id}
+                    onClick={() => setSite(site === s.id ? '' : s.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="w-56 shrink-0">{typeSelect}</div>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {list.length} bonus gösteriliyor
+      </p>
+
       <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
         {list.map((b) => (
           <BonusCard key={b.id} b={b} onRules={() => setDetail(b)} />
