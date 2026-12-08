@@ -127,7 +127,6 @@ export type SponsorReplyItem = {
 
 export const SPONSOR_REPLY_MODES = ['list', 'cards'] as const
 export type SponsorReplyMode = (typeof SPONSOR_REPLY_MODES)[number]
-export const SPONSOR_REPLY_MAX = 20
 export const SPONSOR_CAPTION_MAX = 900
 
 export const REPLY_RULE_MAX = 30

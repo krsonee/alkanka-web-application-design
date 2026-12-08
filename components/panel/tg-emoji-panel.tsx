@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useTransition, type FormEvent } from 'react'
+import { useRef, useState, useTransition, type FormEvent } from 'react'
 import useSWR from 'swr'
-import { Plus, X } from 'lucide-react'
+import { Plus, Smile, Trash2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { addEmojiPackAction, emojiPacksAction, removeEmojiPackAction } from '@/app/panel/tg-post-actions'
 import { EMOJI_GROUPS, EmojiSearch } from '@/components/panel/emoji-picker'
-import { btn, btnDanger, btnGhost, input } from '@/components/panel/tg-hub-ui'
+import { btn, btnGhost, input } from '@/components/panel/tg-hub-ui'
 import { retryEmojiImages } from '@/components/panel/tg-post-preview'
 import { EMOJI_IMAGE_PATH, type EmojiPack } from '@/lib/tg-posts-shared'
 
@@ -14,60 +14,55 @@ type Bot = { id: number; name: string; username: string }
 type Result = { ok: boolean; message: string }
 
 const NORMAL = 'normal'
-const ADD = 'add'
 const cell = 'flex size-9 items-center justify-center rounded-md text-lg hover:bg-secondary focus-visible:bg-secondary'
+const sectionId = (name: string) => `emoji-sec-${name}`
 
 /** The still picture of a premium emoji; the plain emoji stands in when the picture cannot be loaded. */
-function EmojiImage({ id, emoji }: { id: string; emoji: string }) {
+function EmojiImage({ id, emoji, className = 'size-7' }: { id: string; emoji: string; className?: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return <span aria-hidden="true">{emoji}</span>
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`${EMOJI_IMAGE_PATH}${id}`} alt="" loading="lazy" draggable={false} className="size-7 object-contain" onError={() => setFailed(true)} />
+  return <img src={`${EMOJI_IMAGE_PATH}${id}`} alt="" loading="lazy" draggable={false} className={cn('object-contain', className)} onError={() => setFailed(true)} />
 }
 
-function PackGrid({ pack, onPremium, onRemoved }: { pack: EmojiPack; onPremium: (id: string, emoji: string) => void; onRemoved: (result: Result) => void }) {
+function SectionHead({ title, count, onRemoved, pack }: { title: string; count: number; pack?: EmojiPack; onRemoved?: (r: Result) => void }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, start] = useTransition()
-
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid max-h-56 grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-0.5 overflow-y-auto">
-        {pack.emojis.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-label={`${e.emoji} premium emoji`}
-            className={cell}
-            // Keeps the caret in the writing area while an emoji is picked.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onPremium(e.id, e.emoji)}
-          >
-            <EmojiImage id={e.id} emoji={e.emoji} />
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-xs text-muted-foreground">{pack.emojis.length} emoji. Hareketli olanlar burada durağan görünür, Telegram’da hareket eder.</p>
-        {confirming ? (
-          <>
-            <button type="button" className={btnDanger} disabled={busy} onClick={() => start(async () => onRemoved(await removeEmojiPackAction(pack.name)))}>
-              {busy ? 'Kaldırılıyor…' : 'Evet, kaldır'}
+    <div className="sticky top-0 z-10 flex items-center gap-2 bg-card/95 px-1 py-1.5 backdrop-blur">
+      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">
+        {title} <span className="font-normal">· {count}</span>
+      </span>
+      {pack && onRemoved &&
+        (confirming ? (
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              className="rounded px-2 py-0.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+              disabled={busy}
+              onClick={() => start(async () => onRemoved(await removeEmojiPackAction(pack.name)))}
+            >
+              {busy ? 'Kaldırılıyor…' : 'Kaldır'}
             </button>
-            <button type="button" className={btnGhost} disabled={busy} onClick={() => setConfirming(false)}>
+            <button type="button" className="rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-secondary" disabled={busy} onClick={() => setConfirming(false)}>
               Vazgeç
             </button>
-          </>
+          </span>
         ) : (
-          <button type="button" className={btnGhost} onClick={() => setConfirming(true)}>
-            Paketi kaldır
+          <button
+            type="button"
+            aria-label={`${title} paketini kaldır`}
+            className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
           </button>
-        )}
-      </div>
+        ))}
     </div>
   )
 }
 
-function AddPack({ bots, onAdded }: { bots: Bot[]; onAdded: (name: string | null, result: Result) => void }) {
+function AddPack({ bots, onAdded, onCancel }: { bots: Bot[]; onAdded: (name: string | null, result: Result) => void; onCancel: () => void }) {
   const [botId, setBotId] = useState(bots[0]?.id ?? 0)
   const [link, setLink] = useState('')
   const [busy, start] = useTransition()
@@ -85,39 +80,38 @@ function AddPack({ bots, onAdded }: { bots: Bot[]; onAdded: (name: string | null
 
   if (!bots.length) return <p className="text-xs text-muted-foreground">Paket eklemek için önce bir bot bağla.</p>
   return (
-    <form className="flex flex-col gap-2" onSubmit={submit}>
+    <form className="flex flex-col gap-2 rounded-md border border-border bg-background/40 p-3" onSubmit={submit}>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Telegram’da emoji paketini aç, linkini kopyala ve buraya yapıştır. Link <span className="font-mono">t.me/addemoji/…</span> biçimindedir. Paket bir kez
-        eklenir, sonra her postta kullanılır.
+        Telegram’da emoji paketini aç, linkini kopyala ve buraya yapıştır (<span className="font-mono">t.me/addemoji/…</span>). İstediğin kadar paket ekleyebilirsin.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {bots.length > 1 && (
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:w-48">
-            Paketi okuyacak bot
-            <select className={input} value={botId} onChange={(e) => setBotId(Number(e.target.value))}>
-              {bots.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <select aria-label="Paketi okuyacak bot" className={cn(input, 'sm:w-44')} value={botId} onChange={(e) => setBotId(Number(e.target.value))}>
+            {bots.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
         )}
-        <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
-          Paket linki
-          <input className={input} value={link} placeholder="https://t.me/addemoji/PaketAdi" onChange={(e) => setLink(e.target.value)} />
-        </label>
+        <input aria-label="Paket linki" className={cn(input, 'flex-1')} value={link} placeholder="https://t.me/addemoji/PaketAdi" onChange={(e) => setLink(e.target.value)} />
       </div>
-      <div>
+      <div className="flex gap-2">
         <button type="submit" className={btn} disabled={busy || !link.trim()}>
           {busy ? 'Paket okunuyor…' : 'Paketi ekle'}
+        </button>
+        <button type="button" className={btnGhost} onClick={onCancel}>
+          Vazgeç
         </button>
       </div>
     </form>
   )
 }
 
-/** Emoji picker of the post writing area: ordinary emoji, plus the premium packs the team has added. */
+/**
+ * Emoji picker of the post writing area, laid out like Telegram's: one scrolling list with a sticky title per
+ * pack, and a strip of pack icons below that jumps to a pack. Any number of packs fits without stretching the panel.
+ */
 export function EmojiPanel({
   bots,
   onEmoji,
@@ -130,90 +124,139 @@ export function EmojiPanel({
   onClose: () => void
 }) {
   const { data: packs = [], isLoading, mutate } = useSWR('tg-emoji-packs', emojiPacksAction, { revalidateOnFocus: false })
-  const [tab, setTab] = useState(NORMAL)
+  const [active, setActive] = useState(NORMAL)
+  const [adding, setAdding] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
-  const pack = packs.find((p) => p.name === tab)
-  const current = pack || tab === ADD ? tab : NORMAL
+  const scroller = useRef<HTMLDivElement>(null)
 
-  const tabs = [{ id: NORMAL, label: 'Normal emoji' }, ...packs.map((p) => ({ id: p.name, label: p.title }))]
+  const jump = (name: string) => {
+    setActive(name)
+    const box = scroller.current
+    const target = box?.querySelector<HTMLElement>(`#${CSS.escape(sectionId(name))}`)
+    if (box && target) box.scrollTo({ top: target.offsetTop - box.offsetTop, behavior: 'smooth' })
+  }
+
+  const onScroll = () => {
+    const box = scroller.current
+    if (!box) return
+    const top = box.scrollTop + 8
+    let current = NORMAL
+    for (const el of box.querySelectorAll<HTMLElement>('[data-emoji-section]')) {
+      if (el.offsetTop - box.offsetTop <= top) current = el.dataset.emojiSection ?? NORMAL
+    }
+    if (current !== active) setActive(current)
+  }
+
+  const removed = (r: Result) => {
+    setResult(r)
+    void mutate()
+  }
+
   const tabClass = (on: boolean) =>
-    cn('inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium', on ? 'border-primary bg-primary/10 text-foreground' : 'border-border text-muted-foreground hover:bg-secondary hover:text-foreground')
+    cn('flex size-9 shrink-0 items-center justify-center rounded-md transition-colors', on ? 'bg-primary/15 ring-1 ring-primary/50' : 'hover:bg-secondary')
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
-      <EmojiSearch browse={false} onPick={onEmoji} onPremium={onPremium} />
-      <div className="flex items-start gap-2">
-        <div role="tablist" aria-label="Emoji grupları" className="flex flex-1 flex-wrap gap-1.5">
-          {tabs.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={current === t.id} className={tabClass(current === t.id)} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-          <button type="button" role="tab" aria-selected={current === ADD} className={tabClass(current === ADD)} onClick={() => setTab(ADD)}>
-            <Plus className="size-3.5" aria-hidden="true" />
-            Premium paket ekle
-          </button>
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <EmojiSearch browse={false} onPick={onEmoji} onPremium={onPremium} />
         </div>
         <button type="button" aria-label="Emoji panelini kapat" className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={onClose}>
           <X className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      {current === NORMAL && (
-        <div className="flex flex-col gap-2">
-          {EMOJI_GROUPS.map((g) => (
-            <div key={g.label} className="flex flex-col gap-1">
-              <span className="text-xs font-semibold text-muted-foreground">{g.label}</span>
+      {adding ? (
+        <AddPack
+          bots={bots}
+          onCancel={() => setAdding(false)}
+          onAdded={(name, r) => {
+            setResult(r)
+            if (!r.ok) return
+            setAdding(false)
+            retryEmojiImages()
+            void mutate().then(() => name && requestAnimationFrame(() => jump(name)))
+          }}
+        />
+      ) : (
+        <div ref={scroller} onScroll={onScroll} className="relative h-72 overflow-y-auto overscroll-contain pr-1">
+          <div id={sectionId(NORMAL)} data-emoji-section={NORMAL} className="flex flex-col">
+            {EMOJI_GROUPS.map((g) => (
+              <div key={g.label} className="flex flex-col">
+                <SectionHead title={g.label} count={g.emojis.length} />
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-0.5">
+                  {g.emojis.map((e) => (
+                    <button key={e} type="button" aria-label={e} className={cell} onMouseDown={(event) => event.preventDefault()} onClick={() => onEmoji(e)}>
+                      {e}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {packs.map((p) => (
+            <div key={p.name} id={sectionId(p.name)} data-emoji-section={p.name} className="flex flex-col">
+              <SectionHead title={p.title} count={p.emojis.length} pack={p} onRemoved={removed} />
               <div className="grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-0.5">
-                {g.emojis.map((e) => (
-                  <button key={e} type="button" aria-label={e} className={cell} onMouseDown={(event) => event.preventDefault()} onClick={() => onEmoji(e)}>
-                    {e}
+                {p.emojis.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-label={`${e.emoji} premium emoji`}
+                    className={cell}
+                    // Keeps the caret in the writing area while an emoji is picked.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => onPremium(e.id, e.emoji)}
+                  >
+                    <EmojiImage id={e.id} emoji={e.emoji} />
                   </button>
                 ))}
               </div>
             </div>
           ))}
-          {isLoading && <p className="text-xs text-muted-foreground">Premium paketler yükleniyor…</p>}
+          {isLoading && <p className="px-1 py-2 text-xs text-muted-foreground">Premium paketler yükleniyor…</p>}
         </div>
       )}
 
-      {pack && (
-        <PackGrid
-          key={pack.name}
-          pack={pack}
-          onPremium={onPremium}
-          onRemoved={(r) => {
-            setResult(r)
-            if (r.ok) setTab(NORMAL)
-            void mutate()
-          }}
-        />
-      )}
-
-      {current === ADD && (
-        <AddPack
-          bots={bots}
-          onAdded={(name, r) => {
-            setResult(r)
-            if (!r.ok) return
-            retryEmojiImages()
-            void mutate()
-            if (name) setTab(name)
-          }}
-        />
-      )}
+      <div role="tablist" aria-label="Emoji paketleri" className="flex items-center gap-1 overflow-x-auto border-t border-border pt-2 [scrollbar-width:thin]">
+        <button type="button" role="tab" aria-selected={!adding && active === NORMAL} aria-label="Normal emoji" title="Normal emoji" className={tabClass(!adding && active === NORMAL)} onClick={() => { setAdding(false); requestAnimationFrame(() => jump(NORMAL)) }}>
+          <Smile className="size-5 text-muted-foreground" aria-hidden="true" />
+        </button>
+        {packs.map((p) => {
+          const first = p.emojis[0]
+          return (
+            <button
+              key={p.name}
+              type="button"
+              role="tab"
+              aria-selected={!adding && active === p.name}
+              aria-label={p.title}
+              title={p.title}
+              className={tabClass(!adding && active === p.name)}
+              onClick={() => {
+                setAdding(false)
+                requestAnimationFrame(() => jump(p.name))
+              }}
+            >
+              {first ? <EmojiImage id={first.id} emoji={first.emoji} className="size-6" /> : <span className="text-xs">{p.title.slice(0, 2)}</span>}
+            </button>
+          )
+        })}
+        <button type="button" aria-label="Premium paket ekle" title="Premium paket ekle" className={cn(tabClass(adding), 'text-muted-foreground')} onClick={() => setAdding((v) => !v)}>
+          <Plus className="size-5" aria-hidden="true" />
+        </button>
+      </div>
 
       {result && (
-        <p role={result.ok ? 'status' : 'alert'} className={cn('text-xs', result.ok ? 'text-muted-foreground' : 'text-destructive')}>
+        <p role={result.ok ? 'status' : 'alert'} className={cn('px-1 text-xs', result.ok ? 'text-muted-foreground' : 'text-destructive')}>
           {result.message}
         </p>
       )}
 
-      {current !== NORMAL && (
-        <p className="border-t border-border pt-2 text-xs leading-relaxed text-muted-foreground">
-          Premium emojiyi herkes gönderemez, kuralı Telegram koyuyor: botun Fragment’ten alınmış ek kullanıcı adı varsa her yerde çıkar; yoksa sadece bot
-          sahibinin Telegram Premium’u varsa ve mesaj kanala değil gruba ya da özele gidiyorsa çıkar. Hak yoksa post bozulmaz, emojinin normal hali gider ve
-          gönderim sonucunda bunu yazarım. Önce “Deneme gönder” ile bak.
+      {packs.length > 0 && (
+        <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+          Hareketli emojiler burada durağan görünür, Telegram’da hareket eder. Premium emoji ancak botun Fragment kullanıcı adı varsa her yerde çıkar; hak yoksa emojinin normal hali gider. Önce “Deneme gönder” ile bak.
         </p>
       )}
     </div>
