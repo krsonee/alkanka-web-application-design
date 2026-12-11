@@ -41,6 +41,24 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-11-destek-menusu-site-sponsorlari',
+    date: '2026-12-11',
+    kind: 'duzeltme',
+    area: 'Telegram',
+    title: 'Destek menüsü: sitedeki yeni sponsorlar kendiliğinden çıkar',
+    summary: 'Destek botunun /start menüsü ve paneldeki Destek menüsü ekranı artık sitenin Sponsorlar bölümündeki açık sponsorları da otomatik listeler.',
+    body: [
+      'Önceden menüde sadece Telegram Merkezi → Destek → Sponsorlar listesinde grubu tanımlı sponsorlar çıkıyordu; siteye eklenen Casibow ve Betifa bu yüzden görünmüyordu.',
+      'Artık sitede açık olan her sponsor menüde kendiliğinden çıkar. Kapatılan sponsor listeden düşer.',
+      'Grubu tanımlı olmayan sponsor için açılan talepler Alkanka yetkili grubuna gider. Sponsorun kendi grubunu bağlamak için: Telegram Merkezi → Destek → Sponsorlar.',
+      'Düğmenin yazısı, rengi, emojisi, sırası ve gizlenmesi yine Telegram → Koruma & destek → Destek menüsü ekranından ayarlanır.',
+    ],
+    facts: [
+      { label: 'Menüde en fazla sponsor', value: '40 (kodda sabit)' },
+      { label: 'Listeye giren sponsor', value: 'Sitede açık olanlar + Destek listesindeki gruplu sponsorlar (site sponsorları Büyüme → Sponsorlar ekranında açılır/kapatılır)' },
+    ],
+  },
+  {
     id: '2026-12-08-turnuva-kazananlar-tur-duyurusu',
     date: '2026-12-08',
     kind: 'yeni',
