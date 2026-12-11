@@ -353,6 +353,9 @@ async function telegramSetupTabs(
     getSupportMenu().catch(miss(DEFAULT_MENU)),
     getHub().catch(miss(null)),
   ])
+  const menuSponsorNames = menuHub
+    ? await import('@/lib/tg-support').then((m) => m.supportSponsorNames(menuHub)).catch(() => menuHub.support.sponsors.map((s) => s.name))
+    : []
   const [tvConfig, tvStatus, tvToday] = await Promise.all([
     getTvConfig().catch(miss(DEFAULT_TV)),
     tvBotStatus().catch(miss({ lastRunAt: null, lastError: null, sent: 0, tracked: 0 })),
@@ -418,7 +421,7 @@ async function telegramSetupTabs(
         content: (
           <TgSupportMenu
             initial={supportMenu}
-            sponsors={(menuHub?.support.sponsors ?? []).map((s) => s.name)}
+            sponsors={menuSponsorNames}
             categories={menuHub?.support.categories ?? []}
           />
         ),

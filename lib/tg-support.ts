@@ -122,13 +122,31 @@ function isStaffChat(hub: HubConfig, chatId: number | string) {
 
 // --- Menu --------------------------------------------------------------------
 
+/**
+ * Sponsors offered in the /start menu: those with a support group first (same order as before, so
+ * saved button indexes stay valid), then every active site sponsor that has no group yet. Tickets for
+ * a sponsor without a group go to the Alkanka staff group only.
+ */
+export async function supportSponsorNames(hub: HubConfig): Promise<string[]> {
+  const names = hub.support.sponsors.map((s) => s.name)
+  const seen = new Set(names.map((n) => n.toLocaleLowerCase('tr')))
+  const { listSites } = await import('@/lib/sites')
+  for (const s of await listSites().catch(() => [])) {
+    const name = String(s.name ?? '').trim()
+    if (!s.active || !name || seen.has(name.toLocaleLowerCase('tr'))) continue
+    seen.add(name.toLocaleLowerCase('tr'))
+    names.push(name)
+  }
+  return names.slice(0, 40)
+}
+
 async function sendMenu(token: string, hub: HubConfig, chatId: number, tgId: number, welcome = hub.support.welcome) {
   await clearState(tgId)
-  const sponsors = hub.support.sponsors
+  const sponsors = await supportSponsorNames(hub)
   if (!sponsors.length) return sendCategories(token, hub, chatId, tgId, GENERAL, welcome || undefined)
   const menu = await getSupportMenu().catch(() => DEFAULT_MENU)
   const buttons = inRows(
-    menuSponsors(menu, sponsors.map((s) => s.name)).map((s) => ({
+    menuSponsors(menu, sponsors).map((s) => ({
       text: s.text,
       callback_data: `sp:${s.index}`,
       ...decor({ style: s.style, emoji: s.emoji }),
@@ -570,7 +588,7 @@ export async function handleSupportCallback(botId: number, q: TgCallback) {
 
   if (parts[0] === 'sp' && chatId) {
     const idx = Number(parts[1])
-    const sponsor = idx >= 0 ? hub.support.sponsors[idx]?.name : GENERAL
+    const sponsor = idx >= 0 ? (await supportSponsorNames(hub))[idx] : GENERAL
     await removeButtons()
     await answer()
     if (!sponsor) return sendMenu(token, hub, chatId, q.from.id)

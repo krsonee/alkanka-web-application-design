@@ -218,7 +218,7 @@ export function TgSupportMenu({ initial, sponsors, categories }: { initial: Supp
               })}
             </ul>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Yeni sponsor sitesi eklemek ya da silmek: Telegram Merkezi &rarr; Destek &rarr; Sponsorlar. Eklenen sponsor burada kendiliğinden çıkar.
+              Bu liste sitenin Sponsorlar bölümündeki açık sponsorlardan ve Telegram Merkezi &rarr; Destek &rarr; Sponsorlar&apos;daki gruplu sponsorlardan kendiliğinden oluşur. Yeni sponsor siteye eklenince burada da çıkar; grubu yoksa talepleri Alkanka yetkili grubuna gider. Kapatılan sponsor listeden düşer.
               Sponsor dışında bir site ya da sayfa için aşağıdaki &quot;Link düğmeleri&quot;ni kullan.
             </p>
           </div>
