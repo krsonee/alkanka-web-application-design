@@ -112,7 +112,8 @@ export async function drawWithEngine(settings: ImageSettings, text: string, imag
     providerOptions.bytedance = { size: settings.size }
   } else if (engine.provider === 'recraft') {
     // Recraft ignores a ratio and only takes its own fixed sizes, measured against the live model.
-    size = RECRAFT_SIZES[aspectRatio] ?? '2048x2048'
+    // Flash V2 rejects the 2K sizes; 1024 is the size it was measured to accept.
+    size = engine.id === 'recraft/recraft-v4.1-flash-v2' ? '1024x1024' : (RECRAFT_SIZES[aspectRatio] ?? '2048x2048')
     if (settings.style) providerOptions.recraft = { style: settings.style }
   } else if (engine.provider === 'xai') {
     providerOptions.xai = { resolution: settings.size === '2K' ? '2k' : '1k', ...(settings.quality ? { quality: settings.quality } : {}) }
