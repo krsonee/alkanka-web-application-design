@@ -1,5 +1,6 @@
 'use client'
 
+import { StudioEmoji } from '@/components/panel/studio-emoji'
 import { ImageEnginePicker, ProviderKeys, VideoEnginePicker } from '@/components/panel/studio-engine-picker'
 import type { ImageSettings, VideoSettings } from '@/lib/studio-engines'
 
@@ -79,7 +80,7 @@ import {
 import { cn } from '@/lib/utils'
 import { runStudio, StudioRunsStrip } from '@/components/panel/studio-runs'
 
-type StudioView = 'guide' | 'create' | 'motion' | 'brands' | 'library'
+type StudioView = 'guide' | 'create' | 'motion' | 'emoji' | 'brands' | 'library'
 type AnimateMode = 'gif' | 'aigif' | 'video' | 'tgsticker' | 'tgmotion' | 'tgicon'
 type AnimateOptions = { mode: AnimateMode; duration: number; audio: boolean; motion: Motion; quality: MotionQuality }
 const PAID_MOTION: AnimateMode[] = ['aigif', 'video', 'tgmotion']
@@ -232,6 +233,7 @@ export function Studio({ brands, assets, jobs, totals, motionStyles, initialArea
               ['guide', 'Rehber'],
               ['create', 'Üret'],
               ['motion', 'Hareketli banner'],
+              ['emoji', 'Emoji paketi'],
               ['brands', `Marka kitleri (${brands.length})`],
               ['library', `Sağlayıcı kütüphanesi (${assets.length})`],
             ] as const
@@ -280,6 +282,8 @@ export function Studio({ brands, assets, jobs, totals, motionStyles, initialArea
         />
       ) : view === 'motion' ? (
         <StudioMotion brands={brands} assets={assets} styles={motionStyles} area={area} onArea={pickArea} />
+      ) : view === 'emoji' ? (
+        <StudioEmoji />
       ) : view === 'brands' ? (
         <BrandKits brands={brands} />
       ) : view === 'library' ? (

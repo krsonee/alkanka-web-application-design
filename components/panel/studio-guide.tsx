@@ -3,7 +3,7 @@
 import { BookOpen, Clapperboard, Film, ImagePlus, Lightbulb, Palette, RefreshCw, Sticker, TriangleAlert, Wallet } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-type Section = 'guide' | 'create' | 'motion' | 'brands' | 'library'
+type Section = 'guide' | 'create' | 'motion' | 'emoji' | 'brands' | 'library'
 
 const QUICK_START: { title: string; body: string; target: Section }[] = [
   {
@@ -25,6 +25,11 @@ const QUICK_START: { title: string; body: string; target: Section }[] = [
     title: 'Hareketli banner kur',
     body: '"Hareketli banner" sekmesinde mesajlarını satır satır yaz, boyutları işaretle, "GIF üret"e bas. Yazıyı ve logoyu model çizmez: harfler gerçek yazı tipiyle, logo kendi dosyasıyla kurulur ve aynı kurgu her boyutta çıkar. Beğendiğin bir banner GIF\'ini "Örnek tarzlar"a eklersen sistem ondan sadece tarzı (geçiş, yazının gelişi, hız, zemin, renk) alır; yazısını, logosunu, görselini almaz.',
     target: 'motion',
+  },
+  {
+    title: 'Premium emoji paketi yap',
+    body: '"Emoji paketi" sekmesinde logo ya da yazının saydam PNG\'sini yükle. Yazı yan yana dizilen 100x100 parçalara bölünür, maskot/ikon görselleri tek tek emoji olur. Her parça beyaz ve karanlık temada ölçülür, kaybolduğu temaya ince halka eklenir. Hareketsiz ya da hareketli (parıltı, dalga, zıplama, nabız) seç, önizlemeye bak, botu ve paket sahibini seçip "Paketi oluştur"a bas. Paket sahibi bota önce bir kez /start yazmalı.',
+    target: 'emoji',
   },
   {
     title: 'Revize et, hareketlendir, indir',
@@ -51,6 +56,7 @@ const PRICES: [string, string, string][] = [
   ['Sallanan sticker, paket ikonu', 'Ücretsiz', '5-20 sn'],
   ['Hareketli banner (kurgulu GIF), boyut başına', 'Ücretsiz', '10-60 sn'],
   ['Örnek banner inceleme', 'Kuruşun altında', '5-15 sn'],
+  ['Premium emoji paketi (hareketsiz / hareketli)', 'Ücretsiz', '3-60 sn'],
 ]
 
 const PROMPT_EXAMPLES = [
@@ -80,6 +86,10 @@ const HINTS: Record<Exclude<Section, 'guide'>, { title: string; body: string }> 
   motion: {
     title: 'Hareketli banner nasıl kurulur?',
     body: 'Mesajları satır satır yaz, vurgulu kelimeyi *yıldız* arasına al, boyutları işaretle. Üstteki önizleme çıkacak GIF ile aynıdır. Yazı ve logo model tarafından çizilmez, bu yüzden bozulmaz. Örnek bir GIF eklersen sadece tarzı alınır, içeriği kopyalanmaz.',
+  },
+  emoji: {
+    title: 'Emoji paketi nasıl yapılır?',
+    body: 'Saydam PNG yükle; yazı parçalara bölünür, her parça iki temada ölçülür ve gerekirse ince halka eklenir. Renkler Telegram temasına göre boyanmaz, beyaz ve karanlık temada aynı görünür. Paket seçtiğin botla açılır, sahibi bota önce /start yazmış olmalı.',
   },
   brands: {
     title: 'Marka kiti nedir?',
