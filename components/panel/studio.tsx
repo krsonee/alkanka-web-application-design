@@ -357,7 +357,7 @@ function Creator({
   const [quality, setQuality] = useState<MotionQuality>('sd')
   // The GIF flow can also make the free light effect, where the picture itself does not move.
   const [gifReal, setGifReal] = useState(true)
-  const [outline, setOutline] = useState(true)
+  const [outline, setOutline] = useState(false)
   const [stickerMoves, setStickerMoves] = useState(false)
   const [animFlow, setAnimFlow] = useState<'gif' | 'video'>('gif')
   const [videoRuns, setVideoRuns] = useState(0)

@@ -56,7 +56,7 @@ async function produce(request: NextRequest) {
   const problem = retext ? null : brief ? briefProblem(brief) : prompt.length < 5 ? 'Talimat en az 5 karakter olmalı.' : null
   if (problem) return NextResponse.json({ error: problem }, { status: 400 })
   // A revised sticker already carries its edge, so a second one is never drawn on top of it.
-  const outline = kind === 'sticker' && !parent && body.outline !== false
+  const outline = kind === 'sticker' && !parent && body.outline === true
   const owner = await isPanelOwner()
   const held = await holdBudget(retext ? 0 : unitImageCost, owner)
   if (held.error !== null) return NextResponse.json({ error: held.error }, { status: 409 })

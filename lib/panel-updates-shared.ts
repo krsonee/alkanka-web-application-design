@@ -41,6 +41,28 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-13-sticker-kenar-varsayilan-kapali',
+    date: '2026-12-13',
+    kind: 'duzeltme',
+    area: 'Stüdyo',
+    title: 'Sticker üretiminde beyaz kenar artık varsayılan olarak kapalı',
+    summary:
+      'Stüdyo\'da sticker üretirken "Beyaz kenar çizgisi ekle" kutusu artık işaretsiz gelir. Sticker beyaz kenar olmadan, çizildiği gibi çıkar.',
+    facts: [
+      { label: 'Beyaz kenar (varsayılan)', value: 'Kapalı. Stüdyo → Üret → Sticker formu → "Beyaz kenar çizgisi ekle" kutusundan açılır.' },
+      { label: 'Kenar kalınlığı', value: 'Kutu işaretlenirse her yerde aynı kalınlıkta basılır. Kalınlık kodda sabittir.' },
+    ],
+    body: [
+      'Önceden kutu işaretli geldiği için her sticker\'a kendiliğinden beyaz kenar basılıyordu. Kutu artık işaretsiz gelir; işaretlenmediği sürece sunucu da kenar basmaz ve görsel modele kenarsız çizmesi söylenir.',
+      'Beyaz kenar isteyen ekip arkadaşı kutuyu her üretimde işaretleyebilir. Revizede eski sticker\'ın kenarı neyse o korunur.',
+    ],
+    notes: [
+      'Daha önce üretilmiş stickerlar değişmez.',
+      'Kenarsız stickerda koyu renkli yazı Telegram\'ın koyu temasında zor okunabilir; yazılı stickerda açık renk yazı tercih edin.',
+    ],
+    where: { label: 'Stüdyo → Üret', href: '/panel?b=studio' },
+  },
+  {
     id: '2026-12-13-studyo-yeni-modeller',
     date: '2026-12-13',
     kind: 'yeni',
