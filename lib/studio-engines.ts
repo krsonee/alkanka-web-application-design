@@ -5,6 +5,8 @@
  */
 
 export type ImageEngineId =
+  | 'google/gemini-nano-banana-3'
+  | 'google/gemini-nano-banana-2.1'
   | 'google/gemini-3.1-flash-image'
   | 'google/gemini-3-pro-image'
   | 'openai/gpt-image-2'
@@ -104,6 +106,30 @@ const KILO = [
 const table = (prices: Record<string, number>, fallback: number) => (key: string) => prices[key] ?? fallback
 
 export const IMAGE_ENGINES: ImageEngine[] = [
+  {
+    id: 'google/gemini-nano-banana-3',
+    label: 'Nano Banana 3 (Gemini)',
+    provider: 'google',
+    bestFor: 'Google\'ın en yeni görsel modeli; sticker, maskot ve düzenlemede en iyi tutarlılık, 4K\'ya kadar',
+    call: 'gemini',
+    aspects: ALL_ASPECTS,
+    sizes: [{ id: '1K', label: '1K' }, ...KILO.slice(1)],
+    maxRefs: 14,
+    seed: false,
+    cost: table({ '1K': 0.0336, '2K': 0.0504, '4K': 0.1134 }, 0.0504),
+  },
+  {
+    id: 'google/gemini-nano-banana-2.1',
+    label: 'Nano Banana 2.1 (Gemini)',
+    provider: 'google',
+    bestFor: 'Nano Banana 2\'nin yenisi; hızlı, ucuz, referanstan karakteri korur',
+    call: 'gemini',
+    aspects: ALL_ASPECTS,
+    sizes: [{ id: '1K', label: '1K' }, ...KILO.slice(1)],
+    maxRefs: 14,
+    seed: false,
+    cost: table({ '1K': 0.0336, '2K': 0.0504, '4K': 0.1134 }, 0.0504),
+  },
   {
     id: 'google/gemini-3.1-flash-image',
     label: 'Nano Banana 2 (Gemini 3.1 Flash Image)',
