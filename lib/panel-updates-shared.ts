@@ -41,6 +41,36 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-13-studyo-emoji-paketi',
+    date: '2026-12-13',
+    kind: 'yeni',
+    area: 'Stüdyo',
+    title: 'Stüdyo\'da Telegram premium emoji paketi üretme ve yükleme',
+    summary:
+      'Stüdyo → "Emoji paketi" sekmesinde logo ya da yazı 100x100 parçalara bölünür, maskot ve ikonlar tek tek emoji olur. Her parça beyaz ve karanlık temada ölçülür. Paket botla doğrudan Telegram\'a yüklenir.',
+    facts: [
+      { label: 'Emoji boyutu', value: '100x100 px (Telegram kuralı, kodda sabit).' },
+      { label: 'Dosya sınırı', value: 'Parça başına en fazla 64 KB. Hareketsiz: WEBP, hareketli: WEBM VP9, 2 sn döngü, 30 kare/sn (kodda sabit).' },
+      { label: 'Parça sayısı', value: 'Stüdyo → Emoji paketi → "Parça sayısı". 0 = otomatik, en fazla 40.' },
+      { label: 'Tek seferde görsel', value: 'En fazla 24 görsel, toplam 4 MB (kodda sabit).' },
+      { label: 'Paket kapasitesi', value: 'Bir pakete en fazla 200 emoji (Telegram kuralı). Fazlası için yeni paket aç.' },
+      { label: 'Ücret', value: 'Ücretsiz. Model kullanılmaz, Stüdyo aylık tavanından düşmez.' },
+    ],
+    body: [
+      'Yazının ya da logonun saydam PNG\'sini yükle ve "Yazıyı parçalara böl"ü seç. Maskot yüzleri ve ikonlar için "Her görsel bir emoji"yi seç. Düz renkli arka plan kendiliğinden silinir.',
+      '"İki temada görünürlük" Otomatik iken her parça beyaz ve karanlık temada ayrı ayrı ölçülür. Kaybolan temaya ince bir halka eklenir (beyaz temada kaybolana koyu, karanlık temada kaybolana açık, ikisinde de kaybolana çift halka). Önizleme iki temayı yan yana gösterir.',
+      'Hareket olarak Parıltı, Dalga, Zıplama ya da Nabız seçilebilir. Bütün parçalar aynı anda oynar, yazı hareket ederken de tek parça okunur.',
+      'Her parçaya bir emoji yaz (Premium olmayanlar bunu görür). Botu ve paket sahibini (@kullanıcı adı ya da sayı ID) seç, başlık ve kısa adı yaz, "Paketi oluştur"a bas. Var olan pakete eklemek için "Var olan pakete ekle"yi seç.',
+    ],
+    notes: [
+      'Paket sahibi seçilen bota önce bir kez /start yazmış olmalı; yoksa Telegram paketi açmaz.',
+      'Paket adı kendiliğinden _by_<botadı> ile biter. Pakete sonradan sadece aynı bot ekleyebilir.',
+      'Renkler Telegram temasına göre boyanmaz (needs_repainting kapalı), iki temada da aynı renkte görünür.',
+      'Yüklenen paket Telegram → Premium emoji listesine de eklenir; postlarda kullanılabilir. Gerçek Telegram yüklemesi henüz denenmedi.',
+    ],
+    where: { label: 'Stüdyo → Emoji paketi', href: '/panel?b=studio' },
+  },
+  {
     id: '2026-12-13-sticker-kenar-varsayilan-kapali',
     date: '2026-12-13',
     kind: 'duzeltme',
