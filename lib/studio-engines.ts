@@ -13,6 +13,14 @@ export type ImageEngineId =
   | 'bytedance/seedream-5.5'
   | 'recraft/recraft-v4.1-pro'
   | 'spacexai/grok-imagine-image-2.0'
+  | 'openai/gpt-image-2.6-flare'
+  | 'openai/gpt-image-2.6-sunburst'
+  | 'bfl/flux-3.1-image'
+  | 'bfl/flux-3-image-klein'
+  | 'microsoft/mai-image-2.7'
+  | 'microsoft/mai-image-2.7-flash'
+  | 'minimax/minimax-h3-image'
+  | 'recraft/recraft-v4.1-flash-v2'
 
 export type VideoEngineId =
   | 'google/veo-3.1-lite-generate-001'
@@ -23,9 +31,13 @@ export type VideoEngineId =
   | 'minimax/minimax-h3'
   | 'alibaba/wan-v3.0-video'
   | 'spacexai/grok-imagine-video-1.5'
+  | 'spacexai/grok-imagine-video-1.5-lite'
+  | 'bfl/flux-3.1-video'
+  | 'alibaba/happywan'
+  | 'alibaba/happywan-prime'
 
 /** Who the provider is to the gateway, for the provider's own API key. */
-export type EngineProvider = 'google' | 'openai' | 'bfl' | 'bytedance' | 'recraft' | 'xai' | 'klingai' | 'minimax' | 'alibaba'
+export type EngineProvider = 'google' | 'openai' | 'bfl' | 'bytedance' | 'recraft' | 'xai' | 'klingai' | 'minimax' | 'alibaba' | 'microsoft'
 
 export const PROVIDER_LABELS: Record<EngineProvider, string> = {
   google: 'Google',
@@ -37,6 +49,7 @@ export const PROVIDER_LABELS: Record<EngineProvider, string> = {
   klingai: 'Kling AI',
   minimax: 'MiniMax',
   alibaba: 'Alibaba',
+  microsoft: 'Microsoft',
 }
 
 export type Choice<T extends string = string> = { id: T; label: string }
@@ -219,6 +232,129 @@ export const IMAGE_ENGINES: ImageEngine[] = [
     seed: false,
     cost: (size, quality) => (quality === 'low' ? 0.04 : size === '2K' ? 0.08 : 0.06),
   },
+  {
+    id: 'openai/gpt-image-2.6-sunburst',
+    label: 'GPT Image 2.6 Sunburst',
+    provider: 'openai',
+    bestFor: 'En yeni OpenAI; hassas düzenleme ve revize, sticker serisinde karakteri aynı tutma',
+    call: 'image',
+    aspects: ['1:1', '3:2', '2:3'],
+    sizes: [
+      { id: 'auto', label: 'Otomatik' },
+      { id: 'hd', label: 'Büyük (1536 px)' },
+    ],
+    qualities: [
+      { id: 'high', label: 'Yüksek' },
+      { id: 'medium', label: 'Orta' },
+      { id: 'low', label: 'Taslak' },
+    ],
+    maxRefs: 16,
+    seed: false,
+    // Token-priced; held at the GPT Image 2 figures so the monthly cap never runs short.
+    cost: (_size, quality) => (quality === 'low' ? 0.02 : quality === 'medium' ? 0.07 : 0.21),
+  },
+  {
+    id: 'openai/gpt-image-2.6-flare',
+    label: 'GPT Image 2.6 Flare',
+    provider: 'openai',
+    bestFor: 'Hızlı OpenAI; çok sayıda sticker ve emoji, yazıyı doğru basar',
+    call: 'image',
+    aspects: ['1:1', '3:2', '2:3'],
+    sizes: [
+      { id: 'auto', label: 'Otomatik' },
+      { id: 'hd', label: 'Büyük (1536 px)' },
+    ],
+    qualities: [
+      { id: 'high', label: 'Yüksek' },
+      { id: 'medium', label: 'Orta' },
+      { id: 'low', label: 'Taslak' },
+    ],
+    maxRefs: 16,
+    seed: false,
+    cost: (_size, quality) => (quality === 'low' ? 0.02 : quality === 'medium' ? 0.07 : 0.21),
+  },
+  {
+    id: 'bfl/flux-3.1-image',
+    label: 'FLUX 3.1 Image',
+    provider: 'bfl',
+    bestFor: 'En yeni FLUX; yazı ve tipografi kalitesi yüksek, ucuz 4K banner',
+    call: 'image',
+    aspects: ALL_ASPECTS,
+    sizes: [
+      { id: '1024', label: '1 MP' },
+      { id: '1536', label: '2,4 MP' },
+      { id: '2048', label: '4 MP' },
+      { id: '2560', label: '6,5 MP' },
+    ],
+    maxRefs: 10,
+    seed: true,
+    cost: table({ '1024': 0.015, '1536': 0.021, '2048': 0.03, '2560': 0.065 }, 0.03),
+  },
+  {
+    id: 'bfl/flux-3-image-klein',
+    label: 'FLUX 3 Klein',
+    provider: 'bfl',
+    bestFor: 'Çok ucuz ve hızlı; toplu emoji, taslak ve deneme üretimi',
+    call: 'image',
+    aspects: ALL_ASPECTS,
+    sizes: [
+      { id: '1024', label: '1 MP' },
+      { id: '1536', label: '2,4 MP' },
+      { id: '2048', label: '4 MP' },
+    ],
+    maxRefs: 4,
+    seed: true,
+    cost: table({ '768': 0.008, '1024': 0.009, '1536': 0.011, '2048': 0.014 }, 0.014),
+  },
+  {
+    id: 'microsoft/mai-image-2.7',
+    label: 'MAI-Image 2.7 (Microsoft)',
+    provider: 'microsoft',
+    bestFor: 'Temiz, parlak illüstrasyon; karakter ve sticker, net düzenleme',
+    call: 'image',
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'],
+    sizes: [{ id: 'default', label: 'Standart' }],
+    maxRefs: 4,
+    seed: false,
+    // Token-priced; a high-quality square is held at this ceiling.
+    cost: () => 0.08,
+  },
+  {
+    id: 'microsoft/mai-image-2.7-flash',
+    label: 'MAI-Image 2.7 Flash (Microsoft)',
+    provider: 'microsoft',
+    bestFor: 'MAI 2.7’nin hızlı ve ucuz hali; toplu sticker ve emoji',
+    call: 'image',
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3'],
+    sizes: [{ id: 'default', label: 'Standart' }],
+    maxRefs: 4,
+    seed: false,
+    cost: () => 0.03,
+  },
+  {
+    id: 'minimax/minimax-h3-image',
+    label: 'MiniMax H3 Image',
+    provider: 'minimax',
+    bestFor: '16 referansla maskotu sabit tutar; ucuz sticker ve emoji serisi',
+    call: 'image',
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'],
+    sizes: [{ id: 'default', label: 'Standart' }],
+    maxRefs: 16,
+    seed: true,
+    cost: () => 0.03,
+  },
+  {
+    id: 'recraft/recraft-v4.1-flash-v2',
+    label: 'Recraft V4.1 Flash V2',
+    provider: 'recraft',
+    bestFor: 'Çok ucuz ikon, emoji ve vektör tarzı çizim; toplu üretim',
+    call: 'image',
+    aspects: ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '2:1', '1:2'],
+    sizes: [{ id: 'default', label: 'Standart' }],
+    maxRefs: 0,
+    seed: false,
+    cost: () => 0.007,
+  },
 ]
 
 const P720 = { id: '720p', label: '720p' }
@@ -337,6 +473,56 @@ export const VIDEO_ENGINES: VideoEngine[] = [
     audio: true,
     seed: false,
     costPerSecond: (res) => (res === '720p' ? 0.14 : 0.08),
+  },
+  {
+    id: 'spacexai/grok-imagine-video-1.5-lite',
+    label: 'Grok Imagine Video 1.5 Lite',
+    provider: 'xai',
+    bestFor: 'En ucuz video; toplu hareketli sticker ve GIF',
+    aspects: ['16:9', '9:16', '1:1'],
+    resolutions: [{ id: '480p', label: '480p' }, P720],
+    durations: [6, 10],
+    audio: true,
+    seed: false,
+    costPerSecond: (res) => (res === '720p' ? 0.03 : 0.02),
+  },
+  {
+    id: 'bfl/flux-3.1-video',
+    label: 'FLUX 3.1 Video',
+    provider: 'bfl',
+    bestFor: 'En yeni FLUX videosu; görseli sadık hareketlendirir, senkron ses, ucuz 1080p',
+    aspects: ['16:9', '9:16', '1:1'],
+    resolutions: [P720, P1080],
+    durations: [5, 10],
+    audio: true,
+    seed: true,
+    costPerSecond: (res) => (res === '1080p' ? 0.11 : 0.06),
+  },
+  {
+    id: 'alibaba/happywan',
+    label: 'HappyWan (Alibaba)',
+    provider: 'alibaba',
+    bestFor: 'Referanstan karakter videosu; ilk/son kare, maskotu sahneden sahneye aynı tutar',
+    aspects: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+    resolutions: [{ id: '480p', label: '480p' }, P720, P1080],
+    durations: [5, 10],
+    audio: true,
+    seed: true,
+    negativePrompt: true,
+    costPerSecond: (res) => (res === '1080p' ? 0.2 : res === '720p' ? 0.1 : 0.05),
+  },
+  {
+    id: 'alibaba/happywan-prime',
+    label: 'HappyWan Prime (Alibaba)',
+    provider: 'alibaba',
+    bestFor: 'HappyWan’ın hızlı hali; aynı kalite, daha kısa bekleme',
+    aspects: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+    resolutions: [{ id: '480p', label: '480p' }, P720, P1080],
+    durations: [5, 10],
+    audio: true,
+    seed: true,
+    negativePrompt: true,
+    costPerSecond: (res) => (res === '1080p' ? 0.28 : res === '720p' ? 0.14 : 0.068),
   },
 ]
 

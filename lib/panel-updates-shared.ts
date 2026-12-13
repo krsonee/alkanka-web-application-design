@@ -41,6 +41,26 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-13-studyo-yeni-modeller',
+    date: '2026-12-13',
+    kind: 'yeni',
+    area: 'Stüdyo',
+    title: 'Stüdyo: 12 yeni görsel ve video modeli',
+    summary: 'Sticker, emoji, banner ve GIF üretimi için en yeni yapay zekâ modelleri Stüdyo\'nun model seçicisine eklendi.',
+    body: [
+      'Yeni görsel modelleri: GPT Image 2.6 Sunburst ve Flare (OpenAI), FLUX 3.1 Image ve FLUX 3 Klein (Black Forest Labs), MAI-Image 2.7 ve 2.7 Flash (Microsoft), MiniMax H3 Image, Recraft V4.1 Flash V2.',
+      'Yeni video modelleri: FLUX 3.1 Video, HappyWan ve HappyWan Prime (Alibaba), Grok Imagine Video 1.5 Lite.',
+      'Toplu sticker ve emoji için ucuz seçenekler: Recraft V4.1 Flash V2, FLUX 3 Klein, MAI-Image 2.7 Flash, MiniMax H3 Image. Kalite için: GPT Image 2.6 Sunburst, FLUX 3.1 Image. Hareketli sticker ve GIF için ucuz seçenek: Grok Imagine Video 1.5 Lite.',
+      'Kullanım: Stüdyo → Üret → formda "Model" seçicisinden modeli seçin; her modelin kendi boyut, kalite ve oran ayarları seçicinin altında çıkar. Model seçilmezse eskisi gibi varsayılan model çalışır.',
+      'Microsoft modelleri için kendi API anahtarınızı aynı ekrandaki "Sağlayıcı anahtarları" bölümünden girebilirsiniz (sadece ana yönetici).',
+    ],
+    facts: [
+      { label: 'Görsel başı tahmini tutar', value: 'Recraft Flash V2 0,007 $; FLUX 3 Klein 0,009-0,014 $; FLUX 3.1 0,015-0,065 $; MAI Flash ve MiniMax H3 0,03 $; MAI 2.7 0,08 $; GPT Image 2.6 0,02-0,21 $ (kodda sabit, AI Gateway liste fiyatları)' },
+      { label: 'Video saniye başı tutar', value: 'Grok 1.5 Lite 0,02-0,03 $; FLUX 3.1 Video 0,06-0,11 $; HappyWan 0,05-0,20 $; HappyWan Prime 0,068-0,28 $ (kodda sabit)' },
+      { label: 'Aylık harcama tavanı', value: 'Değişmedi; Stüdyo → ayarlar → aylık tavan (sadece ana yönetici)' },
+    ],
+  },
+  {
     id: '2026-12-11-destek-menusu-site-sponsorlari',
     date: '2026-12-11',
     kind: 'duzeltme',
