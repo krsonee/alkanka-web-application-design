@@ -41,6 +41,32 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-20-supheli-uye-isareti',
+    date: '2026-12-20',
+    kind: 'yeni',
+    area: 'Market',
+    title: 'Bota karşı aşırı kazanan üyeler için şüpheli işareti',
+    summary:
+      'Bir oyunda bota karşı galibiyet oranı sınırı geçen üyenin market talebi otomatik teslim edilmez, "Şüpheli" notuyla bekler ve Telegram onay mesajına uyarı düşer. Üyeden coin alınmaz, oyunu engellenmez; karar ekibindir.',
+    facts: [
+      { label: 'Bakılan süre', value: 'Market → Şüpheli üyeler → "Kaç güne bakılsın". 1-90 gün, varsayılan 14.' },
+      { label: 'En az maç', value: 'Market → Şüpheli üyeler → "En az maç sayısı". 5-500, varsayılan 20. Oyun başına ayrı sayılır.' },
+      { label: 'Galibiyet oranı', value: 'Market → Şüpheli üyeler → "Galibiyet oranı (%)". 50-100, varsayılan 75.' },
+      { label: 'Sayılan maçlar', value: 'Sadece bot maçları; terk edilen ve pes edilen maçlar sayılmaz (kodda sabit).' },
+      { label: 'Liste', value: 'Sınırı geçen en fazla 50 üye gösterilir (kodda sabit).' },
+    ],
+    body: [
+      'Üye markette ürün aldığında son günlerdeki bot maçları oyun oyun sayılır. Bir oyunda hem en az maç sayısı hem galibiyet oranı geçilirse talep işaretlenir.',
+      'İşaretli talep Market → Talepler\'de "Şüpheli: ..." notuyla bekler. Otomatik teslim edilen ürünlerde de ödül verilmez; ekip onaylarsa ödül o anda hesaba geçer, reddederse KC iade edilir.',
+      'Market → "Şüpheli üyeler" sekmesi şu an sınırı geçen üyeleri, oyun başına maç, galibiyet ve kazanç ile listeler. Üye adına basınca Üyeler sayfasında açılır.',
+      'İşaretlemeyi kapatmak için aynı sekmede "İşaretleme açık" kutusunu kaldırıp Kaydet\'e bas.',
+    ],
+    notes: [
+      'İşaret kanıt değil uyarıdır: iyi oynayan üye de işaretlenebilir. Oyunlarına bakıp karar verin.',
+      'Ölçüm bir sebeple yapılamazsa alışveriş engellenmez, talep normal ilerler.',
+    ],
+  },
+  {
     id: '2026-12-13-studyo-emoji-paketi',
     date: '2026-12-13',
     kind: 'yeni',

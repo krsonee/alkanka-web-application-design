@@ -594,11 +594,20 @@ async function marketPanel(themesHere: boolean) {
     rows<{ id: string; n: string }>(sql`SELECT cover_id AS id, count(*) AS n FROM member_look WHERE cover_id IS NOT NULL GROUP BY cover_id`).catch(miss([])),
   ])
   const coverUsage = Object.fromEntries(coverRows.map((r) => [r.id, Number(r.n)]))
+  const { botWatchSettings, listBotWatch } = await import('@/lib/bot-watch')
+  const [watchSettings, watchList] = await Promise.all([
+    botWatchSettings().catch(() => null),
+    listBotWatch().catch(miss([])),
+  ])
+  const { BotWatch } = await import('@/components/panel/bot-watch')
   return (
     <TelegramTabs
       label="Market bölümleri"
       tabs={[
         { id: 'requests', label: `Talepler${waiting ? ` (${waiting} bekliyor)` : ''}`, content: <MarketRequests requests={requests} /> },
+        ...(watchSettings
+          ? [{ id: 'suspects', label: `Şüpheli üyeler${watchList.length ? ` (${watchList.length})` : ''}`, content: <BotWatch settings={watchSettings} list={watchList} /> }]
+          : []),
         { id: 'products', label: `Ürünler (${products.length})`, content: <MarketProducts products={products} sponsors={sponsors} badges={badges} tasks={dealTasks} /> },
         { id: 'sales', label: `İndirim kampanyaları${running ? ` (${running} yayında)` : ''}`, content: <MarketSales sales={sales} products={products} /> },
         { id: 'avatars', label: 'Avatarlar & kapaklar', content: <AvatarManager avatars={avatars} stats={stats} covers={COVERS} coverUsage={coverUsage} /> },
