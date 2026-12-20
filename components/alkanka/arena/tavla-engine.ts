@@ -199,21 +199,21 @@ function evaluate(b: Board): number {
   return score
 }
 
-export function botPlan(b: Board, dice: number[]): Move[] {
-  let bestSeq: Move[] = []
-  let bestScore = -Infinity
+type Ending = { board: Board; seq: Move[] }
+
+const boardKey = (b: Board) => `${b.pts.join(',')}|${b.bar.p},${b.bar.b}|${b.off.p},${b.off.b}`
+
+/** Every distinct position side `s` can reach with these dice, each with one move sequence that reaches it. */
+function endings(b: Board, s: Side, dice: number[], cap: number): Ending[] {
+  const out = new Map<string, Ending>()
   let explored = 0
   const walk = (board: Board, left: number[], seq: Move[]) => {
-    if (explored > 4000) return
-    const legal = left.length ? legalMoves(board, 'b', left) : []
+    if (explored > cap) return
+    const legal = left.length ? legalMoves(board, s, left) : []
     if (!legal.length) {
       explored++
-      // No randomness: the server replays the bot's turns to check a bot match, so the same position must give the same plan.
-      const s = evaluate(board)
-      if (s > bestScore) {
-        bestScore = s
-        bestSeq = seq
-      }
+      const key = boardKey(board)
+      if (!out.has(key)) out.set(key, { board, seq })
       return
     }
     const seen = new Set<string>()
@@ -221,11 +221,140 @@ export function botPlan(b: Board, dice: number[]): Move[] {
       const key = `${m.from}-${m.to}`
       if (seen.has(key)) continue
       seen.add(key)
-      walk(applyMove(board, 'b', m), removeDie(left, m.die), [...seq, m])
+      walk(applyMove(board, s, m), removeDie(left, m.die), [...seq, m])
     }
   }
   walk(b, dice, [])
+  return [...out.values()]
+}
+
+/** The same position seen from the other side, so the bot's evaluation can also judge the player's moves. */
+function mirror(b: Board): Board {
+  const pts = Array<number>(24)
+  for (let i = 0; i < 24; i++) pts[i] = -b.pts[23 - i] || 0
+  return { pts, bar: { p: b.bar.b, b: b.bar.p }, off: { p: b.off.b, b: b.off.p } }
+}
+
+/** A fast guess of how the player answers: race, hits, made points, few blots. Used only to pick the player's reply. */
+function playerGreed(b: Board): number {
+  let score = pipCount(b, 'b') - pipCount(b, 'p') + b.off.p * 12 + b.bar.b * 18 - b.bar.p * 18
+  for (let i = 0; i < 24; i++) {
+    const v = b.pts[i]
+    if (v >= 2) score += i <= 5 ? 5 : 2.5
+    else if (v === 1) score -= i <= 11 ? 3 : 1.5
+  }
+  return score
+}
+
+/**
+ * A position where the bot is about to roll. The bot's own blots are not in danger yet (it moves first and can cover
+ * them), but every player blot the bot can reach this roll is a chance to send it back.
+ */
+function evaluateBotToMove(b: Board): number {
+  const pipDiff = pipCount(b, 'p') - pipCount(b, 'b')
+  if (!inContact(b)) return evaluate(b) + 8
+  let score = pipDiff + 8 + b.off.b * 12 + b.bar.p * 22 - b.bar.b * 20
+  let run = 0
+  let longest = 0
+  for (let i = 0; i < 24; i++) {
+    const v = b.pts[i]
+    if (v <= -2) {
+      run++
+      longest = Math.max(longest, run)
+      score += i >= 18 ? 6 : i >= 12 ? 4.5 : i <= 5 ? 3.5 : 2.5
+      if (v < -3) score -= (-v - 3) * 1.2
+    } else run = 0
+    if (v === -1) score -= 1.5
+  }
+  score += [0, 0, 2, 5, 10, 17, 26][Math.min(longest, 6)]
+  const flipped = mirror(b)
+  for (let i = 0; i < 24; i++) {
+    if (b.pts[i] !== 1) continue
+    const shots = shotsAt(flipped, 23 - i)
+    if (shots) score += (shots / 36) * (24 - i + 12) * 1.1
+  }
+  return score
+}
+
+const DISTINCT_ROLLS: { dice: number[]; weight: number }[] = []
+for (let a = 1; a <= 6; a++) {
+  for (let c = a; c <= 6; c++) DISTINCT_ROLLS.push({ dice: a === c ? [a, a, a, a] : [c, a], weight: a === c ? 1 : 2 })
+}
+
+/** How many of the bot's best-looking plans get the full look at every player reply. */
+const LOOKAHEAD_PLANS = 5
+
+/** Average value of a position for the bot after the player has answered every one of the 36 rolls. */
+function afterReply(b: Board): number {
+  let total = 0
+  for (const { dice, weight } of DISTINCT_ROLLS) {
+    const replies = endings(b, 'p', dice, 400)
+    let reply = b
+    if (replies.length) {
+      let best = -Infinity
+      for (const r of replies) {
+        if (r.board.off.p === 15) {
+          reply = r.board
+          break
+        }
+        const g = evaluate(mirror(r.board))
+        if (g > best) {
+          best = g
+          reply = r.board
+        }
+      }
+    }
+    total += (reply.off.p === 15 ? -400 : evaluateBotToMove(reply)) * weight
+  }
+  return total / 36
+}
+
+export function botPlan(b: Board, dice: number[]): Move[] {
+  // No randomness: the server replays the bot's turns to check a bot match, so the same position must give the same plan.
+  const options = endings(b, 'b', dice, 4000)
+  if (!options.length) return []
+  if (options.length === 1) return options[0].seq
+  const won = options.find((o) => o.board.off.b === 15)
+  if (won) return won.seq
+  const ranked = options
+    .map((o, i) => ({ o, i, s: evaluate(o.board) }))
+    .sort((x, y) => y.s - x.s || x.i - y.i)
+    .slice(0, LOOKAHEAD_PLANS)
+  let bestSeq = ranked[0].o.seq
+  let bestScore = -Infinity
+  for (const { o, s } of ranked) {
+    const v = afterReply(o.board) * 0.75 + s * 0.25
+    if (v > bestScore) {
+      bestScore = v
+      bestSeq = o.seq
+    }
+  }
   return bestSeq
+}
+
+/** The bot's previous one-ply play; kept only to measure the new bot against it. */
+export function botPlanOneLook(b: Board, dice: number[]): Move[] {
+  let bestSeq: Move[] = []
+  let bestScore = -Infinity
+  for (const o of endings(b, 'b', dice, 4000)) {
+    const s = evaluate(o.board)
+    if (s > bestScore) {
+      bestScore = s
+      bestSeq = o.seq
+    }
+  }
+  return bestSeq
+}
+
+/** Plays for the player side with the bot's own judgement, used to measure bot strength. */
+export function mirrorPlan(b: Board, dice: number[], plan: (b: Board, d: number[]) => Move[]): Move[] {
+  const flip = (m: Move): Move => ({
+    from: m.from === 'bar' ? 'bar' : 23 - m.from,
+    to: m.to === 'off' ? 'off' : 23 - m.to,
+    die: m.die,
+    hit: m.hit,
+  })
+  return plan(mirror(b), dice).map(flip)
 }
 
 export type WinKind = 'normal' | 'mars' | 'agir'
