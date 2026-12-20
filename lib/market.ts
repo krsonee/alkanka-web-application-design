@@ -549,9 +549,13 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
   await assertCanBuy(member.id, price)
   const { roleBlocks, badgeCount } = await import('@/lib/kanka-puan')
   if (await roleBlocks(member.id, 'market')) throw new Error('Bu rolle marketten alışveriş yapılamıyor.')
-  const reward = item.deliveryMode === 'auto' ? item.reward : null
-  if (reward?.kind === 'rozet' && reward.ref && (await badgeCount(member.id, reward.ref)) > 0) {
-    throw new Error(boughtFrameOf(reward.ref) ? 'Bu çerçeve zaten sende. Profilinde Görünüm sekmesinden takabilirsin.' : 'Bu rozet zaten sende.')
+  const autoReward = item.deliveryMode === 'auto' ? item.reward : null
+  // A member beating the bots far too often still buys, but nothing is handed over until the staff look.
+  const { botWatchNote } = await import('@/lib/bot-watch')
+  const watchNote = await botWatchNote(member.id)
+  const reward = watchNote ? null : autoReward
+  if (autoReward?.kind === 'rozet' && autoReward.ref && (await badgeCount(member.id, autoReward.ref)) > 0) {
+    throw new Error(boughtFrameOf(autoReward.ref) ? 'Bu çerçeve zaten sende. Profilinde Görünüm sekmesinden takabilirsin.' : 'Bu rozet zaten sende.')
   }
 
   const reserved = await rows(sql`UPDATE market_items SET stock = stock - 1 WHERE id = ${item.id} AND stock > 0 RETURNING stock`)
@@ -563,8 +567,8 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
 
   // The request is written before anything is handed over: if delivery fails the paid request is already
   // waiting in the staff queue, so a member can never be left with the coins gone and nothing to show for it.
-  const [request] = await rows<{ id: number }>(sql`INSERT INTO market_requests (item_id, item_name, sponsor_name, user_id, user_name, site_username, price, status, needs_delivery, deal_ref)
-    VALUES (${item.id}, ${item.name}, ${item.sponsorName}, ${member.id}, ${member.name}, ${username || null}, ${price}, 'beklemede', ${Boolean(reward)}, ${dealRef})
+  const [request] = await rows<{ id: number }>(sql`INSERT INTO market_requests (item_id, item_name, sponsor_name, user_id, user_name, site_username, price, status, needs_delivery, deal_ref, note)
+    VALUES (${item.id}, ${item.name}, ${item.sponsorName}, ${member.id}, ${member.name}, ${username || null}, ${price}, 'beklemede', ${Boolean(autoReward)}, ${dealRef}, ${watchNote})
     RETURNING id`)
   await recordHistory({ userId: member.id, userName: member.name, game: 'market', mode: 'harcama', opponent: item.name, stake: price, result: 'loss', delta: -price })
 
@@ -585,7 +589,7 @@ async function requestProductLocked(member: Member, itemId: string, siteUsername
   const { notifyApproval } = await import('@/lib/telegram-bots')
   await notifyApproval('market', {
     uye: member.name,
-    detay: `${item.name} (${price} KC${viaTask ? ', görev fiyatı' : item.sale ? `, ${item.sale.name} %${item.sale.pct}` : ''}${pct ? `, %${pct} indirimli` : ''})${
+    detay: `${watchNote ? `⚠️ ${watchNote}\n\n` : ''}${item.name} (${price} KC${viaTask ? ', görev fiyatı' : item.sale ? `, ${item.sale.name} %${item.sale.pct}` : ''}${pct ? `, %${pct} indirimli` : ''})${
       item.kind === 'sponsor' && item.sponsorName ? `\nSponsor: ${item.sponsorName}` : ''
     }${username ? `\nSite kullanıcı adı: ${username}${linked ? ` (bağlı hesap, ${linked.status === 'approved' ? 'onaylı' : 'onay bekliyor'}${transferNote ? `, ${transferNote}` : ''})` : ''}` : ''}`,
     kullanici: username || '-',

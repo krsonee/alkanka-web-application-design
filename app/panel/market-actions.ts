@@ -22,6 +22,17 @@ async function guard(fn: () => Promise<string | void>): Promise<Result> {
   }
 }
 
+export async function saveBotWatchAction(input: { on: boolean; days: number; minGames: number; rate: number }) {
+  return guard(async () => {
+    const { BOT_WATCH_KEY, cleanBotWatch } = await import('@/lib/bot-watch')
+    const { setContent } = await import('@/lib/content')
+    const value = cleanBotWatch(input)
+    await setContent(BOT_WATCH_KEY, value)
+    await logPanel('market', 'Şüpheli üye ayarı kaydedildi', value.on ? `${value.days} gün, en az ${value.minGames} maç, %${value.rate}` : 'kapalı')
+    return 'Ayar kaydedildi.'
+  })
+}
+
 export async function saveMarketProductAction(input: ProductInput) {
   return guard(async () => {
     await saveProduct(input)
