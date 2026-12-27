@@ -3321,3 +3321,8 @@ button.okt-tile { border: 0; padding: 0; font-family: inherit; }
   100% { transform: translate(var(--discard-x, -200px), var(--discard-y, -80px)) rotate(-30deg) scale(0.55); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .bj-collect { animation-duration: 1ms; } }
+
+/* Telegram bar closed earlier: hidden before first paint (script in app/(site)/layout.tsx). */
+html[data-tg-strip-off] [data-tg-strip] {
+  display: none;
+}

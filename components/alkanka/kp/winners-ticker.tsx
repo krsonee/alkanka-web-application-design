@@ -83,6 +83,13 @@ export function WinnersTicker() {
     return () => window.clearTimeout(id)
   }, [toast])
 
+  // Hold the strip's height while the feed loads, so the page below it does not jump down.
+  if (!data)
+    return (
+      <div className="mx-auto w-full max-w-screen-2xl px-4 pt-4 lg:px-6" aria-hidden="true">
+        <div className="h-10 rounded-xl border border-border bg-surface" />
+      </div>
+    )
   if (!items.length) return null
   const live = items.some((i) => i.kind !== 'duyuru' && Date.now() - new Date(i.at).getTime() < LIVE_WINDOW_MS)
   const loop = [...items, ...items]
