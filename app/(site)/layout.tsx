@@ -106,6 +106,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         >
           {tgPromo.enabled && (
             <div className={CHROME_BAND}>
+              {/* Hides the bar before first paint for visitors who already tapped or closed it; same hash as `signature` in telegram-strip.tsx. */}
+              <script
+                dangerouslySetInnerHTML={{
+                  __html: `try{var s=${JSON.stringify(`${tgPromo.text}|${tgPromo.cta}|${tgPromo.url || telegram.duyuru}`)},h=0;for(var c of s)h=(h*31+c.charCodeAt(0))|0;var p=JSON.parse(localStorage.getItem('alkanka-tg-strip')||'null'),d=${Number(tgPromo.reshowDays) || 0};if(p&&p.sig===String(h)&&(d===0||Date.now()-p.at<d*864e5))document.documentElement.dataset.tgStripOff='1'}catch(e){}`,
+                }}
+              />
               <TelegramStrip
                 text={tgPromo.text}
                 cta={tgPromo.cta}

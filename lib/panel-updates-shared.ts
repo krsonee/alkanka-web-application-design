@@ -41,6 +41,23 @@ export const UPDATE_KINDS: Record<UpdateKind, { label: string; plural: string }>
 
 export const PANEL_UPDATES: PanelUpdate[] = [
   {
+    id: '2026-12-27-sayfa-kaymasi',
+    date: '2026-12-27',
+    kind: 'duzeltme',
+    area: 'Site',
+    title: 'Sayfa açılırken içeriğin aşağı kayması düzeltildi',
+    summary:
+      'Sayfa açıldıktan sonra üstteki Telegram şeridi ve "Son kazananlar" şeridi ekleniyor, bütün içerik aşağı itiliyordu. Bu kayma Google\'ın sayfa deneyimi puanını (CLS) düşürüyordu. Artık iki şeridin yeri baştan ayrılıyor.',
+    facts: [
+      { label: 'Kayma puanı', value: 'Önce 0,14 (her sayfada). Google\'ın iyi sınırı 0,10 (kodda sabit değil, Google ölçüsü).' },
+      { label: 'Telegram şeridi', value: 'Metin, buton ve tekrar gösterme günü yine panelden: Telegram şeridi ayarları. Kapatan ziyaretçide şerit ilk açılışta hiç görünmez.' },
+    ],
+    body: [
+      'Ziyaretçi bir değişiklik fark etmez; sadece sayfa açılırken zıplama olmaz.',
+      'Telegram kanalına katıldığı doğrulanan üyede şerit yine kısa bir an görünüp kapanabilir, çünkü bu bilgi sayfa açıldıktan sonra sorulur.',
+    ],
+  },
+  {
     id: '2026-12-13-studyo-emoji-paketi',
     date: '2026-12-13',
     kind: 'yeni',

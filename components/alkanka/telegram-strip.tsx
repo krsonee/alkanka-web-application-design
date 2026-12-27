@@ -95,7 +95,7 @@ export function TelegramStrip({
   const prev = mounted ? readClick() : null
   const recentlyClicked =
     !!prev && prev.sig === sig && (reshowDays === 0 || Date.now() - prev.at < reshowDays * 86_400_000)
-  const hidden = !mounted || followed || joined === true || recentlyClicked || pathname.startsWith('/oyunlar/')
+  const hidden = followed || joined === true || recentlyClicked || pathname.startsWith('/oyunlar/')
 
   useEffect(() => {
     const root = document.documentElement
@@ -142,7 +142,7 @@ export function TelegramStrip({
   }
 
   return (
-    <div ref={ref} className="sticky top-0 z-[46] border-b border-border bg-surface pr-10">
+    <div ref={ref} data-tg-strip className="sticky top-0 z-[46] border-b border-border bg-surface pr-10">
       <TelegramStripView text={text} cta={cta} reward={reward} href={href} onFollow={follow} />
       <button
         type="button"
