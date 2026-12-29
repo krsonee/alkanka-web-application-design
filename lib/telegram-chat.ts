@@ -50,6 +50,8 @@ export type TgMessage = {
   forward_from_chat?: { id: number }
   forward_from_message_id?: number
   reply_to_message?: TgMessage
+  /** Set instead of reply_to_message when the replied-to message is one the bot cannot see (sent before it joined, or in another chat). */
+  external_reply?: { message_id?: number; chat?: { id: number; type: string } }
   text?: string
   caption?: string
   entities?: TgEntity[]
