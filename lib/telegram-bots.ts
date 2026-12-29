@@ -482,6 +482,13 @@ export async function handleShareMessage(m: TgMessage, viaBotId: number): Promis
       ...TG_HTML,
     }).catch((error) => console.error('[share-bot] reply failed', error))
 
+  if (!media && !body && !trigger.reply_to_message && trigger.external_reply) {
+    await answer([
+      ['Bu post ben gruba eklenmeden önce atılmış. Telegram bana o postu göstermiyor, o yüzden paylaşamıyorum.'],
+      ['Postu gruba yeniden ilet, sonra yeni mesajı yanıtlayıp ', bold('/paylas'), ' yaz.'],
+    ])
+    return true
+  }
   if (!media && !body) {
     await answer([['Paylaşmak istediğin postu yanıtlayıp ', bold('/paylas'), share.trigger ? ' ya da ' : '', share.trigger ? bold(share.trigger) : '', ' yaz.']])
     return true
